@@ -15,7 +15,7 @@ Ablauf (Schornsteinfeger als Beispiel):
 ## Prinzip
 Ein gemeinsamer **Workflow-Core**. Branchen liefern nur **Vorlagen** (Daten, kein Code). Alles ist pro Mandant überschreibbar.
 
-## Datenmodell (Erweiterung von Schema v2 → v3, Entwurf)
+## Datenmodell (Erweiterung von Schema v3 → v4, Entwurf)
 Wird in dasselbe versionierte Modell aufgenommen (`TelvoModel`), keine zweite Konfigurationslogik.
 
 ```

@@ -45,7 +45,7 @@ Bei eigener Domain: `siteUrl` in `site.config.mjs` setzen und `BASE_PATH` im Wor
 ## Einrichtungsassistent v2 (Entwicklungsstand, ungetestet im Browser)
 
 - Sechs Schritte, zwei Wege: Selbst einrichten und Einrichtung mit Unterstützung (`/einrichtung.html?weg=telvo`).
-- Gemeinsames Datenmodell: `src/js/telvo-model.js` (Schema v2, Patch-Whitelist mit Bestätigung kritischer Felder).
+- Gemeinsames Datenmodell: `src/js/telvo-model.js` (Schema v3, Patch-Whitelist mit Bestätigung kritischer Felder).
 - Modelltest ohne Build: `node scripts/test-model.mjs`.
 - Demo: `demo.examples` in `site.config.mjs` sind Beispiel-Skripte, keine Aufnahmen.
 - Sprachdemo/Backend: siehe `docs/sprachdemo-und-backend.md` (geplant, backendabhängig).

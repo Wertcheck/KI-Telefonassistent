@@ -1,23 +1,24 @@
 'use strict';
 /**
- * Telvo-Konfigurationsmodell (Schema v2).
+ * Telvo-Konfigurationsmodell (Schema v3).
  * Gemeinsame Basis für den Einrichtungsassistenten und den geplanten KI-Berater.
  * Reine Funktionen ohne DOM-Zugriff: im Browser als `TelvoModel`, in Node per Import testbar.
  */
 (function (root) {
-  const SCHEMA_VERSION = 2;
+  const SCHEMA_VERSION = 3;   // v3: + unternehmen.einzugsgebiet, Branche „gastronomie“ (additiv zu v2)
   const LIMITS = { short: 160, greet: 400, text: 4000, faqs: 30, integr: 12, list: 20 };
   const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
   /** Branchenkatalog: steuert Vorschläge im Assistenten und später den KI-Berater. */
   const BRANCHEN = {
-    handwerk: { label: 'Handwerk', icon: 'hammer', aufgaben: ['anliegen', 'termine', 'rueckruf'], integr: ['kalender', 'branchensoftware'], leistungen: 'z. B. Elektroinstallation, Heizungswartung, Notdienst: ja/nein', faqs: ['Wie schnell können Sie einen Termin anbieten?', 'Erstellen Sie kostenlose Kostenvoranschläge?', 'In welchem Umkreis sind Sie tätig?', 'Bieten Sie einen Notdienst an?'] },
-    praxis: { label: 'Arztpraxis', icon: 'pulse', aufgaben: ['anliegen', 'fragen', 'termine', 'rueckruf'], integr: ['kalender', 'branchensoftware'], leistungen: 'z. B. Fachgebiete, Sprechstunden, Kassen- und Privatpatienten', faqs: ['Wie vereinbare ich einen Termin?', 'Wie bestelle ich ein Rezept?', 'Welche Unterlagen soll ich mitbringen?', 'Behandeln Sie auch Privatpatienten?'] },
-    kanzlei: { label: 'Kanzlei', icon: 'scale', aufgaben: ['anliegen', 'fragen', 'termine'], integr: ['kalender', 'crm'], leistungen: 'z. B. Rechtsgebiete, Erstberatung, Honorar', faqs: ['Wie läuft eine Erstberatung ab?', 'Was kostet eine Erstberatung?', 'Auf welche Rechtsgebiete sind Sie spezialisiert?', 'Welche Unterlagen soll ich mitbringen?'] },
-    immobilien: { label: 'Immobilien', icon: 'home', aufgaben: ['anliegen', 'termine', 'rueckruf'], integr: ['kalender', 'crm'], leistungen: 'z. B. Vermietung, Verkauf, Bewertung, Gebiet', faqs: ['Wie vereinbare ich eine Besichtigung?', 'Welche Objekte haben Sie aktuell?', 'Was kostet Ihre Vermittlung?', 'Welche Unterlagen brauche ich als Interessent?'] },
-    onlineshop: { label: 'Onlineshop', icon: 'cart', aufgaben: ['fragen', 'anliegen'], integr: ['shop', 'buchhaltung'], leistungen: 'z. B. Sortiment, Versand, Rückgabe, Zahlungsarten', faqs: ['Wo ist meine Bestellung?', 'Wie läuft eine Rückgabe ab?', 'Welche Versandkosten fallen an?', 'Welche Zahlungsarten gibt es?'] },
-    dienstleister: { label: 'Dienstleister', icon: 'briefcase', aufgaben: ['anliegen', 'fragen', 'termine'], integr: ['kalender', 'crm'], leistungen: 'z. B. Angebote, Ablauf, Preise, Einzugsgebiet', faqs: ['Welche Leistungen bieten Sie an?', 'Wie läuft die Zusammenarbeit ab?', 'Was kostet eine Beauftragung?', 'Wie schnell antworten Sie auf Anfragen?'] },
-    andere: { label: 'Andere Branche', icon: 'layers', aufgaben: ['anliegen', 'fragen'], integr: [], leistungen: 'Was bieten Sie an? Was nicht?', faqs: ['Wie sind Ihre Öffnungszeiten?', 'Wo finde ich Sie?', 'Wie erreiche ich einen Ansprechpartner?', 'Wie läuft eine Anfrage bei Ihnen ab?'] },
+    handwerk: { label: 'Handwerk', icon: 'hammer', vorschlaege: ['Reparatur', 'Wartung', 'Installation', 'Notdienst', 'Kostenvoranschlag'], aufgaben: ['anliegen', 'termine', 'rueckruf'], integr: ['kalender', 'branchensoftware'], leistungen: 'z. B. Elektroinstallation, Heizungswartung, Notdienst: ja/nein', faqs: ['Wie schnell können Sie einen Termin anbieten?', 'Erstellen Sie kostenlose Kostenvoranschläge?', 'In welchem Umkreis sind Sie tätig?', 'Bieten Sie einen Notdienst an?'] },
+    praxis: { label: 'Arztpraxis', icon: 'pulse', vorschlaege: ['Terminvergabe', 'Rezeptbestellung', 'Überweisungen', 'Vorsorge', 'Sprechstunden'], aufgaben: ['anliegen', 'fragen', 'termine', 'rueckruf'], integr: ['kalender', 'branchensoftware'], leistungen: 'z. B. Fachgebiete, Sprechstunden, Kassen- und Privatpatienten', faqs: ['Wie vereinbare ich einen Termin?', 'Wie bestelle ich ein Rezept?', 'Welche Unterlagen soll ich mitbringen?', 'Behandeln Sie auch Privatpatienten?'] },
+    kanzlei: { label: 'Kanzlei', icon: 'scale', vorschlaege: ['Erstberatung', 'Mandatsanfrage', 'Rechtsgebiete', 'Terminvereinbarung'], aufgaben: ['anliegen', 'fragen', 'termine'], integr: ['kalender', 'crm'], leistungen: 'z. B. Rechtsgebiete, Erstberatung, Honorar', faqs: ['Wie läuft eine Erstberatung ab?', 'Was kostet eine Erstberatung?', 'Auf welche Rechtsgebiete sind Sie spezialisiert?', 'Welche Unterlagen soll ich mitbringen?'] },
+    immobilien: { label: 'Immobilien', icon: 'home', vorschlaege: ['Vermietung', 'Verkauf', 'Bewertung', 'Besichtigung'], aufgaben: ['anliegen', 'termine', 'rueckruf'], integr: ['kalender', 'crm'], leistungen: 'z. B. Vermietung, Verkauf, Bewertung, Gebiet', faqs: ['Wie vereinbare ich eine Besichtigung?', 'Welche Objekte haben Sie aktuell?', 'Was kostet Ihre Vermittlung?', 'Welche Unterlagen brauche ich als Interessent?'] },
+    onlineshop: { label: 'Onlineshop', icon: 'cart', vorschlaege: ['Bestellstatus', 'Versand', 'Rückgabe', 'Zahlungsarten'], aufgaben: ['fragen', 'anliegen'], integr: ['shop', 'buchhaltung'], leistungen: 'z. B. Sortiment, Versand, Rückgabe, Zahlungsarten', faqs: ['Wo ist meine Bestellung?', 'Wie läuft eine Rückgabe ab?', 'Welche Versandkosten fallen an?', 'Welche Zahlungsarten gibt es?'] },
+    gastronomie: { label: 'Gastronomie', icon: 'building', vorschlaege: ['Tischreservierung','Speisekarte','Allergene','Catering'], aufgaben: ['anliegen','fragen','termine'], integr: ['kalender'], leistungen: 'z. B. Küche, Reservierung, Lieferung, Veranstaltungen', faqs: ['Kann ich einen Tisch reservieren?', 'Welche Öffnungszeiten haben Sie?', 'Gibt es vegetarische oder vegane Gerichte?', 'Bieten Sie Catering an?'] },
+    dienstleister: { label: 'Dienstleistungen', icon: 'briefcase', vorschlaege: ['Beratung', 'Angebot', 'Projektumsetzung', 'Terminvereinbarung'], aufgaben: ['anliegen', 'fragen', 'termine'], integr: ['kalender', 'crm'], leistungen: 'z. B. Angebote, Ablauf, Preise, Einzugsgebiet', faqs: ['Welche Leistungen bieten Sie an?', 'Wie läuft die Zusammenarbeit ab?', 'Was kostet eine Beauftragung?', 'Wie schnell antworten Sie auf Anfragen?'] },
+    andere: { label: 'Weitere Branchen', icon: 'layers', vorschlaege: ['Beratung', 'Terminvereinbarung', 'Auskunft'], aufgaben: ['anliegen', 'fragen'], integr: [], leistungen: 'Was bieten Sie an? Was nicht?', faqs: ['Wie sind Ihre Öffnungszeiten?', 'Wo finde ich Sie?', 'Wie erreiche ich einen Ansprechpartner?', 'Wie läuft eine Anfrage bei Ihnen ab?'] },
   };
   const AUFGABEN = {
     anliegen: 'Anliegen aufnehmen', fragen: 'Fragen beantworten', termine: 'Termine vereinbaren', rueckruf: 'Rückrufe vereinbaren',
@@ -33,6 +34,7 @@
    */
   const PATCH_PATHS = {
     'unternehmen.adresse': { type: 'text' },
+    'unternehmen.einzugsgebiet': { type: 'short' },
     'leistungen': { type: 'text' },
     'verhalten.begruessung': { type: 'greet' },
     'verhalten.ton': { type: 'enum', values: Object.keys(TON) },
@@ -57,7 +59,7 @@
       schemaVersion: SCHEMA_VERSION,
       erstelltAm: '',
       betreuung: 'selbst',
-      unternehmen: { name: '', branche: '', ansprechpartner: '', email: '', telefon: '', website: '', adresse: '' },
+      unternehmen: { name: '', branche: '', ansprechpartner: '', email: '', telefon: '', website: '', adresse: '', einzugsgebiet: '' },
       leistungen: '',
       oeffnungszeiten: DAYS.map((tag, i) => ({ tag, geoeffnet: i < 5, von: '09:00', bis: '17:00' })),
       faqs: [],
@@ -79,6 +81,7 @@
     m.betreuung = pick(d.betreuung, ['selbst', 'telvo'], 'selbst');
     ['name', 'ansprechpartner', 'email', 'telefon', 'website'].forEach((k) => (m.unternehmen[k] = str(u[k], LIMITS.short)));
     m.unternehmen.adresse = str(u.adresse, LIMITS.text);
+    m.unternehmen.einzugsgebiet = str(u.einzugsgebiet, LIMITS.short);
     m.unternehmen.branche = pick(u.branche, Object.keys(BRANCHEN), '');
     m.leistungen = str(d.leistungen, LIMITS.text);
     if (Array.isArray(d.oeffnungszeiten) && d.oeffnungszeiten.length === 7)
@@ -106,9 +109,10 @@
   function migrate(input) {
     const d = input && typeof input === 'object' ? input : {};
     if (d.schemaVersion === SCHEMA_VERSION) return normalize(d);
+    if (d.schemaVersion === 2) return normalize({ ...d, schemaVersion: SCHEMA_VERSION });   // v2 → v3 ist rein additiv
     if (d.schemaVersion === 1) {
       const labelToId = (obj, label, fb) => Object.keys(obj).find((k) => obj[k] === label || label.indexOf(obj[k]) === 0 || (k === 'rueckruf' && /^Rückruf/.test(label))) || fb;
-      const b = Object.keys(BRANCHEN).find((k) => BRANCHEN[k].label === (d.unternehmen || {}).branche) || '';
+      const b = Object.keys(BRANCHEN).find((k) => BRANCHEN[k].label === (d.unternehmen || {}).branche || ({ Dienstleister: 'dienstleister', 'Andere Branche': 'andere' })[(d.unternehmen || {}).branche] === k) || '';
       const v = d.verhalten || {};
       const tonText = str(v.tonalitaet, 80);
       return normalize({
@@ -202,6 +206,7 @@
   function wissensbasis(m) {
     const L = [`# Wissensbasis ${m.unternehmen.name}`, '', `Branche: ${(BRANCHEN[m.unternehmen.branche] || {}).label || ''}`, ''];
     if (m.unternehmen.adresse) L.push('## Standort', m.unternehmen.adresse, '');
+    if (m.unternehmen.einzugsgebiet) L.push('## Einzugsgebiet', m.unternehmen.einzugsgebiet, '');
     L.push('## Leistungen und Produkte', m.leistungen, '', '## Öffnungszeiten');
     m.oeffnungszeiten.forEach((o) => L.push(`- ${o.tag}: ${o.geoeffnet ? `${o.von} – ${o.bis} Uhr` : 'geschlossen'}`));
     L.push('');

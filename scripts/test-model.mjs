@@ -4,7 +4,9 @@ import '../src/js/telvo-model.js';
 const M = globalThis.TelvoModel;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
-t('create liefert Schema v2', () => { const m = M.create(); assert.equal(m.schemaVersion, 2); });
+t('create liefert Schema v3', () => { const m = M.create(); assert.equal(m.schemaVersion, 3); });
+t('migrate v2 → v3 erhält Daten und ergänzt Einzugsgebiet', () => { const m = M.migrate({ schemaVersion: 2, unternehmen: { name: 'X', branche: 'handwerk' }, verhalten: { aufgaben: ['termine'] } }); assert.equal(m.schemaVersion, 3); assert.equal(m.unternehmen.name, 'X'); assert.equal(m.unternehmen.einzugsgebiet, ''); assert.deepEqual(m.verhalten.aufgaben, ['termine']); });
+t('Branche Gastronomie vorhanden, Einzugsgebiet wird begrenzt', () => { assert.ok(M.BRANCHEN.gastronomie); const m = M.normalize({ unternehmen: { einzugsgebiet: 'x'.repeat(999) } }); assert.ok(m.unternehmen.einzugsgebiet.length <= 160); });
 t('normalize kappt Länge, Typen, Enums', () => {
   const m = M.normalize({ unternehmen: { name: 'x'.repeat(5000), branche: 'evil' }, verhalten: { ton: '<script>', aufgaben: ['anliegen', 'hack'] }, faqs: 'nope' });
   assert.ok(m.unternehmen.name.length < 500); assert.ok(M.BRANCHEN[m.unternehmen.branche] || m.unternehmen.branche === '');
@@ -12,7 +14,7 @@ t('normalize kappt Länge, Typen, Enums', () => {
 });
 t('migrate v1 → v2', () => {
   const m = M.migrate({ schemaVersion: 1, unternehmen: { name: 'Alt GmbH' } });
-  assert.equal(m.schemaVersion, 2); assert.equal(m.unternehmen.name, 'Alt GmbH');
+  assert.equal(m.schemaVersion, 3); assert.equal(m.unternehmen.name, 'Alt GmbH');
 });
 t('validate meldet Pflichtfelder je Schritt', () => {
   const e = M.validate(M.create(), 1); assert.ok(e.firma && e.branche);

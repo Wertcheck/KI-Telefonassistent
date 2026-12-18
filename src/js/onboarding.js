@@ -14,6 +14,74 @@
   const LABELS = ['Unternehmen', 'Wissen', 'Persönlichkeit', 'Aufgaben', 'Telefon', 'Abschluss'];
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
+  const combos = {};   // id -> { get(), set(), recommend() }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fold = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  /* ---------- Such-Auswahl (ARIA-Combobox, Einfach- und Mehrfachauswahl) ---------- */
+  function initCombo(box) {
+    const id = box.dataset.combo, multi = 'multi' in box.dataset;
+    const input = $('.combo__in', box), list = $('.combo__list', box), none = $('.combo__none', box), chips = $('[data-chips]', box);
+    const opts = $$('[role=option]', list);
+    let sel = [], act = -1;
+    input.name = id;
+    const labelOf = (val) => { const o = opts.find((x) => x.dataset.value === val); return o ? $('.combo__t', o).textContent : ''; };
+    const shown = () => opts.filter((o) => !o.hidden);
+    const setAct = (i) => {
+      const v = shown(); act = v.length ? (i + v.length) % v.length : -1;
+      opts.forEach((o) => o.classList.toggle('is-active', v[act] === o));
+      if (v[act]) { input.setAttribute('aria-activedescendant', v[act].id); v[act].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
+    };
+    const filter = (q) => { const f = fold(q.trim()); opts.forEach((o) => { o.hidden = !!f && !fold($('.combo__t', o).textContent).includes(f); }); none.hidden = !f || shown().length > 0; };
+    const open = () => { list.hidden = false; input.setAttribute('aria-expanded', 'true'); };
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); act = -1; none.hidden = true; opts.forEach((o) => { o.hidden = false; o.classList.remove('is-active'); }); if (!multi) input.value = sel[0] ? labelOf(sel[0]) : ''; else input.value = ''; };
+    const render = () => {
+      opts.forEach((o) => o.setAttribute('aria-selected', String(sel.includes(o.dataset.value))));
+      if (chips) { chips.textContent = ''; sel.forEach((val) => { const li = el('li', 'wchip'); li.append(el('span', '', labelOf(val))); const b = el('button', '', '×'); b.type = 'button'; b.setAttribute('aria-label', `${labelOf(val)} entfernen`); b.addEventListener('click', () => { sel = sel.filter((x) => x !== val); render(); input.dispatchEvent(new Event('change', { bubbles: true })); }); li.append(b); chips.append(li); }); }
+      if (!multi && document.activeElement !== input) input.value = sel[0] ? labelOf(sel[0]) : '';
+    };
+    const choose = (val) => {
+      if (multi) sel = sel.includes(val) ? sel.filter((x) => x !== val) : [...sel, val];
+      else { sel = [val]; close(); }
+      render(); if (multi) close();
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    input.addEventListener('focus', () => { if (!multi) input.select(); });
+    input.addEventListener('click', () => { if (list.hidden) { filter(''); open(); setAct(sel[0] && !multi ? shown().findIndex((o) => o.dataset.value === sel[0]) : 0); } });
+    input.addEventListener('input', () => { if (list.hidden) open(); filter(input.value); setAct(0); if (!multi && !input.value) { sel = []; render(); } });
+    input.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); if (list.hidden) { filter(''); open(); setAct(0); } else setAct(act + (k === 'ArrowDown' ? 1 : -1)); }
+      else if (k === 'Home' && !list.hidden) { e.preventDefault(); setAct(0); }
+      else if (k === 'End' && !list.hidden) { e.preventDefault(); setAct(-1); }
+      else if (k === 'Enter' && !list.hidden) { e.preventDefault(); e.stopPropagation(); const o = shown()[act] || (shown().length === 1 ? shown()[0] : null); if (o) choose(o.dataset.value); }
+      else if (k === 'Escape' && !list.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (k === 'Backspace' && multi && !input.value && sel.length) { sel.pop(); render(); input.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    list.addEventListener('mousedown', (e) => e.preventDefault());
+    list.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) choose(o.dataset.value); });
+    box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget)) close(); });
+    $('.combo__chev', box).addEventListener('click', () => { input.focus(); if (list.hidden) { filter(''); open(); setAct(0); } else close(); });
+    render();
+    return { get: () => [...sel], set: (arr) => { sel = (arr || []).filter((x) => opts.some((o) => o.dataset.value === x)); render(); }, recommend: (arr) => opts.forEach((o) => { $('.combo__rec', o).hidden = !arr.includes(o.dataset.value); }) };
+  }
+  $$('[data-combo]').forEach((b) => { combos[b.dataset.combo] = initCombo(b); });
+
+  /* ---------- Öffnungszeiten-Presets, bedingte Felder ---------- */
+  const PRESETS = { 'mf-9-17': [5, '09:00', '17:00'], 'mf-8-16': [5, '08:00', '16:00'], 'mf-9-18': [5, '09:00', '18:00'], 'ms-9-17': [6, '09:00', '17:00'], 'alle-8-20': [7, '08:00', '20:00'] };
+  const applyPreset = (key) => { const p = PRESETS[key]; if (!p) return; M.DAYS.forEach((_, i) => { form.elements[`h${i}_on`].checked = i < p[0]; form.elements[`h${i}_from`].value = p[1]; form.elements[`h${i}_to`].value = p[2]; }); };
+  function syncPreset() {
+    const cur = M.DAYS.map((_, i) => `${form.elements[`h${i}_on`].checked ? 1 : 0}${v(`h${i}_from`)}${v(`h${i}_to`)}`);
+    const key = Object.keys(PRESETS).find((k) => { const p = PRESETS[k]; return M.DAYS.every((_, i) => (i < p[0] ? cur[i] === `1${p[1]}${p[2]}` : cur[i].startsWith('0'))); });
+    form.elements.h_preset.value = key || 'custom';
+    $('[data-hours-sum]').textContent = M.hoursText(read()) || 'Keine Öffnungszeiten';
+  }
+  function syncConditional() {
+    const esk = v('eskal'); $('[data-eskal-ziel]').hidden = esk === 'rueckruf';
+    const lab = $('[data-eskal-ziel] label'); if (lab) lab.firstChild.textContent = esk === 'mail' ? 'E-Mail-Adresse ' : 'Telefonnummer ';
+    $('[data-nummer-wert]').hidden = v('nummer') !== 'weiterleitung';
+  }
+
   let mode = 'selbst';        // 'selbst' | 'telvo'
   let pos = 0;                // Index in flow()
   let files = [];
@@ -27,18 +95,20 @@
   const v = (n) => (form.elements[n] ? form.elements[n].value : '');
   const checkedVals = (n) => $$(`input[name="${n}"]:checked`).map((e) => e.value);
   const radio = (n) => (($(`input[name="${n}"]:checked`) || {}).value || '');
+  const branche = () => (combos.branche ? combos.branche.get()[0] || '' : '');
+  const reveal = (n) => { for (let d = n && n.closest && n.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; };
 
   const read = () => M.normalize({
     schemaVersion: M.SCHEMA_VERSION,
     erstelltAm: new Date().toISOString(),
     betreuung: mode,
-    unternehmen: { name: v('firma'), branche: radio('branche'), ansprechpartner: v('kontakt_name'), email: v('kontakt_email'), telefon: v('kontakt_tel'), website: v('website'), adresse: v('adresse') },
+    unternehmen: { name: v('firma'), branche: branche(), ansprechpartner: v('kontakt_name'), email: v('kontakt_email'), telefon: v('kontakt_tel'), website: v('website'), adresse: v('adresse'), einzugsgebiet: v('einzugsgebiet') },
     leistungen: v('leistungen'),
     oeffnungszeiten: M.DAYS.map((tag, i) => ({ tag, geoeffnet: !!form.elements[`h${i}_on`].checked, von: v(`h${i}_from`), bis: v(`h${i}_to`) })),
     faqs: $$('.faq-row').map((r) => ({ frage: $('[data-q]', r).value.trim(), antwort: $('[data-a]', r).value.trim() })),
-    verhalten: { begruessung: v('begruessung'), ton: radio('ton'), anrede: radio('anrede'), aufgaben: checkedVals('aufgaben'), eskalation: { modus: radio('eskal'), ziel: v('eskal_ziel') }, aufzeichnung: !!form.elements.aufzeichnung.checked },
-    rufnummer: { variante: radio('nummer'), bestehendeNummer: v('nummer_wert') },
-    integrationenWunsch: checkedVals('integr'),
+    verhalten: { begruessung: v('begruessung'), ton: radio('ton'), anrede: radio('anrede'), aufgaben: checkedVals('aufgaben'), eskalation: { modus: v('eskal'), ziel: v('eskal_ziel') }, aufzeichnung: !!form.elements.aufzeichnung.checked },
+    rufnummer: { variante: v('nummer'), bestehendeNummer: v('nummer_wert') },
+    integrationenWunsch: combos.integr ? combos.integr.get() : [],
     integrationenSonstige: v('integr_sonst'),
     uebergabe: { anliegen: v('uebergabe_anliegen'), wunschzeit: v('uebergabe_zeit') },
     dokumente: mode === 'telvo' ? [] : files.map((f) => ({ datei: 'dokumente/' + safeName(f.name), groesseBytes: f.size })),
@@ -48,14 +118,15 @@
   const setChecks = (n, arr) => $$(`input[name="${n}"]`).forEach((e) => (e.checked = arr.includes(e.value)));
   const write = (m) => {
     const set = (n, val) => { if (form.elements[n]) form.elements[n].value = val; };
-    set('firma', m.unternehmen.name); setRadio('branche', m.unternehmen.branche); set('kontakt_name', m.unternehmen.ansprechpartner); set('kontakt_email', m.unternehmen.email); set('kontakt_tel', m.unternehmen.telefon); set('website', m.unternehmen.website); set('adresse', m.unternehmen.adresse);
+    set('firma', m.unternehmen.name); combos.branche.set(m.unternehmen.branche ? [m.unternehmen.branche] : []); set('einzugsgebiet', m.unternehmen.einzugsgebiet); set('kontakt_name', m.unternehmen.ansprechpartner); set('kontakt_email', m.unternehmen.email); set('kontakt_tel', m.unternehmen.telefon); set('website', m.unternehmen.website); set('adresse', m.unternehmen.adresse);
     set('leistungen', m.leistungen);
     m.oeffnungszeiten.forEach((o, i) => { form.elements[`h${i}_on`].checked = o.geoeffnet; set(`h${i}_from`, o.von); set(`h${i}_to`, o.bis); });
     faqList.textContent = ''; m.faqs.forEach((f) => addFaq(f.frage, f.antwort));
     set('begruessung', m.verhalten.begruessung); setRadio('ton', m.verhalten.ton); setRadio('anrede', m.verhalten.anrede); setChecks('aufgaben', m.verhalten.aufgaben);
-    setRadio('eskal', m.verhalten.eskalation.modus); set('eskal_ziel', m.verhalten.eskalation.ziel); form.elements.aufzeichnung.checked = m.verhalten.aufzeichnung;
-    setRadio('nummer', m.rufnummer.variante); set('nummer_wert', m.rufnummer.bestehendeNummer); setChecks('integr', m.integrationenWunsch); set('integr_sonst', m.integrationenSonstige);
+    set('eskal', m.verhalten.eskalation.modus); set('eskal_ziel', m.verhalten.eskalation.ziel); form.elements.aufzeichnung.checked = m.verhalten.aufzeichnung;
+    set('nummer', m.rufnummer.variante); set('nummer_wert', m.rufnummer.bestehendeNummer); combos.integr.set(m.integrationenWunsch); set('integr_sonst', m.integrationenSonstige);
     set('uebergabe_anliegen', m.uebergabe.anliegen); set('uebergabe_zeit', m.uebergabe.wunschzeit);
+    syncPreset(); syncConditional(); renderSugg();
   };
 
   function safeName(n) { return n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120); }
@@ -66,34 +137,42 @@
   const err = (id, msg) => {
     const e = document.getElementById(id + '-e'); if (!e) return;
     e.textContent = msg || ''; e.hidden = !msg;
-    const inp = document.getElementById(id);
+    const inp = document.getElementById(id === 'branche' || id === 'integr' ? id + '_q' : id);
     if (inp && inp.setAttribute && inp.tagName !== 'FIELDSET') { inp.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) { const d = new Set((inp.getAttribute('aria-describedby') || '').split(' ').filter(Boolean)); d.add(id + '-e'); inp.setAttribute('aria-describedby', [...d].join(' ')); } }
   };
-  const focusField = (id) => { const t = document.getElementById(id); if (!t) return; (t.tagName === 'FIELDSET' ? $('input', t) : t).focus(); };
+  const focusField = (id) => { const t = document.getElementById(id === 'branche' || id === 'integr' ? id + '_q' : id); if (!t) return; reveal(t); (t.tagName === 'FIELDSET' ? $('input', t) : t).focus(); };
 
   /* ---------- FAQs, Vorschläge ---------- */
   const faqList = $('[data-faq-list]');
-  function addFaq(q = '', a = '') {
+  function addFaq(q = '', a = '', open = false) {
     const id = ++faqUid;
-    const row = el('div', 'faq-row');
+    const row = el('details', 'faq-row'); row.open = open;
+    const sum = el('summary'); const t = el('span', 'faq-row__q', q || 'Neue Frage'); sum.append(t, chevron());
+    const body = el('div', 'faq-row__b');
     const f1 = el('div', 'f'); const l1 = el('label', '', 'Frage'); l1.htmlFor = 'fq' + id; const i1 = el('input'); i1.id = 'fq' + id; i1.maxLength = M.LIMITS.short; i1.dataset.q = ''; i1.value = q; f1.append(l1, i1);
-    const f2 = el('div', 'f'); const l2 = el('label', '', 'Antwort'); l2.htmlFor = 'fa' + id; const i2 = el('textarea'); i2.id = 'fa' + id; i2.rows = 2; i2.maxLength = M.LIMITS.text; i2.dataset.a = ''; i2.value = a; f2.append(l2, i2);
-    const rm = el('button', 'faq-row__rm', '×'); rm.type = 'button'; rm.setAttribute('aria-label', 'Frage entfernen');
-    rm.addEventListener('click', () => { row.remove(); changed(); });
-    row.append(f1, f2, rm); faqList.append(row); return row;
+    const f2 = el('div', 'f'); const l2 = el('label', '', 'Antwort'); l2.htmlFor = 'fa' + id; const i2 = el('textarea'); i2.id = 'fa' + id; i2.rows = 3; i2.maxLength = M.LIMITS.text; i2.dataset.a = ''; i2.value = a; f2.append(l2, i2);
+    i1.addEventListener('input', () => { t.textContent = i1.value.trim() || 'Neue Frage'; });
+    const rm = el('button', 'linklike faq-row__rm', 'Frage entfernen'); rm.type = 'button';
+    rm.addEventListener('click', () => { row.remove(); renderSugg(); changed(); });
+    body.append(f1, f2, rm); row.append(sum, body); faqList.append(row); return row;
   }
-  $('[data-faq-add]').addEventListener('click', () => { if ($$('.faq-row').length >= M.LIMITS.faqs) return; addFaq().querySelector('[data-q]').focus(); });
+  const chevron = () => { const s2 = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s2.setAttribute('class', 'icon'); s2.setAttribute('viewBox', '0 0 24 24'); s2.setAttribute('fill', 'none'); s2.setAttribute('stroke', 'currentColor'); s2.setAttribute('stroke-width', '1.6'); s2.setAttribute('stroke-linecap', 'round'); s2.setAttribute('stroke-linejoin', 'round'); s2.setAttribute('aria-hidden', 'true'); const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p2.setAttribute('d', 'm6 9 6 6 6-6'); s2.append(p2); return s2; };
+  $('[data-faq-add]').addEventListener('click', () => { if ($$('.faq-row').length >= M.LIMITS.faqs) return; addFaq('', '', true).querySelector('[data-q]').focus(); });
   const renderSugg = () => {
+    const b = M.BRANCHEN[branche()] || M.BRANCHEN.andere;
+    const have = new Set($$('[data-q]').map((i) => i.value.trim()));
     const box = $('[data-sugg]'); box.textContent = '';
-    const b = M.BRANCHEN[radio('branche')] || M.BRANCHEN.andere;
-    b.faqs.forEach((q) => { const btn = el('button', 'chipbtn', '+ ' + q); btn.type = 'button'; btn.addEventListener('click', () => { const r = addFaq(q); $('[data-a]', r).focus(); changed(); }); box.append(btn); });
-    const ta = form.elements.leistungen; if (ta) ta.placeholder = b.leistungen;
+    b.faqs.filter((q) => !have.has(q)).forEach((q) => { const btn = el('button', 'chipbtn', '+ ' + q); btn.type = 'button'; btn.addEventListener('click', () => { const r = addFaq(q, '', true); $('[data-a]', r).focus(); renderSugg(); changed(); }); box.append(btn); });
+    const lb = $('[data-leist-sugg]'); lb.textContent = '';
+    const cur = form.elements.leistungen.value.toLowerCase();
+    (b.vorschlaege || []).filter((x) => !cur.includes(x.toLowerCase())).forEach((x) => { const btn = el('button', 'chipbtn', '+ ' + x); btn.type = 'button'; btn.addEventListener('click', () => { const ta = form.elements.leistungen; ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + '- ' + x; changed(); renderSugg(); }); lb.append(btn); });
+    form.elements.leistungen.placeholder = b.leistungen;
   };
   let tasksTouched = false;
   const applyBranche = () => {
-    const b = M.BRANCHEN[radio('branche')]; if (!b) return;
+    const b = M.BRANCHEN[branche()]; if (!b) return;
     if (!tasksTouched) setChecks('aufgaben', b.aufgaben);
-    $$('input[name="integr"]').forEach((e) => e.closest('.pick').classList.toggle('is-rec', b.integr.includes(e.value)));
+    if (combos.integr) combos.integr.recommend(b.integr);
   };
 
   /* ---------- Dokumente ---------- */
@@ -134,12 +213,12 @@
   const renderSummary = () => {
     const m = read(); const box = $('[data-summary]'); box.textContent = '';
     const open = M.hoursText(m) || 'keine';
+    const bl = (M.BRANCHEN[m.unternehmen.branche] || {}).label || '';
     const rows = mode === 'telvo'
-      ? [['Unternehmen', `${m.unternehmen.name} · ${(M.BRANCHEN[m.unternehmen.branche] || {}).label || ''}`], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`], ['Anliegen', m.uebergabe.anliegen || '–'], ['Erreichbar', m.uebergabe.wunschzeit || '–']]
-      : [['Unternehmen', `${m.unternehmen.name} · ${(M.BRANCHEN[m.unternehmen.branche] || {}).label || ''}`], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`], ['Öffnungszeiten', open], ['Wissen', `${m.faqs.length} Fragen · ${files.length} Dokumente`], ['Aufgaben', m.verhalten.aufgaben.map((a) => M.AUFGABEN[a]).join(', ') || '–'], ['Rufnummer', M.NUMMER[m.rufnummer.variante]], ['Anbindungen (Wunsch)', [...m.integrationenWunsch.map((i) => M.INTEGR[i]), m.integrationenSonstige].filter(Boolean).join(', ') || 'keine']];
-    const dl = el('dl'); rows.forEach(([k, val]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', val)); dl.append(d); }); box.append(dl);
+      ? [['Unternehmen', `${m.unternehmen.name} · ${bl}`, 1], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`, 1]]
+      : [['Unternehmen', `${m.unternehmen.name} · ${bl}`, 1], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`, 1], ['Wissen', `${m.faqs.length} ${m.faqs.length === 1 ? 'Frage' : 'Fragen'} · ${files.length} ${files.length === 1 ? 'Dokument' : 'Dokumente'}`, 2], ['Öffnungszeiten', open, 2], ['Persönlichkeit', `${M.TON[m.verhalten.ton]} · ${m.verhalten.anrede === 'du' ? 'Du' : 'Sie'}`, 3], ['Aufgaben', m.verhalten.aufgaben.map((a) => M.AUFGABEN[a]).join(', ') || '–', 4], ['Rufnummer', M.NUMMER[m.rufnummer.variante], 5], ['Anbindungen (Wunsch)', [...m.integrationenWunsch.map((i) => M.INTEGR[i]), m.integrationenSonstige].filter(Boolean).join(', ') || 'keine', 5]];
+    const dl = el('dl'); rows.forEach(([k, val, st]) => { const d = el('div'); const b = el('button', 'linklike', 'Ändern'); b.type = 'button'; b.setAttribute('aria-label', `${k} ändern`); b.addEventListener('click', () => { pos = flow().indexOf(st); show(); }); d.append(el('dt', '', k), el('dd', '', val), b); dl.append(d); }); box.append(dl);
   };
-
   /* ---------- ZIP (Store, ohne Abhängigkeiten) ---------- */
   const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -172,10 +251,13 @@
   /* ---------- Navigation ---------- */
   const renderStepper = () => {
     const ol = root.querySelector('[data-stepper]'); ol.textContent = '';
-    flow().forEach((s, i) => {
+    const n = flow().length;
+    flow().forEach((st, i) => {
       const li = el('li', i < pos ? 'is-done' : i === pos ? 'is-current' : ''); if (i === pos) li.setAttribute('aria-current', 'step');
-      const n = el('span', 'stepper__n', String(i + 1)); n.setAttribute('aria-hidden', 'true'); li.append(n, el('span', 'stepper__t', LABELS[s - 1])); ol.append(li);
+      const num = el('span', 'stepper__n', i < pos ? '✓' : String(i + 1)); num.setAttribute('aria-hidden', 'true'); li.append(num, el('span', 'stepper__t', LABELS[st - 1])); ol.append(li);
     });
+    $('[data-progress-t]').textContent = `Schritt ${pos + 1} von ${n} · ${LABELS[step() - 1]}`;
+    const bar = $('[data-progress-bar]'); bar.setAttribute('aria-valuemax', String(n)); bar.setAttribute('aria-valuenow', String(pos + 1)); bar.setAttribute('aria-valuetext', `Schritt ${pos + 1} von ${n}: ${LABELS[step() - 1]}`); bar.firstElementChild.style.width = `${((pos + 1) / n) * 100}%`;
   };
   const applyMode = () => {
     $$('[data-only]').forEach((n) => { if (n.classList.contains('step')) return; n.hidden = n.dataset.only !== mode; });
@@ -190,10 +272,10 @@
     renderStepper();
     if (s === 2) renderSugg();
     if (s === 3) { if (!greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); renderPreview($('[data-preview-host="short"]'), true); }
-    if (s === 4) applyBranche();
-    if (s === 5) applyBranche();
+    if (s === 4 || s === 5) { applyBranche(); syncConditional(); }
     if (s === 6) { renderSummary(); if (mode === 'selbst') renderPreview($('[data-preview-host="full"]'), false); }
-    if (focus) { const h = $(`#s${s}`); h.focus(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (s === 2) syncPreset();
+    if (focus) { const h = $(`#s${s}`); h.focus({ preventScroll: true }); form.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); }
   };
 
   const validateStep = (s) => {
@@ -209,14 +291,14 @@
   form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['checkbox', 'radio'].includes(e.target.type) && pos < flow().length - 1) { e.preventDefault(); $('[data-next]').click(); } });
   document.querySelectorAll('input[data-way]').forEach((r) => r.addEventListener('change', () => { mode = r.value; pos = 0; applyMode(); show(false); changed(); }));
   form.elements.begruessung.addEventListener('input', () => { greetingTouched = true; });
-  form.addEventListener('change', (e) => { if (e.target.name === 'branche') { renderSugg(); tasksTouched = false; applyBranche(); } if (e.target.name === 'aufgaben') tasksTouched = true; if (['anrede', 'firma'].includes(e.target.name) && !greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
+  form.addEventListener('change', (e) => { if (e.target.name === 'h_preset') { if (e.target.value === 'custom') { $('#more-hours').open = true; $('[data-hours-sum]').textContent = M.hoursText(read()) || 'Keine Öffnungszeiten'; } else { applyPreset(e.target.value); syncPreset(); } } else if (/^h\d_/.test(e.target.name || '')) syncPreset(); if (['eskal', 'nummer'].includes(e.target.name)) syncConditional(); if (e.target.name === 'leistungen') renderSugg(); if (e.target.name === 'branche') { renderSugg(); tasksTouched = false; applyBranche(); } if (e.target.name === 'aufgaben') tasksTouched = true; if (['anrede', 'firma'].includes(e.target.name) && !greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
   form.elements.firma.addEventListener('input', () => { if (!greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
 
   /* ---------- Entwurf (nur localStorage) ---------- */
   function changed() {
     try { localStorage.setItem(KEY, JSON.stringify({ modell: read(), mode, greetingTouched, tasksTouched })); } catch (_) { /* Speicher nicht verfügbar */ }
   }
-  const clearErr = (e) => { const k = e.target.id || e.target.name; const grp = e.target.closest('fieldset[id]'); [k, grp && grp.id].forEach((id) => { const n = id && document.getElementById(id + '-e'); if (n && !n.hidden) err(id, ''); }); };
+  const clearErr = (e) => { const cb = e.target.closest && e.target.closest('[data-combo]'); const k = cb ? cb.dataset.combo : (e.target.id || e.target.name); const grp = e.target.closest('fieldset[id]'); [k, grp && grp.id].forEach((id) => { const n = id && document.getElementById(id + '-e'); if (n && !n.hidden) err(id, ''); }); };
   const livePreview = (e) => { if (step() === 3 && ['begruessung', 'ton', 'anrede', 'firma'].includes(e.target.name)) renderPreview($('[data-preview-host="short"]'), true); };
   form.addEventListener('input', (e) => { clearErr(e); changed(); livePreview(e); }); form.addEventListener('change', (e) => { clearErr(e); changed(); livePreview(e); });
   const restore = () => {
@@ -225,10 +307,10 @@
       const raw = localStorage.getItem(KEY); if (!raw) return; const d = JSON.parse(raw);
       mode = d.mode === 'telvo' ? 'telvo' : 'selbst'; greetingTouched = !!d.greetingTouched; tasksTouched = !!d.tasksTouched;
       write(M.migrate(d.modell));
-      $('[data-draft-note]').textContent = 'Ihr früherer Entwurf wurde wiederhergestellt (Dokumente bitte erneut hochladen).';
+      $('[data-draft-note]').textContent = 'Entwurf wiederhergestellt (Dokumente bitte erneut hochladen).';
     } catch (_) { /* ungültiger Entwurf wird ignoriert */ }
   };
-  $('[data-reset]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (_) {} form.reset(); faqList.textContent = ''; files = []; renderFiles(); greetingTouched = false; tasksTouched = false; pos = 0; applyMode(); show(); $('[data-draft-note]').textContent = 'Entwurf gelöscht.'; });
+  $('[data-reset]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (_) {} form.reset(); Object.values(combos).forEach((c) => c.set([])); $$('details.more').forEach((d) => (d.open = false)); faqList.textContent = ''; files = []; renderFiles(); greetingTouched = false; tasksTouched = false; pos = 0; syncPreset(); syncConditional(); renderSugg(); applyMode(); show(); $('[data-draft-note]').textContent = 'Entwurf gelöscht.'; });
 
   /* ---------- Abschluss ---------- */
   const result = $('[data-result]');
@@ -267,7 +349,7 @@
   });
 
   /* ---------- Start ---------- */
-  restore();
+  restore(); syncPreset(); syncConditional(); renderSugg();
   const q = new URLSearchParams(location.search).get('weg');
   if (q === 'telvo' || q === 'selbst') mode = q;
   applyMode(); show(false);

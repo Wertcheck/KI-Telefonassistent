@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'; import { spawn } from 'node:child_p
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
 const srv = spawn('node', ['scripts/serve.mjs'], { env: { ...process.env, PORT: 4197 }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
-const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: +process.env.VW || 1440, height: 900 } });
 await page.goto('http://localhost:4197' + (process.argv[2] || ''), { waitUntil: 'networkidle' });
 const res = await page.evaluate(() => {
   const parse = (c) => { const k = c.match(/color\(srgb ([^)]+)\)/); if (k) { const [r, g, b, a = 1] = k[1].split(/[ \/]+/).filter(Boolean).map(Number); return { r: r * 255, g: g * 255, b: b * 255, a }; } const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r, g, b, a }; };

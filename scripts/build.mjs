@@ -26,11 +26,11 @@ const rebase = (html) =>
     .replace(/srcset="([^"]+)"/g, (_, v) => `srcset="${v.replace(/(^|, )\//g, `$1${base}/`)}"`);
 
 const abs = (p) => (c.siteUrl ? c.siteUrl.replace(/\/$/, '') + p : p);
-const head = ({ title, description, path: pth = '/', noindex = false, og = true, css: extraCss = '', preloadHero = false }) => `<!doctype html>
+const head = ({ title, description, path: pth = '/', noindex = false, og = true, css: extraCss = '', preloadHero = false, cover = false }) => `<!doctype html>
 <html lang="${c.lang}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1${cover ? ', viewport-fit=cover' : ''}">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#F7F4EE">
@@ -69,7 +69,7 @@ const home = page(
 const wizard = page(wizardPage(c), {
   title: 'Telefonassistent selbst einrichten – Telvo',
   description: 'Richten Sie Ihren Telvo-KI-Telefonassistenten in sechs kurzen Schritten selbst ein – oder übergeben Sie die Einrichtung an Telvo.',
-  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js',
+  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js', cover: true,
 });
 
 const legal = (file, title, c2 = c) => page(
