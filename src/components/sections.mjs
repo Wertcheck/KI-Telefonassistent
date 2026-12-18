@@ -51,19 +51,17 @@ export const hero = (c) => `
   <div class="container hero__grid">
     <div class="hero__copy">
       <p class="eyebrow">KI, die für Sie ans Telefon geht</p>
-      <h1 id="hero-title" class="h1">Mehr Zeit für das&nbsp;Wesentliche.</h1>
-      <ul class="bullets">
-        <li>Nimmt Anrufe professionell entgegen</li>
-        <li>Beantwortet Fragen zu Ihrem Unternehmen</li>
-        <li>Vereinbart Termine und erfasst Kundenanliegen</li>
-        <li>Zuverlässig und in Ihrer individuellen Unternehmenssprache</li>
-      </ul>
-      <div class="hero__cta">${demoCall(c)}${demoListen(c)}</div>
-      <ul class="trust">${c.trust.map((t) => `<li>${icon('check')}${esc(t)}</li>`).join('')}</ul>
+      <h1 id="hero-title" class="h1">Ihren Telefonassistenten selbst&nbsp;einrichten.</h1>
+      <p class="lead">Wissen hinterlegen, Verhalten festlegen, Gespräch in der Vorschau prüfen.</p>
+      <div class="hero__cta">
+        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'hero__cta-main' })}
+        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'secondary' })}
+        ${button({ label: 'Einrichtung mit Telvo', href: '/einrichtung.html?weg=telvo', variant: 'secondary' })}
+      </div>
     </div>
     <div class="hero__visual">
       <figure class="hero__photo">
-        ${picture(c.images.hero, { eager: true, sizes: '(min-width:1100px) 600px, 100vw', phIcon: 'headset' })}
+        ${picture(c.images.hero, { eager: true, sizes: '(min-width:1100px) 600px, 100vw', phIcon: 'headset', mobile: c.images.heroMobile })}
       </figure>
       <div class="callcard" role="group" aria-label="Beispielansicht: Telvo-Telefonie-Oberfläche">
         <div class="callcard__top">
@@ -87,12 +85,12 @@ export const hero = (c) => `
 
 /* 3 – Branchen-Leiste */
 const INDUSTRIES = [
-  { id: 'handwerk', name: 'Handwerk', icon: 'hammer', text: 'Anfragen aufnehmen, Rückrufe und Termine koordinieren – auch wenn Sie auf der Baustelle sind.' },
-  { id: 'praxen', name: 'Arztpraxen', strip: 'Praxen', icon: 'pulse', text: 'Terminanfragen, Rezeptwünsche und allgemeine Fragen strukturiert entgegennehmen.' },
-  { id: 'kanzleien', name: 'Kanzleien', icon: 'scale', text: 'Erstanfragen aufnehmen, Termine vereinbaren und Informationen weitergeben.' },
-  { id: 'immobilien', name: 'Immobilien', icon: 'home', text: 'Interessenten-Anfragen erfassen und Besichtigungstermine abstimmen.' },
-  { id: 'onlineshops', name: 'Onlineshops', icon: 'cart', text: 'Fragen zu Bestellungen, Lieferung und Produkten beantworten.' },
-  { id: 'dienstleister', name: 'Dienstleister', icon: 'briefcase', text: 'Anrufe annehmen, Anliegen erfassen und Termine vereinbaren.' },
+  { id: 'handwerk', name: 'Handwerk', icon: 'hammer', text: 'Anfragen, Rückrufe, Termine' },
+  { id: 'praxen', name: 'Arztpraxen', strip: 'Praxen', icon: 'pulse', text: 'Termine, Rezepte, Fragen' },
+  { id: 'kanzleien', name: 'Kanzleien', icon: 'scale', text: 'Erstanfragen, Termine' },
+  { id: 'immobilien', name: 'Immobilien', icon: 'home', text: 'Interessenten, Besichtigungen' },
+  { id: 'onlineshops', name: 'Onlineshops', icon: 'cart', text: 'Bestellung, Lieferung, Produkte' },
+  { id: 'dienstleister', name: 'Dienstleister', icon: 'briefcase', text: 'Anliegen, Termine' },
 ];
 const STRIP = ['handwerk', 'praxen', 'immobilien', 'kanzleien', 'onlineshops', 'dienstleister'];
 
@@ -103,19 +101,51 @@ export const industryStrip = () => `
   </ul></div>
 </section>`;
 
+
+/* 3 – Drei Wege */
+export const ways = () => `
+<section class="section ways-sec" id="wege" aria-labelledby="ways-title">
+  <div class="container">
+    <h2 id="ways-title" class="h2">Drei Wege zu Ihrem Assistenten.</h2>
+    <ul class="routes">
+      <li class="route route--main">
+        <span class="badge badge--ok">Verfügbar</span>
+        <span class="roundicon roundicon--sm">${icon('bolt')}</span>
+        <h3 class="h4">Selbst einrichten</h3>
+        <ul class="ticks"><li>Sechs kurze Schritte</li><li>Wissen, Ton und Aufgaben festlegen</li><li>Vorschau vor dem Absenden</li></ul>
+        ${button({ label: 'Jetzt einrichten', href: '/einrichtung.html', variant: 'primary', className: 'btn--block' })}
+      </li>
+      <li class="route route--soon">
+        <span class="badge">Geplant</span>
+        <span class="roundicon roundicon--sm">${icon('headset')}</span>
+        <h3 class="h4">Mit KI-Berater</h3>
+        <ul class="ticks"><li>Fragt nach, was Sie brauchen</li><li>Schlägt Wissen und Einstellungen vor</li><li>Sie bestätigen jede Änderung</li></ul>
+        <p class="route__note">Noch nicht verfügbar</p>
+      </li>
+      <li class="route">
+        <span class="badge badge--ok">Verfügbar</span>
+        <span class="roundicon roundicon--sm">${icon('users')}</span>
+        <h3 class="h4">Mit Telvo</h3>
+        <ul class="ticks"><li>Sie übergeben die Eckdaten</li><li>Wir richten den Assistenten ein</li><li>Wir melden uns zum Testen</li></ul>
+        ${button({ label: 'Einrichtung anfragen', href: '/einrichtung.html?weg=telvo', variant: 'secondary', className: 'btn--block' })}
+      </li>
+    </ul>
+  </div>
+</section>`;
+
 /* 4 – Funktionen */
 const FEATURES = [
-  { icon: 'phone', t: 'Anrufe entgegennehmen', d: 'Ihre Kunden erreichen immer einen freundlichen Assistenten, der ihr Anliegen aufnimmt und strukturiert weiterverarbeitet.' },
-  { icon: 'calendar', t: 'Termine vereinbaren', d: 'Der Assistent koordiniert Termine und berücksichtigt bei entsprechender Integration verfügbare Zeiten.' },
-  { icon: 'doc', t: 'Fragen beantworten', d: 'Häufige Fragen zu Leistungen, Öffnungszeiten und Abläufen werden anhand des Unternehmenswissens beantwortet.' },
-  { icon: 'puzzle', t: 'Systeme verbinden', d: 'Telvo kann mit geeigneten Kalendern, CRM-Systemen und weiteren Geschäftsanwendungen verbunden werden.' },
+  { icon: 'phone', t: 'Anrufe annehmen', d: ['Freundlich, rund um die Uhr', 'Anliegen strukturiert erfasst'] },
+  { icon: 'calendar', t: 'Termine vereinbaren', d: ['Wünsche aufnehmen', 'Mit Kalender-Anbindung: freie Zeiten'] },
+  { icon: 'doc', t: 'Fragen beantworten', d: ['Auf Basis Ihres Wissens', 'Bei Unsicherheit: Rückruf'] },
+  { icon: 'puzzle', t: 'Systeme verbinden', d: ['Kalender, CRM, Shop', 'Machbarkeit klären wir vorab'] },
 ];
 export const features = () => `
 <section class="section features" id="produkt" aria-labelledby="features-title">
   <div class="container">
     <h2 id="features-title" class="sr-only">Funktionen</h2>
     <ul class="features__grid">
-      ${FEATURES.map((f) => `<li class="feature"><span class="roundicon">${icon(f.icon)}</span><h3 class="h4">${f.t}</h3><p>${f.d}</p></li>`).join('')}
+      ${FEATURES.map((f) => `<li class="feature"><span class="roundicon">${icon(f.icon)}</span><h3 class="h4">${f.t}</h3><ul class="ticks">${f.d.map((x) => `<li>${x}</li>`).join('')}</ul></li>`).join('')}
     </ul>
   </div>
 </section>`;
@@ -126,7 +156,7 @@ export const industries = (c) => `
   <div class="container">
     <div class="split-head">
       ${sectionHead({ eyebrow: 'Für viele Branchen – sofort einsetzbar', title: 'Ein Assistent.<br>Viele Möglichkeiten.', id: 'ind-title' })}
-      <p class="lead">Telvo passt sich Ihrer Branche, Ihren Abläufen und Ihren Anforderungen an.</p>
+
     </div>
     <ul class="cards">
       ${INDUSTRIES.map((i) => `
@@ -147,13 +177,14 @@ export const industries = (c) => `
 /* 6 – Live-Demo */
 export const demo = (c) => {
   const audio = c.demo.audioUrl;
+  const ex = c.demo.examples || [];
   return `
 <section class="demo" id="demo" aria-labelledby="demo-title" data-demo ${audio ? `data-audio="${esc(audio)}"` : ''}>
   <div class="container demo__grid">
     <div class="demo__copy">
       <p class="eyebrow eyebrow--light">Live erleben</p>
       <h2 id="demo-title" class="h2">Testen Sie Telvo selbst.</h2>
-      <p class="lead">Rufen Sie unsere Demo an oder erleben Sie ein Beispielgespräch direkt im Browser.</p>
+      <p class="lead">Beispielgespräch lesen, anhören oder anrufen.</p>
       <div class="stack">${demoCall(c, { variant: 'green' })}${demoListen(c, { variant: 'glass' })}</div>
       <p class="demo__status" role="status" aria-live="polite" data-demo-status>${audio ? '' : 'Das Beispielgespräch wird noch bereitgestellt. Gern zeigen wir Telvo in einer persönlichen Demo.'}</p>
       ${c.demo.transcript ? `<details class="transcript"><summary>Transkript anzeigen</summary><p>${esc(c.demo.transcript)}</p></details>` : ''}
@@ -176,31 +207,37 @@ export const demo = (c) => {
         </div>
       </div>
     </div>
-    <ul class="checks">
-      <li>${icon('check')}<span>Natürlich klingende Gespräche</span></li>
-      <li>${icon('check')}<span>Echte Anwendungsszenarien</span></li>
-      <li>${icon('check')}<span>Keine Wartezeit</span></li>
-      <li>${icon('check')}<span>Jederzeit verfügbar<small>sofern entsprechend konfiguriert</small></span></li>
-    </ul>
+    <div class="examples" data-examples>
+      <p class="examples__note"><span class="badge">Beispiel-Skript</span> Kein aufgezeichnetes Gespräch.</p>
+      <div class="examples__tabs" role="tablist" aria-label="Beispielgespräche">
+        ${ex.map((e, i) => `<button type="button" role="tab" id="ex-t-${i}" aria-selected="${i === 0}" aria-controls="ex-p-${i}" data-ex-tab="${i}" tabindex="${i === 0 ? 0 : -1}">${esc(e.label)}</button>`).join('')}
+      </div>
+      ${ex.map((e, i) => `<div role="tabpanel" id="ex-p-${i}" aria-labelledby="ex-t-${i}" ${i ? 'hidden' : ''}><ol class="examples__chat">${e.turns.map(([w, t]) => `<li class="bub bub--${w === 'ki' ? 'ki' : 'an'}"><span class="sr-only">${w === 'ki' ? 'Assistent' : 'Anrufer'}: </span>${esc(t)}</li>`).join('')}</ol></div>`).join('')}
+      <ul class="demo__state">
+        <li><span class="badge ${c.company.phone ? 'badge--ok' : ''}">${c.company.phone ? 'Verfügbar' : 'Nicht eingerichtet'}</span> Telefon-Demo</li>
+        <li><span class="badge ${audio ? 'badge--ok' : ''}">${audio ? 'Verfügbar' : 'Folgt'}</span> Aufgezeichnetes Beispiel</li>
+        <li><span class="badge">Geplant</span> Sprachdemo im Browser</li>
+      </ul>
+    </div>
   </div>
 </section>`;
 };
 
 /* 7 – So funktioniert's */
 const STEPS = [
-  ['01', 'Anforderungen besprechen', 'Wir klären, welche Anrufe Ihr Assistent übernehmen soll und welche Systeme eingebunden werden müssen.'],
-  ['02', 'Assistent einrichten', 'Wir konfigurieren Gesprächsabläufe, Unternehmenswissen und erforderliche Integrationen.'],
-  ['03', 'Testen und starten', 'Sie prüfen die Gesprächsführung und geben den Assistenten nach erfolgreicher Einrichtung frei.'],
+  ['01', 'Eckdaten erfassen', 'Branche, Wissen, Ton, Aufgaben'],
+  ['02', 'Vorschau prüfen', 'Gespräch aus Ihren Angaben'],
+  ['03', 'Paket senden', 'Wir richten ein, Sie testen und geben frei'],
 ];
 export const how = (c) => `
 <section class="section how" id="so-funktionierts" aria-labelledby="how-title">
   <div class="container how__grid">
     <div>
-      ${sectionHead({ eyebrow: 'So funktioniert’s', title: 'In wenigen Schritten zu Ihrem KI-Telefonassistenten.', id: 'how-title' })}
+      ${sectionHead({ eyebrow: 'So funktioniert’s', title: 'Von den Eckdaten zum Assistenten.', id: 'how-title' })}
       <ol class="steps">
         ${STEPS.map(([n, t, d]) => `<li><span class="steps__n">${n}</span><h3 class="h4">${t}</h3><p>${d}</p></li>`).join('')}
       </ol>
-      <div class="how__cta">${button({ label: 'Jetzt selbst einrichten', sub: 'In etwa 10 Minuten zum Einrichtungspaket', href: '/einrichtung.html', variant: 'primary', ic: 'arrow' })}</div>
+      <div class="how__cta">${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow' })}</div>
     </div>
     <figure class="how__img">${picture(c.images.howto, { sizes: '(min-width:1024px) 34vw, 90vw' })}</figure>
   </div>
@@ -300,11 +337,11 @@ export const finalCta = () => `
   <div class="container final__inner">
     <div class="final__copy">
       <h2 id="final-title" class="h2">Ihr nächster Anruf könnte schon von Telvo übernommen werden.</h2>
-      <p class="lead">Lernen Sie kennen, was ein KI-Telefonassistent in Ihrem Unternehmen leisten kann.</p>
+      
       <div class="stack">
-        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'green' })}
-        ${button({ label: 'Selbst einrichten', href: '/einrichtung.html', variant: 'glass' })}
-        ${button({ label: 'Beratung vereinbaren', variant: 'glass', attrs: 'data-open-contact="beratung"' })}
+        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'green' })}
+        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'glass' })}
+        ${button({ label: 'Einrichtung mit Telvo', href: '/einrichtung.html?weg=telvo', variant: 'glass' })}
       </div>
     </div>
   </div>

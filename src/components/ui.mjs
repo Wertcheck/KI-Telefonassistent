@@ -64,11 +64,12 @@ export const button = ({ label, sub, href, variant = 'primary', ic, attrs = '', 
 };
 
 /** Bild oder – wenn noch nicht geliefert – ruhiger Platzhalter in Markenfarben. */
-export const picture = (img, { phIcon = 'headset', loading = 'lazy', sizes = '100vw', cls = '', eager = false } = {}) => {
+export const picture = (img, { phIcon = 'headset', loading = 'lazy', sizes = '100vw', cls = '', eager = false, mobile = null } = {}) => {
   if (!img)
     return `<div class="ph ${cls}" role="img" aria-label="Bild folgt">${icon(phIcon)}</div>`;
   const pos = img.position ? ` style="object-position:${img.position}"` : '';
-  return `<img class="${cls}" src="${esc(img.src)}"${img.srcset ? ` srcset="${esc(img.srcset)}"` : ''} width="${img.width}" height="${img.height}" alt="${esc(img.alt)}" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : `loading="${loading}"`} decoding="async"${pos}>`;
+  const tag = `<img class="${cls}" src="${esc(img.src)}"${img.srcset ? ` srcset="${esc(img.srcset)}"` : ''} width="${img.width}" height="${img.height}" alt="${esc(img.alt)}" sizes="${sizes}" ${eager ? 'fetchpriority="high"' : `loading="${loading}"`} decoding="async"${pos}>`;
+  return mobile ? `<picture><source media="(max-width:640px)" srcset="${esc(mobile.srcset || mobile.src)}" sizes="100vw" width="${mobile.width}" height="${mobile.height}">${tag}</picture>` : tag;
 };
 
 export const sectionHead = ({ eyebrow, title, text, id, dark = false, align = '' }) =>

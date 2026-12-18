@@ -71,12 +71,15 @@
   :root{--header-h:68px}
   .logo__word{font-size:1.65rem}
   /* Mobil: Text oben, Bild schließt randlos an und ragt schon im ersten Bildschirm hinein */
-  .hero{padding:1.25rem 0 2.5rem}
+  .hero{padding:0 0 2.5rem;background:linear-gradient(180deg,#EAF5EF 0,#EAF5EF 45%,#F3F9F5 100%)}
   .hero__grid{display:flex;flex-direction:column;gap:1.25rem}
   .hero__visual{display:contents}
-  .hero__copy{order:0}
-  .hero__photo{order:1;margin-inline:calc(-1*var(--gutter));margin-top:.25rem;border-radius:var(--r-lg) var(--r-lg) 0 0;aspect-ratio:4/3;box-shadow:none}
-  .hero__photo img{object-position:68% 35%}
+  /* Mobil: eigener Hochformat-Ausschnitt oben, weicher Verlauf in den Textbereich */
+  .hero__copy{order:1;position:relative;z-index:1;margin-top:-4.5rem}
+  .hero__photo{order:0;position:relative;margin-inline:calc(-1*var(--gutter));margin-top:0;border-radius:0;aspect-ratio:720/600;max-height:62svh;box-shadow:none;background:#EAF5EF}
+  .hero__photo img{object-position:50% 22%}
+  .hero__photo::after{content:"";position:absolute;inset:auto 0 0 0;height:62%;background:linear-gradient(180deg,rgba(234,245,239,0) 0,rgba(234,245,239,.82) 58%,#EAF5EF 100%);pointer-events:none}
+  .hero__copy .eyebrow{display:inline-block;background:rgba(255,255,255,.92);padding:.3rem .7rem;border-radius:var(--r-pill);font-size:.72rem}
   .hero__copy .eyebrow{margin-bottom:.7rem}
   .hero__copy .h1{font-size:clamp(2.2rem,9.6vw,2.75rem);margin-bottom:.9rem}
   .bullets{gap:.4rem;margin-bottom:1.25rem;font-size:.95rem}
@@ -103,3 +106,4 @@
 .hero__grid>*,.how__grid>*,.demo__grid>*,.faq__grid>*,.split-head>*{min-width:0}
 @media (max-width:900px){.demo__grid,.how__grid,.faq__grid,.split-head{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1100px){.how__grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.hero__cta .hero__cta-main{flex:1 1 100%}.hero__cta .btn--secondary{flex:1 1 calc(50% - .3rem);width:auto;padding-inline:.5rem;font-size:.9rem}}

@@ -43,7 +43,8 @@ ${og && c.images.hero ? `<meta property="og:image" content="${esc(abs(c.images.h
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-${preloadHero && c.images.hero ? `<link rel="preload" as="image" href="${esc(c.images.hero.src)}" imagesrcset="${esc(c.images.hero.srcset || '')}" imagesizes="(min-width:1100px) 600px, 100vw" fetchpriority="high">` : ''}
+${preloadHero && c.images.heroMobile ? `<link rel="preload" as="image" media="(max-width:640px)" href="${esc(c.images.heroMobile.src)}" imagesrcset="${esc(c.images.heroMobile.srcset)}" imagesizes="100vw" fetchpriority="high">` : ''}
+${preloadHero && c.images.hero ? `<link rel="preload" as="image" media="(min-width:641px)" href="${esc(c.images.hero.src)}" imagesrcset="${esc(c.images.hero.srcset || '')}" imagesizes="(min-width:1100px) 600px, 100vw" fetchpriority="high">` : ''}
 <link rel="stylesheet" href="/styles.css">
 ${extraCss ? `<link rel="stylesheet" href="/${extraCss}">` : ''}
 </head>`;
@@ -56,18 +57,19 @@ ${body}
 ${S.footer(c)}
 ${S.dialogs(c)}
 <script src="/main.js" defer></script>
+${meta.pre ? `<script src="/${meta.pre}" defer></script>` : ''}
 ${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 </body></html>`;
 
 const home = page(
-  `<main id="main">${[S.hero(c), S.industryStrip(), S.features(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
+  `<main id="main">${[S.hero(c), S.industryStrip(), S.ways(), S.features(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
   { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/', preloadHero: true },
 );
 
 const wizard = page(wizardPage(c), {
   title: 'Telefonassistent selbst einrichten – Telvo',
-  description: 'Richten Sie Ihren Telvo-KI-Telefonassistenten in fünf Schritten selbst ein und erzeugen Sie Ihr Einrichtungspaket.',
-  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js',
+  description: 'Richten Sie Ihren Telvo-KI-Telefonassistenten in sechs kurzen Schritten selbst ein – oder übergeben Sie die Einrichtung an Telvo.',
+  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js',
 });
 
 const legal = (file, title, c2 = c) => page(
@@ -86,9 +88,10 @@ for (const f of ['tokens', 'base', 'components', 'sections', 'responsive']) css.
 await writeFile(path.join(dist, 'styles.css'), css.join('\n').replaceAll('url(/fonts/', `url(${base}/fonts/`));
 await cp(path.join(root, 'src/js/main.js'), path.join(dist, 'main.js'));
 await cp(path.join(root, 'src/js/onboarding.js'), path.join(dist, 'onboarding.js'));
+await cp(path.join(root, 'src/js/telvo-model.js'), path.join(dist, 'telvo-model.js'));
 await cp(path.join(root, 'src/styles/onboarding.css'), path.join(dist, 'onboarding.css'));
 // Cache-Busting: Inhalts-Hash an CSS/JS, damit neue Deployments sofort greifen.
-const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8'));
+const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-model.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8'));
 const v = createHash('sha1').update(css.join('') + js).digest('hex').slice(0, 8);
 const ver = (html) => html.replace(/(href|src)="\/([\w.-]+\.(?:css|js))"/g, `$1="/$2?v=${v}"`);
 await writeFile(path.join(dist, 'index.html'), rebase(ver(home)));

@@ -130,3 +130,22 @@ $$('[data-billing]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-billing]').forEach((x) => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', String(on)); });
   $$('[data-price-monthly]').forEach((p) => (p.textContent = annual && p.dataset.priceAnnual ? p.dataset.priceAnnual : p.dataset.priceMonthly));
 }));
+
+/* Demo: Beispielgespräche (Tabs, Pfeiltasten) */
+(() => {
+  const tabs = [...document.querySelectorAll('[data-ex-tab]')];
+  if (!tabs.length) return;
+  const show = (i, focus) => tabs.forEach((t, k) => {
+    const on = k === i;
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+    document.getElementById(`ex-p-${k}`).hidden = !on;
+    if (on && focus) t.focus();
+  });
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => show(i));
+    t.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') show((i + 1) % tabs.length, true);
+      if (e.key === 'ArrowLeft') show((i - 1 + tabs.length) % tabs.length, true);
+    });
+  });
+})();

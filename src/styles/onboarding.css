@@ -1,8 +1,8 @@
 /* Einrichtungsassistent */
 .wiz{padding-bottom:var(--section-y)}
 .wiz__intro{padding-block:clamp(1.5rem,4vw,3rem) clamp(1.5rem,3vw,2.5rem)}
-.wiz__intro .h1{max-width:18ch;font-size:clamp(2.3rem,5.2vw,4rem);margin-bottom:1rem}
-.wiz__facts{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-top:1.5rem;font-size:.88rem;font-weight:600}
+.wiz__intro .h1{max-width:20ch;font-size:clamp(2.1rem,4.6vw,3.4rem);margin-bottom:1.25rem}
+.wiz__facts-unused{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-top:1.5rem;font-size:.88rem;font-weight:600}
 .wiz__facts li{display:flex;gap:.5rem;align-items:center}
 .wiz__facts .icon{width:1.1rem;height:1.1rem;color:var(--green-strong)}
 .wiz__layout{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:2.5rem;align-items:start}
@@ -77,3 +77,46 @@
   .finish .btn,.wiz__nav .btn{width:100%;justify-content:center}
   .wiz__nav{flex-direction:column-reverse}
 }
+
+/* Wege */
+.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem}
+.way{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:1rem 1.1rem;border-radius:var(--r-md);background:var(--white);border:1.5px solid var(--line);transition:border-color .2s,box-shadow .2s}
+.way--on{border-color:var(--dark);box-shadow:var(--shadow-sm)}
+.way--off{background:transparent;border-style:dashed;color:var(--muted)}
+.way__pick{display:flex;gap:.8rem;align-items:flex-start;cursor:pointer;min-width:0}
+.way--off .way__pick{cursor:default}
+.way__pick small{display:block;color:var(--muted);font-size:.8rem;font-weight:500;line-height:1.35;margin-top:.15rem}
+.way__pick input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.way:focus-within{outline:3px solid var(--green);outline-offset:2px}
+.way__ic{display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:50%;background:var(--beige);color:var(--dark);flex:none}
+.way__ic .icon{width:1.2rem;height:1.2rem}
+.badge{flex:none;padding:.15rem .6rem;border-radius:var(--r-pill);border:1px solid var(--muted);font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.badge--ok{border-color:var(--green-strong);color:var(--green-strong)}
+
+/* Auswahlkarten */
+.pickgrp{margin-bottom:1.5rem!important}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.6rem}
+.pick{position:relative;display:block;cursor:pointer}
+.pick input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.pick__body{display:flex;gap:.7rem;align-items:center;min-height:3.4rem;padding:.7rem .85rem;border-radius:var(--r-md);background:var(--cream);border:1.5px solid transparent;transition:border-color .2s,background-color .2s}
+.pick:hover .pick__body{border-color:var(--line)}
+.pick input:checked+.pick__body{background:#fff;border-color:var(--dark);box-shadow:var(--shadow-sm)}
+.pick input:focus-visible+.pick__body{outline:3px solid var(--green);outline-offset:2px}
+.pick__ic{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:var(--beige);color:var(--dark);flex:none}
+.pick__ic .icon{width:1.05rem;height:1.05rem}
+.pick__t{display:flex;flex-direction:column;min-width:0;line-height:1.3;font-size:.9rem}
+.pick__t small{color:var(--muted);font-size:.76rem;font-weight:500;margin-top:.1rem}
+.pick.is-rec .pick__t strong::after{content:"Empfohlen";margin-left:.45rem;padding:.05rem .4rem;border-radius:var(--r-pill);background:var(--beige);font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--green-strong);vertical-align:.1em}
+#aufgaben .pickgrid,#eskal .pickgrid,#nummer .pickgrid,#ton .pickgrid{grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))}
+
+/* Gesprächsvorschau */
+.preview{margin:1.25rem 0;padding:1rem 1.1rem;border-radius:var(--r-md);background:var(--dark);color:#fff}
+.preview .h4{color:#fff}
+.preview__note{margin:.2rem 0 .8rem;font-size:.76rem;color:var(--on-dark-muted)}
+.chat{display:grid;gap:.5rem}
+.chat li{max-width:85%;padding:.55rem .8rem;border-radius:var(--r-md);font-size:.88rem;line-height:1.45}
+.chat__who{display:block;font-size:.64rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-bottom:.1rem}
+.chat__assistent{background:rgba(255,255,255,.12);justify-self:start}
+.chat__anrufer{background:#fff;color:var(--text);justify-self:end}
+.chat__anrufer .chat__who{color:var(--muted);opacity:1}
+@media (max-width:900px){.ways{grid-template-columns:1fr}.way{padding:.8rem 1rem}}

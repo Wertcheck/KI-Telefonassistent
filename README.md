@@ -40,3 +40,12 @@ Nicht enthalten: Konten, Rufnummernvergabe, automatische Aktivierung des Assiste
 `.github/workflows/pages.yml` baut bei jedem Push auf `main` bzw. den Default-Branch und veröffentlicht `dist/`.
 Einmalig nötig: *Settings → Pages → Source: GitHub Actions*. Der Basispfad (`/KI-Telefonassistent`) wird per `BASE_PATH` gesetzt; lokal bleibt er leer.
 Bei eigener Domain: `siteUrl` in `site.config.mjs` setzen und `BASE_PATH` im Workflow leeren.
+
+
+## Einrichtungsassistent v2 (Entwicklungsstand, ungetestet im Browser)
+
+- Sechs Schritte, drei Wege: Selbst einrichten, KI-Berater (geplant), Einrichtung mit Telvo (`/einrichtung.html?weg=telvo`).
+- Gemeinsames Datenmodell: `src/js/telvo-model.js` (Schema v2, Patch-Whitelist mit Bestätigung kritischer Felder).
+- Modelltest ohne Build: `node scripts/test-model.mjs`.
+- Demo: `demo.examples` in `site.config.mjs` sind Beispiel-Skripte, keine Aufnahmen.
+- Sprachdemo/Backend: siehe `docs/sprachdemo-und-backend.md` (geplant, backendabhängig).

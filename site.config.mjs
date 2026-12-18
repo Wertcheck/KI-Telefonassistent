@@ -34,13 +34,30 @@ export default {
    *  - 'download'  : Paket wird im Browser erzeugt und heruntergeladen (+ E-Mail-Vorlage, wenn company.email gesetzt)
    *  - 'endpoint'  : zusätzlich Direktversand (multipart POST) an `endpoint` – für den späteren eigenen Server
    */
-  onboarding: { transport: 'download', endpoint: null, maxFileMB: 10, maxFiles: 10 },
+  onboarding: { transport: 'download', endpoint: null, maxFileMB: 10, maxFiles: 10, maxTotalMB: 40 },
 
   demo: {
     /** Pfad/URL einer echten Aufnahme, z. B. "/audio/beispielgespraech.mp3" (Datei in public/audio/ ablegen). */
     audioUrl: null,
     /** Textalternative/Transkript zur Aufnahme (Barrierefreiheit). */
     transcript: null,
+    /** Beispielgespräche als Skript (KEINE Aufnahmen). Echte Aufnahmen später über audioUrl + transcript ersetzen. */
+    examples: [
+      { id: 'handwerk', label: 'Handwerk', turns: [
+        ['ki', 'Guten Tag, Müller Haustechnik, Sie sprechen mit dem digitalen Assistenten. Wie kann ich helfen?'],
+        ['an', 'Bei mir tropft der Wasserhahn in der Küche.'],
+        ['ki', 'Das klären wir. Wie lautet Ihre Adresse und ist es dringend?'],
+        ['an', 'Nicht dringend, Lindenweg 4.'],
+        ['ki', 'Danke. Ich notiere Ihr Anliegen und ein Mitarbeiter ruft Sie zurück.'],
+      ] },
+      { id: 'praxis', label: 'Praxis', turns: [
+        ['ki', 'Praxis Dr. Beispiel, digitaler Assistent. Was kann ich für Sie tun?'],
+        ['an', 'Ich brauche einen Termin für nächste Woche.'],
+        ['ki', 'Gern. Geht es um eine Kontrolle oder ein akutes Anliegen?'],
+        ['an', 'Eine Kontrolle.'],
+        ['ki', 'Ich nehme Ihren Wunsch auf, die Praxis bestätigt den Termin telefonisch.'],
+      ] },
+    ],
   },
 
   /** Rechtstexte: URLs auf externe, rechtlich geprüfte Seiten – sonst werden Platzhalterseiten erzeugt. */
@@ -62,6 +79,8 @@ export default {
       height: 899,
       alt: 'Freundliche Mitarbeiterin mit Headset an einem modernen Arbeitsplatz im Callcenter, auf den Monitoren Telvo-Gesprächs- und Kundeninformationen',
     },
+    /** Eigener Hochformat-Ausschnitt für Smartphones (nicht das skalierte Desktopbild). */
+    heroMobile: { src: '/images/hero-mobile.webp', srcset: '/images/hero-mobile-480.webp 480w, /images/hero-mobile.webp 720w', width: 720, height: 774 },
     howto: {
       src: '/images/hero-callcenter.webp',
       width: 1600,
