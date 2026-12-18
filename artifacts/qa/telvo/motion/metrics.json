@@ -1,0 +1,128 @@
+[
+ {
+  "viewport": "320x640",
+  "progMid": 0.5,
+  "progEnd": 1,
+  "clsLoad": 0,
+  "tuckedDown": true,
+  "revealTargets": 30,
+  "heroPy": [
+   0,
+   0.485
+  ],
+  "spots": 0,
+  "frame": {
+   "n": 428,
+   "p50": 16.699999999720603,
+   "p95": 17.200000000186265,
+   "max": 18.700000000186265
+  },
+  "cls": 0,
+  "longtask": 0
+ },
+ {
+  "viewport": "360x800",
+  "progMid": 0.5,
+  "progEnd": 1,
+  "clsLoad": 0,
+  "tuckedDown": true,
+  "revealTargets": 30,
+  "heroPy": [
+   0,
+   0.654
+  ],
+  "spots": 0,
+  "frame": {
+   "n": 396,
+   "p50": 16.699999999720603,
+   "p95": 17.100000000093132,
+   "max": 19.600000000093132
+  },
+  "cls": 0,
+  "longtask": 0
+ },
+ {
+  "viewport": "390x844",
+  "progMid": 0.5,
+  "progEnd": 1,
+  "clsLoad": 0,
+  "tuckedDown": true,
+  "revealTargets": 29,
+  "heroPy": [
+   0,
+   0.666
+  ],
+  "spots": 0,
+  "frame": {
+   "n": 376,
+   "p50": 16.699999999720603,
+   "p95": 17,
+   "max": 18.40000000037253
+  },
+  "cls": 0,
+  "longtask": 0
+ },
+ {
+  "viewport": "412x915",
+  "progMid": 0.5,
+  "progEnd": 1,
+  "clsLoad": 0,
+  "tuckedDown": true,
+  "revealTargets": 29,
+  "heroPy": [
+   0,
+   0.71
+  ],
+  "spots": 0,
+  "frame": {
+   "n": 363,
+   "p50": 16.699999999720603,
+   "p95": 17.100000000093132,
+   "max": 19.299999999813735
+  },
+  "cls": 0,
+  "longtask": 0
+ },
+ {
+  "viewport": "768x1024",
+  "progMid": 0.5,
+  "progEnd": 1,
+  "clsLoad": 0,
+  "tuckedDown": true,
+  "revealTargets": 30,
+  "heroPy": [
+   0,
+   0.485
+  ],
+  "spots": 5,
+  "frame": {
+   "n": 366,
+   "p50": 16.699999999720603,
+   "p95": 17.100000000093132,
+   "max": 18.799999999813735
+  },
+  "cls": 0,
+  "longtask": 51
+ },
+ {
+  "viewport": "1440x900",
+  "progMid": 0.5001,
+  "progEnd": 1,
+  "clsLoad": 0,
+  "tuckedDown": false,
+  "revealTargets": 28,
+  "heroPy": [
+   0,
+   0.715
+  ],
+  "spots": 5,
+  "frame": {
+   "n": 272,
+   "p50": 16.699999999720603,
+   "p95": 17.199999999720603,
+   "max": 23.100000000093132
+  },
+  "cls": 0,
+  "longtask": 0
+ }
+]

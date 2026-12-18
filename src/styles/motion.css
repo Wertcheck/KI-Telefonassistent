@@ -1,0 +1,70 @@
+/* Bewegung: zurückhaltend, nur transform/opacity (+ die Eigenschaft `translate`, damit bestehende
+   transform-Werte wie bei .plan--featured unberührt bleiben). Mit prefers-reduced-motion statisch. */
+
+/* Scroll-Fortschritt: fest am oberen Rand, kein Layout-Einfluss */
+.scrollbar{position:fixed;inset:0 0 auto 0;height:3px;z-index:60;pointer-events:none}
+.scrollbar span{display:block;height:100%;background:linear-gradient(90deg,var(--green-strong),var(--green));transform:scaleX(0);transform-origin:left center;will-change:transform}
+
+/* Navigation: aktueller Abschnitt */
+.nav a[aria-current]::after{transform:scaleX(1)}
+.nav a[aria-current]{color:var(--dark)}
+.mobile-nav a[aria-current]:not(.btn){color:var(--green-strong)}
+
+/* Nach oben */
+.totop{position:fixed;right:max(var(--gutter),env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:2.75rem;height:2.75rem;border:0;border-radius:50%;background:var(--dark);color:#fff;box-shadow:var(--shadow-md);opacity:0;visibility:hidden;transform:translateY(8px)}
+.totop .icon{width:1.15rem;height:1.15rem;transform:rotate(-90deg)}
+.totop.is-on{opacity:1;visibility:visible;transform:none}
+.totop:hover{background:var(--green-strong)}
+
+/* Spotlight (nur Maus; --mx/--my setzt ein delegierter Listener) */
+[data-spot]{position:relative}
+[data-spot]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(260px circle at var(--mx,50%) var(--my,40%),color-mix(in srgb,var(--green) 12%,transparent),transparent 70%)}
+.plan--featured[data-spot]::after{background:radial-gradient(260px circle at var(--mx,50%) var(--my,40%),rgba(255,255,255,.09),transparent 70%)}
+[data-spot]:hover::after{opacity:1}
+[data-spot]:focus-within::after{opacity:.6}
+
+@media (prefers-reduced-motion:no-preference){
+  .scrollbar span{transition:none}
+  .totop{transition:opacity .25s var(--ease),transform .25s var(--ease),visibility .25s,background-color .2s}
+  [data-spot]::after{transition:opacity .35s var(--ease)}
+
+  /* Reveal: Eigenschaft `translate` statt transform */
+  [data-reveal]{opacity:0;translate:0 18px;transition:opacity .6s var(--ease) var(--rd,0ms),translate .7s var(--ease) var(--rd,0ms)}
+  [data-reveal].is-in{opacity:1;translate:none}
+
+  /* Abschnittsköpfe: Eyebrow gleitet ein, Überschrift steigt aus einer Maske, Lead folgt */
+  .shead[data-reveal]{opacity:1;translate:none}
+  .shead[data-reveal] .eyebrow{opacity:0;translate:-8px 0;transition:opacity .5s var(--ease),translate .7s var(--ease)}
+  .shead[data-reveal] .h2{clip-path:inset(0 0 100% 0);translate:0 .4em;transition:clip-path .7s var(--ease) .05s,translate .7s var(--ease) .05s}
+  .shead[data-reveal] .lead{opacity:0;translate:0 10px;transition:opacity .6s var(--ease) .2s,translate .6s var(--ease) .2s}
+  .shead[data-reveal].is-in .eyebrow,.shead[data-reveal].is-in .lead{opacity:1;translate:none}
+  .shead[data-reveal].is-in .h2{clip-path:inset(-.1em -.1em -.25em -.1em);translate:none}
+
+  /* Ablauf-Schritte: Linie zieht sich, danach folgt der Inhalt */
+  .steps li[data-reveal]{opacity:1;translate:none;border-top-color:transparent}
+  .steps li[data-reveal]::before{content:"";position:absolute;inset:-2px 0 auto 0;height:2px;background:var(--dark);transform:scaleX(0);transform-origin:left center;transition:transform .9s var(--ease) var(--rd,0ms)}
+  .steps li[data-reveal].is-in::before{transform:scaleX(1)}
+  .steps li[data-reveal]>*{opacity:0;translate:0 12px;transition:opacity .6s var(--ease) calc(var(--rd,0ms) + .25s),translate .6s var(--ease) calc(var(--rd,0ms) + .25s)}
+  .steps li[data-reveal].is-in>*{opacity:1;translate:none}
+
+  /* Hero: Foto driftet im Rahmen, schwebende Karten bewegen sich leicht gegenläufig (--py: 0 bis 1) */
+  .hero__photo img{transform:translate3d(0,calc(var(--py,0)*4%),0) scale(1.1);will-change:transform}
+  @media (min-width:901px){
+    .callcard{transform:translate3d(0,calc(var(--py,0)*-22px),0)}
+    .statuscards{transform:translate3d(0,calc(var(--py,0)*-12px),0)}
+  }
+  /* Mobil: eigene, deutlich kleinere Intensität */
+  @media (max-width:900px){
+    .hero__photo img{transform:translate3d(0,calc(var(--py,0)*3%),0) scale(1.08)}
+    .card__media img,.card:hover .card__media img{transform:translate3d(0,calc(var(--py,0)*-4%),0) scale(1.1);transition:none;will-change:transform}
+    .site-header{transition:transform .38s var(--ease),background-color .25s,box-shadow .25s,backdrop-filter .25s}
+    .site-header.is-tucked{transform:translateY(-100%);box-shadow:none}
+  }
+
+  /* Dialoge */
+  .dialog[open]{animation:dlg-in .28s var(--ease)}
+  .dialog[open]::backdrop{animation:dlg-fade .28s ease}
+  @keyframes dlg-in{from{opacity:0;transform:translateY(12px) scale(.98)}}
+  @keyframes dlg-fade{from{opacity:0}}
+}
+@media print{[data-reveal]{opacity:1!important;translate:none!important}.scrollbar,.totop{display:none}}

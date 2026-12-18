@@ -43,3 +43,10 @@ Zusätzlich: `scripts/qa.mjs` (Gesamtseite) ohne Probleme, `scripts/test-model.m
 - Schritt 2: Öffnungszeiten, Häufige Fragen, Dokumente sind einklappbare Zeilen mit Live-Wert (Vorlage, Anzahl). Höhe bei 390×844: 1,56 → 0,85 Bildschirmhöhen, bei 320×640: 2,29 → 1,30, bei 1440×900: 1,35 → 0,78.
 - Review (code-review, high) auf dem Redesign: 1 wichtiger Befund (FAQ-Zähler veraltet) und 4 Kleinigkeiten (Kurzwert bei „Individuell“, Fehlerhinweis in eingeklappten Bereichen, tote CSS-Regel/Placeholder-Kontrast, „!“ und Fokus-Ring); alle behoben, nicht erneut unabhängig geprüft.
 - Nicht geprüft: Screenreader, axe/Lighthouse, echte Geräte.
+
+## Bewegung der Website (Scroll-Fortschritt, Header, Scrollspy, Reveal, Parallax, Spotlight)
+Details und Referenzvergleich: `docs/motion.md`. Prüfung: `node scripts/qa-motion.mjs` (6 Viewports).
+- Kriterium 06 (Bewegung) – **bestanden, erweitert:** Fortschritt (0 / 50 / 100 % gemessen, auch nach dynamisch wachsendem Inhalt), Header (Ausblenden ≤ 900 px, nie bei offenem Menü oder Tastaturfokus), Scrollspy, Reveal (inkl. Anker-Sprung, ohne JavaScript, Reduced Motion), Parallax (Bild deckt Rahmen immer), Spotlight nur mit Maus, Nach-oben.
+- Kriterium 07 (Mobile): eigene Bewegungsintensität (Foto-Drift 3 %/4 % statt Desktop-Karten-Parallax, Header-Tuck nur mobil).
+- Kriterium 08 (Performance): CLS 0 beim Laden und Scrollen in allen Viewports, Frame-Zeit p95 ≈ 17 ms (60 Hz) bei Scroll-Durchlauf, Zusatzgewicht komprimiert: JS +3,2 KB, CSS +1,3 KB.
+- Offen: kein Test auf echten Geräten, Safari und Firefox; Eindruck der Bewegung nur eingeschränkt per Screenshot belegbar.
