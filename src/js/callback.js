@@ -14,6 +14,22 @@
   const STEPS = [['angefordert', 'Angefordert'], ['validiert', 'Validiert'], ['wartend', 'Wartend'], ['wird_angerufen', 'Wird angerufen'], ['verbunden', 'Verbunden'], ['abgeschlossen', 'Abgeschlossen']];
   let busy = false, attempt = null, poll = 0, current = null;
 
+  /* Mobile Tastatur: sichtbaren Bereich (visualViewport) als Höhe nutzen, Inhalt eng halten, Fokus in Sicht scrollen */
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (!vv) return;
+    const kbd = (innerHeight - vv.height > 120 || vv.height < 560) && innerWidth <= 640 && dlg.contains(document.activeElement);
+    dlg.classList.toggle('is-kbd', kbd);
+    // Dialog am sichtbaren oberen Rand ausrichten, damit er nicht unter der Tastatur liegt
+    dlg.style.marginTop = kbd ? Math.round(vv.offsetTop + 6) + 'px' : ''; dlg.style.marginBottom = kbd ? 'auto' : '';
+    dlg.style.setProperty('--cb-h', Math.max(220, vv.height - 12) + 'px');
+    const f = dlg.querySelector(':focus'); if (kbd && f) setTimeout(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  };
+  vv?.addEventListener('resize', fit);
+  dlg.addEventListener('focusin', () => setTimeout(fit, 250));
+  dlg.addEventListener('close', () => { dlg.classList.remove('is-kbd'); ['--cb-h'].forEach((k) => dlg.style.removeProperty(k)); dlg.style.marginTop = dlg.style.marginBottom = ''; });
+  dlg.addEventListener('focusout', () => setTimeout(fit, 250));
+
   if (!endpoint) { submit.disabled = true; submit.setAttribute('aria-disabled', 'true'); }
 
   const show = (node, text) => { node.textContent = text || ''; node.hidden = !text; };

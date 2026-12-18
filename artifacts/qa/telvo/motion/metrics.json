@@ -5,17 +5,17 @@
   "progEnd": 1,
   "clsLoad": 0,
   "tuckedDown": true,
-  "revealTargets": 30,
+  "revealTargets": 25,
   "heroPy": [
    0,
-   0.485
+   0.277
   ],
   "spots": 0,
   "frame": {
-   "n": 428,
-   "p50": 16.699999999720603,
-   "p95": 17.200000000186265,
-   "max": 18.700000000186265
+   "n": 437,
+   "p50": 16.699999999953434,
+   "p95": 17,
+   "max": 21.199999999953434
   },
   "cls": 0,
   "longtask": 0
@@ -26,17 +26,17 @@
   "progEnd": 1,
   "clsLoad": 0,
   "tuckedDown": true,
-  "revealTargets": 30,
+  "revealTargets": 25,
   "heroPy": [
    0,
-   0.654
+   0.363
   ],
   "spots": 0,
   "frame": {
-   "n": 396,
-   "p50": 16.699999999720603,
-   "p95": 17.100000000093132,
-   "max": 19.600000000093132
+   "n": 405,
+   "p50": 16.699999999953434,
+   "p95": 17,
+   "max": 17.5
   },
   "cls": 0,
   "longtask": 0
@@ -47,17 +47,17 @@
   "progEnd": 1,
   "clsLoad": 0,
   "tuckedDown": true,
-  "revealTargets": 29,
+  "revealTargets": 25,
   "heroPy": [
    0,
-   0.666
+   0.385
   ],
   "spots": 0,
   "frame": {
-   "n": 376,
-   "p50": 16.699999999720603,
+   "n": 384,
+   "p50": 16.699999999953434,
    "p95": 17,
-   "max": 18.40000000037253
+   "max": 18
   },
   "cls": 0,
   "longtask": 0
@@ -68,17 +68,17 @@
   "progEnd": 1,
   "clsLoad": 0,
   "tuckedDown": true,
-  "revealTargets": 29,
+  "revealTargets": 25,
   "heroPy": [
    0,
-   0.71
+   0.423
   ],
   "spots": 0,
   "frame": {
-   "n": 363,
-   "p50": 16.699999999720603,
-   "p95": 17.100000000093132,
-   "max": 19.299999999813735
+   "n": 374,
+   "p50": 16.699999999953434,
+   "p95": 17,
+   "max": 18.9000000001397
   },
   "cls": 0,
   "longtask": 0
@@ -89,38 +89,38 @@
   "progEnd": 1,
   "clsLoad": 0,
   "tuckedDown": true,
-  "revealTargets": 30,
+  "revealTargets": 25,
   "heroPy": [
    0,
-   0.485
+   0.411
   ],
   "spots": 5,
   "frame": {
-   "n": 366,
-   "p50": 16.699999999720603,
-   "p95": 17.100000000093132,
-   "max": 18.799999999813735
+   "n": 373,
+   "p50": 16.699999999953434,
+   "p95": 17,
+   "max": 18
   },
   "cls": 0,
-  "longtask": 51
+  "longtask": 0
  },
  {
   "viewport": "1440x900",
-  "progMid": 0.5001,
+  "progMid": 0.5,
   "progEnd": 1,
   "clsLoad": 0,
   "tuckedDown": false,
-  "revealTargets": 28,
+  "revealTargets": 25,
   "heroPy": [
    0,
-   0.715
+   0.511
   ],
   "spots": 5,
   "frame": {
-   "n": 272,
-   "p50": 16.699999999720603,
-   "p95": 17.199999999720603,
-   "max": 23.100000000093132
+   "n": 280,
+   "p50": 16.699999999953434,
+   "p95": 16.9000000001397,
+   "max": 18.199999999953434
   },
   "cls": 0,
   "longtask": 0

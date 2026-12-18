@@ -97,3 +97,19 @@
 .cb__actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
 [data-cb-form][hidden],.cb__done[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.phone__chat li{animation:none}.phone.is-playing .phone__state i{animation:none}}
+
+/* Rückruf-Dialog mobil: kompakt, nutzt nur den sichtbaren Bereich (Tastatur!) */
+.dialog--cb{max-height:var(--cb-h,calc(100dvh - 2rem));overflow-y:auto;overscroll-behavior:contain}
+.dialog--cb .form label:not(.check){display:block}
+.dialog--cb .form label:not(.check) .opt{display:inline;margin-left:.25rem}
+@media (max-width:640px){
+  .dialog--cb{padding:1rem 1rem 1.1rem;width:calc(100vw - 1rem);border-radius:1.4rem;max-height:var(--cb-h,calc(100dvh - 1rem))}
+  .dialog--cb .h3{font-size:1.25rem;line-height:1.2;padding-right:2.6rem}
+  .dialog--cb .dialog__lead{margin:.35rem 0 .7rem;font-size:.9rem;line-height:1.4}
+  .dialog--cb .cb__notice{margin:0 0 .7rem;padding:.55rem .7rem;font-size:.8rem;line-height:1.35}
+  .dialog--cb .form{gap:.6rem}
+  .dialog--cb .form input,.dialog--cb .form select{min-height:2.75rem;padding-block:.5rem}
+  .dialog--cb .cb__hint{font-size:.72rem;margin-top:.15rem;line-height:1.3}
+  .dialog--cb .cb__priv{margin:0 0 .6rem}
+  .dialog--cb.is-kbd .dialog__lead,.dialog--cb.is-kbd .cb__priv,.dialog--cb.is-kbd .cb__notice{display:none}   /* Tastatur offen: nur das Nötigste */
+}
