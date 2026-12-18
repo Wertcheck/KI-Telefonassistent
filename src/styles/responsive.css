@@ -2,8 +2,6 @@
   .nav ul{gap:1.4rem}
   .hero__grid{grid-template-columns:1fr}
   .hero__copy .lead{max-width:38rem}
-  .hero__visual{max-width:46rem;margin-inline:auto;width:100%}
-  .callcard{left:-1rem}
   .footer__grid{grid-template-columns:repeat(3,1fr)}
   .footer__brand{grid-column:1/-1}
   .how__grid{grid-template-columns:1fr}
@@ -21,7 +19,11 @@
   .cards{grid-template-columns:repeat(2,1fr)}
   .plans{grid-template-columns:1fr;max-width:34rem;margin-inline:auto}
   .plan--featured{transform:none;order:-1}
-  .integ__grid{grid-template-columns:repeat(2,1fr)}
+  .integ__board{grid-template-columns:repeat(2,1fr)}
+  .integ__cell:nth-child(3n){border-right:1px solid var(--line)}
+  .integ__cell:nth-child(2n){border-right:0}
+  .integ__cell:nth-last-child(-n+3){border-bottom:1px solid var(--line)}
+  .integ__cell:nth-last-child(-n+2){border-bottom:0}
   .faq__grid{grid-template-columns:1fr}
   .faq__intro{position:static}
   .steps{grid-template-columns:1fr;gap:1.75rem}
@@ -64,21 +66,16 @@
   .steps p{font-size:.88rem;line-height:1.5}
   .how__img{height:11rem}
   /* Integrationen: einspaltig, schlanke Karten */
-  .integ__grid{gap:.6rem}
-  .integ__item{padding:.9rem 1rem;column-gap:.85rem;row-gap:.45rem}
-  .integ__item .roundicon{width:2.5rem;height:2.5rem}
+  .integ__cell{padding:.85rem 1rem;gap:.55rem}
+  .integ__name{font-size:.72rem}
+  .integ__ic{width:1.6rem;height:1.6rem}
+  .logopill{font-size:.84rem;padding-block:.32rem}
   .integ .note{margin-top:1.25rem;font-size:.8rem}
   :root{--header-h:68px}
   .logo__word{font-size:1.65rem}
-  /* Mobil: Text oben, Bild schließt randlos an und ragt schon im ersten Bildschirm hinein */
+  /* Mobil: Text und CTAs zuerst, das Smartphone folgt darunter */
   .hero{padding:0 0 1.75rem;background:linear-gradient(180deg,#EAF5EF 0,#EAF5EF 50%,#F6FAF7 100%)}
   .hero__grid{display:flex;flex-direction:column;gap:0}
-  .hero__visual{display:contents}
-  /* Mobil: eigener Bildausschnitt, flach, damit Headline + CTAs im ersten Bildschirm liegen */
-  .hero__photo{order:0;position:relative;margin-inline:calc(-1*var(--gutter));border-radius:0;aspect-ratio:720/460;max-height:36svh;box-shadow:none;background:#EAF5EF}
-  .hero__photo img{object-position:50% 18%}
-  .hero__photo::after{content:"";position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(180deg,rgba(234,245,239,0),#EAF5EF);pointer-events:none}
-  .hero__copy{order:1;position:relative;z-index:1;margin-top:-1.6rem}
   .hero__copy .h1{gap:.3rem;margin-bottom:.8rem}
   .h1__a{font-size:clamp(2rem,10vw,2.8rem);overflow-wrap:anywhere}
   .h1__b{font-size:clamp(1.15rem,5.2vw,1.4rem)}
@@ -86,10 +83,11 @@
   .bullets li{line-height:1.4}
   .hero__cta{display:grid;grid-template-columns:1fr;gap:.6rem;margin-bottom:0}
   .hero__cta .btn{width:100%;justify-content:center;min-height:3rem;padding-block:.65rem;font-size:1rem}
-  .callcard,.statuscards{display:none}
   .strip ul{justify-content:flex-start;gap:.5rem 1.5rem}
   .cards{grid-template-columns:1fr}
-  .integ__grid{grid-template-columns:1fr}
+  .integ__board{grid-template-columns:1fr}
+  .integ__cell,.integ__cell:nth-child(n){border-right:0;border-bottom:1px solid var(--line)}
+  .integ__cell:last-child{border-bottom:0}
   .stack,.final .stack{flex-direction:column;align-items:stretch}
   .stack .btn{width:100%}
   .acc__panel{padding-right:.25rem}

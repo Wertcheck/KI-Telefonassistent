@@ -57,7 +57,39 @@ export default {
         ['an', 'Eine Kontrolle.'],
         ['ki', 'Ich nehme Ihren Wunsch auf, die Praxis bestätigt den Termin telefonisch.'],
       ] },
+      { id: 'kanzlei', label: 'Kanzlei', turns: [
+        ['ki', 'Kanzlei Beispiel, Sie sprechen mit dem digitalen Assistenten. Worum geht es?'],
+        ['an', 'Ich möchte eine Erstberatung zu einem Mietrechtsfall.'],
+        ['ki', 'Gern. Worum geht es kurz, und wie dringend ist es?'],
+        ['an', 'Eine Mieterhöhung, die Frist läuft in zwei Wochen.'],
+        ['ki', 'Ich notiere Ihre Anfrage als dringend, die Kanzlei ruft Sie zurück. Eine Rechtsberatung gebe ich nicht.'],
+      ] },
+      { id: 'immobilien', label: 'Immobilien', turns: [
+        ['ki', 'Beispiel Immobilien, digitaler Assistent. Wie kann ich helfen?'],
+        ['an', 'Ich würde mir gern die Wohnung in der Gartenstraße ansehen.'],
+        ['ki', 'Gern. Wann passt es Ihnen, und mit wie vielen Personen kommen Sie?'],
+        ['an', 'Samstagvormittag, zu zweit.'],
+        ['ki', 'Danke. Ich gebe den Besichtigungswunsch weiter, das Team bestätigt den Termin.'],
+      ] },
+      { id: 'onlineshop', label: 'Onlineshop', turns: [
+        ['ki', 'Beispiel-Shop, digitaler Assistent. Wie kann ich helfen?'],
+        ['an', 'Wo ist meine Bestellung? Sie sollte schon da sein.'],
+        ['ki', 'Das schaue ich mir an. Wie lautet Ihre Bestellnummer?'],
+        ['an', 'Die liegt mir gerade nicht vor.'],
+        ['ki', 'Kein Problem. Ich notiere Ihre Anfrage, der Kundenservice meldet sich mit dem Lieferstatus.'],
+      ] },
     ],
+  },
+
+  /**
+   * Testanruf („Jetzt Anruf erhalten“). Die Seite enthält KEINE Zugangsdaten; sie ruft nur den getrennt
+   * betriebenen Rückruf-Dienst (server/) auf. Ohne endpoint ist die Funktion sichtbar, aber deaktiviert.
+   */
+  callback: {
+    endpoint: process.env.TELVO_CALLBACK_ENDPOINT || '',
+    consentVersion: '2026-1',   // muss server/config.mjs CONSENT_VERSION entsprechen
+    countries: ['DE'],
+    scenarios: [['handwerk', 'Handwerk'], ['praxis', 'Arztpraxis'], ['kanzlei', 'Kanzlei'], ['immobilien', 'Immobilien'], ['onlineshop', 'Onlineshop'], ['allgemein', 'Allgemein']],
   },
 
   /** Rechtstexte: URLs auf externe, rechtlich geprüfte Seiten – sonst werden Platzhalterseiten erzeugt. */

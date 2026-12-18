@@ -41,8 +41,11 @@
     // Beim Klick auf einen Link keine Zwischenstationen hervorheben, danach einmal neu bestimmen
     links.forEach((a) => a.addEventListener('click', () => {
       if (a.origin !== location.origin || a.pathname !== location.pathname || a.hash.length < 2) return;
-      spyLockUntil = performance.now() + 900; setActive(a.hash.slice(1));
-      setTimeout(spyNow, 950);
+      // Gesperrt, bis das (auch lange, weiche) Scrollen zur Ruhe kommt; danach einmal neu bestimmen
+      const id = a.hash.slice(1), t0 = performance.now(); setActive(id);
+      spyLockUntil = t0 + 6000; let idle;
+      const settle = () => { clearTimeout(idle); idle = setTimeout(() => { removeEventListener('scroll', settle); spyLockUntil = 0; spyNow(); }, 140); };
+      addEventListener('scroll', settle, { passive: true }); settle();
     }));
   }
 
@@ -50,7 +53,7 @@
   const initReveal = () => {
     if (reduce.matches || !('IntersectionObserver' in window)) return;
     const pending = new Set();
-    $$('.shead, .feature, .card, .steps li, .plan, .route, .integ__item, .followup__note').forEach((el) => {
+    $$('.shead, .feature, .card, .steps li, .plan, .route, .integ__board, .followup__note').forEach((el) => {
       if (el.getBoundingClientRect().top < vh * 0.92) return; // bereits sichtbar: keine Animation
       const sib = el.parentElement ? [...el.parentElement.children].indexOf(el) : 0;
       el.style.setProperty('--rd', `${Math.min(sib % 4, 3) * 70}ms`);

@@ -56,17 +56,20 @@ const page = (body, meta) => `${head(meta)}
 ${S.header(c)}
 ${body}
 ${S.footer(c)}
-${S.dialogs(c)}
+${S.dialogs(c, { callback: !!meta.phone })}
 ${meta.totop ? `<button type="button" class="totop" data-totop aria-label="Nach oben">${icon('arrow')}</button>` : ''}
 <script src="/main.js" defer></script>
 <script src="/motion.js" defer></script>
+${meta.phone ? `<script src="/telvo-phone.js" defer></script>
+<script src="/callback.js" defer></script>
+<script src="/hero-demo.js" defer></script>` : ''}
 ${meta.pre ? `<script src="/${meta.pre}" defer></script>` : ''}
 ${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 </body></html>`;
 
 const home = page(
   `<main id="main">${[S.hero(c), S.industryStrip(), S.ways(), S.features(), S.followup(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
-  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/', preloadHero: true, totop: true },
+  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/', totop: true, phone: true },
 );
 
 const wizard = page(wizardPage(c), {
@@ -87,15 +90,16 @@ await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 await cp(path.join(root, 'public'), dist, { recursive: true });
 const css = [];
-for (const f of ['tokens', 'base', 'components', 'sections', 'responsive', 'motion']) css.push(await readFile(path.join(root, 'src/styles', `${f}.css`), 'utf8'));
+for (const f of ['tokens', 'base', 'components', 'sections', 'hero', 'responsive', 'motion']) css.push(await readFile(path.join(root, 'src/styles', `${f}.css`), 'utf8'));
 await writeFile(path.join(dist, 'styles.css'), css.join('\n').replaceAll('url(/fonts/', `url(${base}/fonts/`));
 await cp(path.join(root, 'src/js/main.js'), path.join(dist, 'main.js'));
 await cp(path.join(root, 'src/js/motion.js'), path.join(dist, 'motion.js'));
 await cp(path.join(root, 'src/js/onboarding.js'), path.join(dist, 'onboarding.js'));
 await cp(path.join(root, 'src/js/telvo-model.js'), path.join(dist, 'telvo-model.js'));
+for (const f of ['telvo-phone.js', 'callback.js', 'hero-demo.js']) await cp(path.join(root, 'src/js', f), path.join(dist, f));
 await cp(path.join(root, 'src/styles/onboarding.css'), path.join(dist, 'onboarding.css'));
 // Cache-Busting: Inhalts-Hash an CSS/JS, damit neue Deployments sofort greifen.
-const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/motion.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-model.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8'));
+const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/motion.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-model.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-phone.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/callback.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/hero-demo.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8'));
 const v = createHash('sha1').update(css.join('') + js).digest('hex').slice(0, 8);
 const ver = (html) => html.replace(/(href|src)="\/([\w.-]+\.(?:css|js))"/g, `$1="/$2?v=${v}"`);
 await writeFile(path.join(dist, 'index.html'), rebase(ver(home)));

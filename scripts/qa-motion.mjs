@@ -80,7 +80,7 @@ for (const [w, h] of VIEWPORTS) {
     const top = await p.evaluate(() => document.getElementById('preise').getBoundingClientRect().top); const hh = await p.evaluate(() => document.querySelector('[data-header]').offsetHeight);
     if (top < hh - 4 || top > hh + 40) P(`Scroll-to-Section: Abschnitt liegt bei ${Math.round(top)}px, Header ${hh}px`);
   } else {
-    await go(0); await p.click('[data-menu-toggle]'); await p.click('.mobile-nav a[href$="#preise"]'); await p.waitForTimeout(1400);
+    await go(0); await p.click('[data-menu-toggle]'); await p.click('.mobile-nav a[href$="#preise"]'); await p.waitForTimeout(2600);
     if (await p.isVisible('[data-mobile-nav]')) P('Mobiles Menü schließt nach Auswahl nicht');
     const c = await cur(); if (c[0] !== 'preise') P(`Navigation mobil: Klick auf Preise → ${JSON.stringify(c)}`);
     const top = await p.evaluate(() => document.getElementById('preise').getBoundingClientRect().top); if (top < 40 || top > 140) P(`Scroll-to-Section mobil: Abschnitt bei ${Math.round(top)}px`);
@@ -104,7 +104,7 @@ for (const [w, h] of VIEWPORTS) {
   const mx = await maxY(); for (let y = 0; y <= mx; y += Math.round(h * 0.6)) { await go(y); await wait(40); }
   await go(mx); await p.waitForTimeout(1500);
   const left = await p.evaluate(() => [...document.querySelectorAll('[data-reveal]')].length); if (left) P(`${left} Reveal-Elemente nach Scrollen noch markiert`);
-  const invisible = await p.evaluate(() => [...document.querySelectorAll('.shead, .feature, .card, .steps li, .plan, .route, .integ__item')].filter((e) => getComputedStyle(e).opacity !== '1').length); if (invisible) P(`${invisible} Elemente nach Scrollen nicht sichtbar`);
+  const invisible = await p.evaluate(() => [...document.querySelectorAll('.shead, .feature, .card, .steps li, .plan, .route, .integ__board')].filter((e) => getComputedStyle(e).opacity !== '1').length); if (invisible) P(`${invisible} Elemente nach Scrollen nicht sichtbar`);
   // Sicherheitsnetz: Sprung per Anker lässt oberhalb liegende Elemente nicht unsichtbar zurück
   const ctxA = await b.newContext({ viewport: { width: w, height: h }, isMobile: touchDev, hasTouch: touchDev }); const pa = await ctxA.newPage();
   await pa.goto(URL0 + '#faq', { waitUntil: 'networkidle' }); await pa.waitForTimeout(900);
@@ -120,7 +120,6 @@ for (const [w, h] of VIEWPORTS) {
     const r = await p.evaluate(([s, wr]) => [...document.querySelectorAll(s)].map((img) => { const a = img.getBoundingClientRect(), c = img.closest(wr).getBoundingClientRect(); return (a.top - c.top > 0.5 || a.bottom - c.bottom < -0.5 || a.left - c.left > 0.5 || a.right - c.right < -0.5) && a.height > 0 && c.bottom > 0 && c.top < innerHeight; }).some(Boolean), [sel, wrap]);
     if (r) P(`${label}: Bild deckt den Rahmen nicht (abgeschnitten/Lücke)`);
   };
-  for (const y of [0, Math.round(h * 0.4), Math.round(h * 0.8)]) { await go(y); await covers('.hero__photo img', '.hero__photo', 'Hero-Foto'); }
   const ind = await p.evaluate(() => document.getElementById('branchen').getBoundingClientRect().top + scrollY);
   for (let k = 0; k < 6; k++) { await go(ind - h * 0.2 + k * h * 0.35); await covers('.card__media img', '.card__media', 'Branchenkarten-Bild'); }
   if (narrow) { const pyc = await p.evaluate(() => { const m = document.querySelectorAll('.card__media'); return [...m].map((x) => getComputedStyle(x).getPropertyValue('--py')).filter(Boolean).length; }); if (!pyc) P('Karten-Parallax (mobil) setzt keine --py'); }
@@ -168,7 +167,7 @@ for (const [w, h] of VIEWPORTS) {
   const rr = await pr.evaluate(async () => {
     const ev = (y) => { scrollTo({ top: y, behavior: 'instant' }); return new Promise((r) => setTimeout(r, 120)); };
     await ev(900); await ev(1500); await ev(2100);
-    return { reveal: document.querySelectorAll('[data-reveal]').length, tucked: document.querySelector('[data-header]').classList.contains('is-tucked'), py: getComputedStyle(document.querySelector('.hero')).getPropertyValue('--py'), imgTransform: getComputedStyle(document.querySelector('.hero__photo img')).transform, bar: document.querySelector('[data-scrollbar]').style.transform, hidden: [...document.querySelectorAll('.shead, .feature, .card')].filter((e) => getComputedStyle(e).opacity !== '1').length };
+    return { reveal: document.querySelectorAll('[data-reveal]').length, tucked: document.querySelector('[data-header]').classList.contains('is-tucked'), py: getComputedStyle(document.querySelector('.hero')).getPropertyValue('--py'), bar: document.querySelector('[data-scrollbar]').style.transform, hidden: [...document.querySelectorAll('.shead, .feature, .card')].filter((e) => getComputedStyle(e).opacity !== '1').length };
   });
   if (rr.reveal || rr.hidden) P(`Reduced Motion: ${rr.reveal} Reveal-Marker / ${rr.hidden} unsichtbar`); if (rr.tucked) P('Reduced Motion: Header blendet aus'); if (rr.py && rr.py.trim()) P(`Reduced Motion: Parallax aktiv (--py ${rr.py})`); if (!/scaleX/.test(rr.bar)) P('Reduced Motion: Fortschritt fehlt (Information bleibt erhalten)');
   await ctxR.close();

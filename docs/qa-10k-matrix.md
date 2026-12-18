@@ -50,3 +50,9 @@ Details und Referenzvergleich: `docs/motion.md`. Prüfung: `node scripts/qa-moti
 - Kriterium 07 (Mobile): eigene Bewegungsintensität (Foto-Drift 3 %/4 % statt Desktop-Karten-Parallax, Header-Tuck nur mobil).
 - Kriterium 08 (Performance): CLS 0 beim Laden und Scrollen in allen Viewports, Frame-Zeit p95 ≈ 17 ms (60 Hz) bei Scroll-Durchlauf, Zusatzgewicht komprimiert: JS +3,2 KB, CSS +1,3 KB.
 - Offen: kein Test auf echten Geräten, Safari und Firefox; Eindruck der Bewegung nur eingeschränkt per Screenshot belegbar.
+
+## Hero-Produktdemo und Testanruf (lokal geprüft)
+- Hero: Smartphone-Player (Skript-Modus ehrlich gekennzeichnet; Audio-Modus mit erzeugtem Test-WAV geprüft: Play/Pause/Seek/Lautstärke, Tastatur, kein Autoplay). Touch: Lautstärkeregler ausgeblendet. Alle drei CTAs mobil im ersten Bildschirm (320×640 bis 390×844), kein horizontaler Überlauf, Smartphone nie abgeschnitten.
+- Dialog: Validierung (leer, falsches Land, Sonderrufnummer, Zeichen), Einwilligungspflicht, Fehler 429/502/503/Netz, Doppelklick = genau eine Anfrage, Simulationshinweis, Status nie „Verbunden“, deaktivierter Zustand ohne Endpunkt. Skript: \`scripts/qa-hero.mjs\`, Screenshots \`artifacts/qa/telvo/hero/\`.
+- Backend: \`npm run test:server\` (28 Tests): Validierung, Idempotenz, Limits, Honeypot, Origin, Webhook-Signatur/Replay/Doppelzustellung, Statusautomat, Anbieterfehler, Log ohne Rufnummern, Produktions-Konfiguration.
+- Offen: echte Aufnahme, Test mit echtem Anbieter, Safari/Firefox/Realgeräte, Screenreader-Test, Bot-Schutz, Rechtsprüfung.

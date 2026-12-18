@@ -1,3 +1,4 @@
+import { LOGOS } from './logos.mjs';
 import { esc, icon, logo, button, picture, sectionHead, demoCall, demoListen } from './ui.mjs';
 
 const wave = (n = 34, cls = '') =>
@@ -45,45 +46,54 @@ export const header = (c) => `
   </div>
 </header>`;
 
-/* 2 – Hero */
-export const hero = (c) => `
-<section class="hero" id="top" aria-labelledby="hero-title">
+/* 2 – Hero: Smartphone als interaktive Produktdemo */
+export const hero = (c) => {
+  const ex = (c.demo.examples || []).map((e) => ({ id: e.id, label: e.label, turns: e.turns, audioUrl: e.audioUrl || c.demo.audioUrl || null }));
+  const first = ex[0];
+  return `
+<section class="hero hero--demo" id="top" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div class="hero__copy">
       <h1 id="hero-title" class="h1"><span class="h1__a">KI-Telefonassistent</span><span class="h1__b">In wenigen Minuten eingerichtet.</span></h1>
       <ul class="bullets">
-        <li>Anrufe automatisch entgegennehmen</li>
-        <li>Fragen zuverlässig beantworten</li>
-        <li>Termin- und Rückrufwünsche aufnehmen</li>
+        <li>Nimmt Anrufe entgegen.</li>
+        <li>Versteht Ihre Kunden.</li>
+        <li>Erledigt Aufgaben automatisch.</li>
       </ul>
       <div class="hero__cta">
         ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'hero__cta-main' })}
-        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'secondary', ic: 'play' })}
+        ${button({ label: 'Beispielgespräch anhören', variant: 'secondary', ic: 'play', type: 'button', attrs: 'data-phone-listen' })}
+        ${button({ label: 'Jetzt Anruf erhalten', variant: 'secondary', ic: 'phone', type: 'button', attrs: 'data-open-callback' })}
       </div>
     </div>
     <div class="hero__visual">
-      <figure class="hero__photo">
-        ${picture(c.images.hero, { eager: true, sizes: '(min-width:1100px) 600px, 100vw', phIcon: 'headset', mobile: c.images.heroMobile })}
-      </figure>
-      <div class="callcard" role="group" aria-label="Beispielansicht: Telvo-Telefonie-Oberfläche">
-        <div class="callcard__top">
-          <span class="callcard__avatar">${icon('headset')}</span>
-          <div><strong>Telvo</strong><span>KI-Telefonassistent</span></div>
-          <span class="live"><i></i>Live</span>
+      <div class="phone" data-phone data-examples="${esc(JSON.stringify(ex))}" role="group" aria-label="Telvo-Produktdemo: Beispielgespräch auf dem Smartphone">
+        <span class="phone__btn phone__btn--a" aria-hidden="true"></span><span class="phone__btn phone__btn--b" aria-hidden="true"></span>
+        <div class="phone__screen">
+          <span class="phone__island" aria-hidden="true"></span>
+          <header class="phone__head">
+            <span class="phone__avatar" aria-hidden="true">${icon('headset')}</span>
+            <span class="phone__who"><strong>Telvo</strong><small>KI-Telefonassistent</small></span>
+            <span class="phone__state" data-ph-state><i></i><span data-ph-state-t>Bereit</span></span>
+          </header>
+          <p class="phone__caller"><span>${icon('phone')}</span><span>Beispiel-Anrufer <small data-ph-scn>${esc(first?.label || '')}</small></span><b class="phone__time" data-ph-time aria-label="Dauer">00:00</b></p>
+          ${wave(34, 'phone__wave')}
+          <ol class="phone__chat" data-ph-chat aria-label="Gesprächsverlauf"></ol>
+          <div class="phone__ctrl">
+            <button type="button" class="phone__play" data-ph-play aria-label="Beispielgespräch abspielen" aria-pressed="false"><span class="i-play">${icon('play')}</span><span class="i-pause">${icon('pause')}</span></button>
+            <label class="phone__seek"><span class="sr-only">Position im Beispielgespräch</span><input type="range" min="0" max="1000" value="0" step="1" data-ph-seek></label>
+            <label class="phone__vol"><span class="sr-only">Lautstärke</span>${icon('volume')}<input type="range" min="0" max="100" value="100" data-ph-vol></label>
+          </div>
+          <div class="phone__scn" role="group" aria-label="Branche des Beispielgesprächs">
+            ${ex.map((e, i) => `<button type="button" data-ph-pick="${i}" aria-pressed="${i === 0}">${esc(e.label)}</button>`).join('')}
+          </div>
+          <p class="phone__note" role="status" aria-live="polite" data-ph-note></p>
         </div>
-        ${wave(30)}
-        <div class="callcard__time" aria-label="Gesprächsdauer 24 Sekunden">00:24</div>
-        <p class="callcard__msg">„Guten Tag, hier ist Telvo. Wie kann ich Ihnen heute weiterhelfen?“</p>
-        <p class="example-tag">Beispielansicht</p>
       </div>
-      <ul class="statuscards" aria-label="Beispiel: Ablauf eines Anrufs">
-        <li>${icon('phone')}<span><strong>Anruf angenommen</strong><small>in 1 Sekunde</small></span></li>
-        <li>${icon('doc')}<span><strong>Anliegen erkannt</strong><small>Terminwunsch</small></span></li>
-        <li>${icon('calendar')}<span><strong>Termin im Kalender</strong><small>eingetragen</small></span></li>
-      </ul>
     </div>
   </div>
 </section>`;
+};
 
 /* 3 – Branchen-Leiste */
 const INDUSTRIES = [
@@ -278,10 +288,10 @@ export const integrations = (c) => {
       ${sectionHead({ eyebrow: 'Nahtlose Integration', title: 'Passt zu Ihren bestehenden Systemen.', id: 'integ-title' })}
       <p class="lead">Telvo wird auf die Systeme abgestimmt, die Ihr Unternehmen verwendet.</p>
     </div>
-    <ul class="integ__grid">
+    <ul class="integ__board">
       ${c.integrations.categories.map((k) => `
-      <li class="integ__item"><span class="roundicon roundicon--sm">${icon(k.icon)}</span><h3 class="h4">${k.name}</h3>
-        <ul class="chips">${k.examples.map((e) => `<li class="${v.includes(e) ? 'chip chip--ok' : 'chip'}">${e}</li>`).join('')}</ul></li>`).join('')}
+      <li class="integ__cell"><h3 class="integ__name"><span class="integ__ic">${icon(k.icon)}</span>${k.name}</h3>
+        <ul class="logos">${k.examples.map((e) => `<li class="logopill${v.includes(e) ? ' logopill--ok' : ''}">${LOGOS[e] ? `<svg class="logopill__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${LOGOS[e]}"/></svg>` : ''}<span>${e}</span></li>`).join('')}</ul></li>`).join('')}
     </ul>
     <p class="note note--plain">${icon('puzzle')}<span><strong>Mögliche Integrationsziele.</strong> ${v.length ? `Bereits getestet: ${v.join(', ')}. ` : ''}Die genannten Anbieter sind Beispiele für Systeme, mit denen Telvo verbunden werden kann – sie sind keine vorab fertigen Standard-Schnittstellen. Was für Ihr System machbar ist, klären wir im Erstgespräch.</span></p>
   </div>
@@ -375,7 +385,7 @@ export const footer = (c) => {
 };
 
 /* Dialoge: Kontakt & Cookies */
-export const dialogs = (c) => `
+export const dialogs = (c, o = {}) => `
 <dialog class="dialog" id="contact-dialog" aria-labelledby="contact-title" data-contact data-endpoint="${esc(c.contact.formEndpoint || '')}" data-email="${esc(c.company.email || '')}">
   <form method="dialog" class="dialog__close-form"><button class="dialog__x" aria-label="Schließen">${icon('close')}</button></form>
   <h2 id="contact-title" class="h3">Sprechen wir über Ihren Telefonassistenten.</h2>
@@ -395,6 +405,46 @@ export const dialogs = (c) => `
     ${button({ label: 'Anfrage senden', variant: 'primary', type: 'submit', attrs: 'data-submit', className: 'btn--block' })}
   </form>
 </dialog>
+
+${o.callback ? `<dialog class="dialog dialog--cb" id="callback-dialog" aria-labelledby="cb-title" aria-describedby="cb-lead" data-callback data-endpoint="${esc(c.callback.endpoint)}" data-consent-version="${esc(c.callback.consentVersion)}" data-countries="${esc(c.callback.countries.join(','))}">
+  <form method="dialog" class="dialog__close-form"><button class="dialog__x" aria-label="Schließen">${icon('close')}</button></form>
+  <h2 id="cb-title" class="h3">Lassen Sie sich von Telvo anrufen.</h2>
+  <p id="cb-lead" class="dialog__lead">Geben Sie Ihre Telefonnummer ein und erleben Sie Ihren KI-Telefonassistenten in einem persönlichen Testanruf.</p>
+  <p class="cb__notice" data-cb-unavailable ${c.callback.endpoint ? 'hidden' : ''}>Testanrufe sind in dieser Vorschau noch nicht freigeschaltet. Hören Sie sich stattdessen das Beispielgespräch an oder <a href="/einrichtung.html">richten Sie Telvo selbst ein</a>.</p>
+  <form class="form" data-cb-form novalidate>
+    <label>Telefonnummer
+      <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="z. B. 0151 23456789" required aria-describedby="cb-phone-msg cb-phone-hint" maxlength="40">
+      <small id="cb-phone-hint" class="cb__hint">Mit Vorwahl, z. B. 0151 … oder +49 151 …. Derzeit nur Rufnummern in Deutschland.</small>
+      <span id="cb-phone-msg" class="cb__err" role="alert" data-cb-phone-msg hidden></span>
+    </label>
+    <label>Demo-Szenario <span class="opt">(optional)</span>
+      <select name="scenario" data-cb-scenario>${c.callback.scenarios.map(([id, l]) => `<option value="${esc(id)}">${esc(l)}</option>`).join('')}</select>
+    </label>
+    <div class="cb__hp" aria-hidden="true"><label>Bitte leer lassen<input name="hp" type="text" tabindex="-1" autocomplete="off" data-lpignore="true" data-1p-ignore></label></div>
+    <label class="check"><input type="checkbox" name="consent" required aria-describedby="cb-consent-msg"><span>Ich möchte einmalig einen Testanruf an diese Nummer erhalten. Ich habe den <a href="${esc(c.legal.privacyUrl || '/datenschutz.html')}" target="_blank" rel="noopener">Datenschutzhinweis</a> gelesen.</span></label>
+    <span id="cb-consent-msg" class="cb__err" role="alert" data-cb-consent-msg hidden></span>
+    <details class="cb__priv"><summary>Was passiert mit meiner Nummer?</summary>
+      <ul>
+        <li>Verwendet wird sie nur für diesen einen Testanruf, nicht für Werbung.</li>
+        <li>Am Telefon meldet sich eine künstliche Intelligenz und sagt das gleich zu Beginn.</li>
+        <li>Das Gespräch wird nicht aufgezeichnet. Es werden keine echten Kundendaten verwendet.</li>
+        <li>Wir speichern Ihre Nummer nicht im Klartext, Anfragedaten werden nach kurzer Frist gelöscht.</li>
+      </ul>
+    </details>
+    <p class="form__msg" role="alert" data-cb-msg hidden></p>
+    ${button({ label: 'Jetzt Anruf erhalten', variant: 'primary', ic: 'phone', type: 'submit', attrs: 'data-cb-submit', className: 'btn--block' })}
+  </form>
+  <div class="cb__done" data-cb-done hidden tabindex="-1">
+    <p class="cb__sim" data-cb-sim hidden><strong>Simulation:</strong> Es wird kein echter Anruf ausgelöst.</p>
+    <h3 class="h4" data-cb-done-title>Anfrage erhalten</h3>
+    <ol class="cb__steps" data-cb-steps aria-label="Status Ihres Testanrufs"></ol>
+    <p class="cb__status" role="status" aria-live="polite" data-cb-status></p>
+    <div class="cb__actions">
+      <button type="button" class="btn btn--secondary" data-cb-cancel hidden>Anruf abbrechen</button>
+      <button type="button" class="btn btn--secondary" data-cb-again hidden>Neue Anfrage</button>
+    </div>
+  </div>
+</dialog>` : ''}
 
 <dialog class="dialog dialog--sm" id="cookie-dialog" aria-labelledby="cookie-title">
   <form method="dialog" class="dialog__close-form"><button class="dialog__x" aria-label="Schließen">${icon('close')}</button></form>

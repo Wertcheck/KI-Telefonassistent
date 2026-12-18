@@ -49,3 +49,7 @@ Bei eigener Domain: `siteUrl` in `site.config.mjs` setzen und `BASE_PATH` im Wor
 - Modelltest ohne Build: `node scripts/test-model.mjs`.
 - Demo: `demo.examples` in `site.config.mjs` sind Beispiel-Skripte, keine Aufnahmen.
 - Sprachdemo/Backend: siehe `docs/sprachdemo-und-backend.md` (geplant, backendabhängig).
+
+
+## Interaktive Hero-Demo und Testanruf
+Hero mit Smartphone-Player (`src/js/hero-demo.js`), Dialog „Jetzt Anruf erhalten“ (`src/js/callback.js`) und getrennt zu betreibender Rückruf-Dienst (`server/`). Lokal: `npm run server` (Simulationsmodus, kein echter Anruf), `npm run test:server`, `node scripts/qa-hero.mjs`. Architektur, Konfiguration, Anbietervergleich und offene Punkte: [docs/telefonie-architektur.md](docs/telefonie-architektur.md).

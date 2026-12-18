@@ -8,6 +8,8 @@
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
     "dev": "node scripts/build.mjs && node scripts/serve.mjs",
-    "qa": "node scripts/qa.mjs"
+    "qa": "node scripts/qa.mjs",
+    "server": "node server/index.mjs",
+    "test:server": "node --test server/test/*.test.mjs"
   }
 }
