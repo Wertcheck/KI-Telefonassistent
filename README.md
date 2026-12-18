@@ -11,7 +11,7 @@ npm run qa      # Playwright-QA → artifacts/qa/telvo/ (PLAYWRIGHT_PATH setzen,
 - `site.config.mjs` – zentrale Konfiguration (Telefonnummer, E-Mail, Preise, Bilder, Demo-Audio, Rechtliches)
 - `src/components/` – `ui.mjs` (Icons, Buttons, Bild/Platzhalter) und `sections.mjs` (12 Sektionen)
 - `src/styles/` – `tokens.css` (alle Farben/Typo/Radien/Schatten), `base`, `components`, `sections`, `responsive`
-- `public/` – selbst gehostete Schriften (DM Serif Display, Manrope), Bilder, Favicon
+- `public/` – selbst gehostete Schriften (Manrope), Bilder, Favicon
 
 ## Selbsteinrichtung (`/einrichtung.html`)
 Fünf-Schritte-Assistent, der komplett im Browser läuft (Quellen: `src/components/onboarding.mjs`, `src/js/onboarding.js`, `src/styles/onboarding.css`).

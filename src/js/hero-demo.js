@@ -13,7 +13,7 @@
   const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let idx = 0, audio = null, playing = false, t = 0, dur = 0, raf = 0, last = 0, mode = 'script';
+  let started = false, idx = 0, audio = null, playing = false, t = 0, dur = 0, raf = 0, last = 0, mode = 'script';
   const ex = () => examples[idx];
   const turnLen = (txt) => Math.max(2.4, txt.length * 0.055);
   const scriptDur = () => ex().turns.reduce((a, [, x]) => a + turnLen(x), 0);
@@ -26,7 +26,7 @@
     else if (dur) upto = t > 0 || playing ? Math.min(n, Math.floor((t / dur) * n) + 1) : 0;
     const shown = turns.slice(0, upto).slice(-3);
     el.chat.innerHTML = '';
-    if (!shown.length) { const li = document.createElement('li'); li.className = 'is-empty'; li.textContent = 'Tippen Sie auf Play, um ein Beispielgespräch zu starten.'; el.chat.append(li); return; }
+    if (!shown.length) return;
     for (const [w, txt] of shown) {
       const li = document.createElement('li'); li.className = w === 'ki' ? 'is-ki' : 'is-an';
       const who = document.createElement('span'); who.className = 'who'; who.textContent = w === 'ki' ? 'Telvo-Assistent' : 'Anrufer';
@@ -35,6 +35,8 @@
   }
   function ui() {
     phone.classList.toggle('is-playing', playing);
+    if (playing) started = true;
+    phone.classList.toggle('is-started', started);
     el.play.setAttribute('aria-pressed', String(playing));
     el.play.setAttribute('aria-label', playing ? 'Beispielgespräch pausieren' : 'Beispielgespräch abspielen');
     el.state.textContent = playing ? 'Beispiel läuft' : t > 0 && t < dur ? 'Pausiert' : 'Bereit';
@@ -54,7 +56,7 @@
     ui(); raf = requestAnimationFrame(tick);
   }
   function load() {
-    stop(); t = 0;
+    stop(); t = 0; started = false;
     const u = src();
     mode = u ? 'audio' : 'script';
     if (audio) { audio.removeAttribute('src'); audio.load(); audio = null; }
@@ -96,10 +98,6 @@
   });
   el.vol.addEventListener('input', () => { if (audio) audio.volume = Number(el.vol.value) / 100; });
   document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { stop(); ui(); } });
-  document.querySelectorAll('[data-phone-listen]').forEach((b) => b.addEventListener('click', () => {
-    if (innerWidth <= 900) phone.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-    if (!playing) toggle();
-  }));
   phone.telvoScenario = () => ex().id;
   pick(0);
 })();

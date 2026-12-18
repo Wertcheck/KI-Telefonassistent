@@ -54,15 +54,16 @@ export const hero = (c) => {
 <section class="hero hero--demo" id="top" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div class="hero__copy">
-      <h1 id="hero-title" class="h1"><span class="h1__a">KI-Telefonassistent</span><span class="h1__b">In wenigen Minuten eingerichtet.</span></h1>
+      <p class="hero__badge">${icon('spark')}KI-Telefonassistent</p>
+      <h1 id="hero-title" class="h1 hero__title"><span class="sr-only">KI-Telefonassistent: </span>In wenigen Minuten <em>eingerichtet.</em></h1>
+      <p class="hero__sub">Der digitale Telefonassistent für Ihr Unternehmen.</p>
       <ul class="bullets">
         <li>Nimmt Anrufe entgegen.</li>
         <li>Versteht Ihre Kunden.</li>
         <li>Erledigt Aufgaben automatisch.</li>
       </ul>
       <div class="hero__cta">
-        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'hero__cta-main' })}
-        ${button({ label: 'Beispielgespräch anhören', variant: 'secondary', ic: 'play', type: 'button', attrs: 'data-phone-listen' })}
+        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', className: 'hero__cta-main' })}
         ${button({ label: 'Jetzt Anruf erhalten', variant: 'secondary', ic: 'phone', type: 'button', attrs: 'data-open-callback' })}
       </div>
     </div>
@@ -78,7 +79,6 @@ export const hero = (c) => {
           </header>
           <p class="phone__caller"><span>${icon('phone')}</span><span>Beispiel-Anrufer <small data-ph-scn>${esc(first?.label || '')}</small></span><b class="phone__time" data-ph-time aria-label="Dauer">00:00</b></p>
           ${wave(34, 'phone__wave')}
-          <ol class="phone__chat" data-ph-chat aria-label="Gesprächsverlauf"></ol>
           <div class="phone__ctrl">
             <button type="button" class="phone__play" data-ph-play aria-label="Beispielgespräch abspielen" aria-pressed="false"><span class="i-play">${icon('play')}</span><span class="i-pause">${icon('pause')}</span></button>
             <label class="phone__seek"><span class="sr-only">Position im Beispielgespräch</span><input type="range" min="0" max="1000" value="0" step="1" data-ph-seek></label>
@@ -87,9 +87,11 @@ export const hero = (c) => {
           <div class="phone__scn" role="group" aria-label="Branche des Beispielgesprächs">
             ${ex.map((e, i) => `<button type="button" data-ph-pick="${i}" aria-pressed="${i === 0}">${esc(e.label)}</button>`).join('')}
           </div>
+          <ol class="phone__chat" data-ph-chat aria-label="Gesprächsverlauf"></ol>
           <p class="phone__note" role="status" aria-live="polite" data-ph-note></p>
         </div>
       </div>
+      <p class="hero__hint">${icon('info')}Ein Beispielgespräch direkt im Handy-Player anhören.</p>
     </div>
   </div>
 </section>`;
@@ -269,7 +271,7 @@ export const pricing = (c) => {
         <p class="plan__price">${pl.from ? '<span class="plan__from">ab</span> ' : ''}<strong data-price-monthly="${pl.monthly}"${p.annual?.prices?.[pl.id] ? ` data-price-annual="${p.annual.prices[pl.id]}"` : ''}>${pl.monthly}</strong> ${p.currency} <span class="plan__per">/ Monat</span></p>
         <p class="plan__setup"><span>Einrichtung</span> ${pl.setup}</p>
         <p class="plan__limit">${icon('clock')}${pl.limit}</p>
-        <ul class="plan__features">${pl.features.map((f) => `<li>${icon('check')}${f}</li>`).join('')}</ul>
+        <ul class="plan__features">${pl.features.map((f) => `<li>${icon('arrow')}${f}</li>`).join('')}</ul>
         ${button({ label: pl.cta, variant: pl.featured ? 'primary' : 'secondary', ic: null, attrs: `data-open-contact="${pl.id}"`, className: 'btn--block' })}
       </li>`).join('')}
     </ul>

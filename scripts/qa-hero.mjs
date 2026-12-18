@@ -14,7 +14,7 @@ const kids = [
 process.on('exit', () => kids.forEach((k) => k.kill()));
 await new Promise((r) => setTimeout(r, 900));
 const b = await chromium.launch(); const problems = []; const log = [];
-const VIEWPORTS = [[320, 640], [390, 844], [768, 1024], [1440, 900]].filter(([w]) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(w)));
+const VIEWPORTS = [[320, 640], [360, 800], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]].filter(([w]) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(w)));
 const ok = (c, m, P) => { if (!c) P(m); };
 
 for (const [w, h] of VIEWPORTS) {
@@ -29,12 +29,16 @@ for (const [w, h] of VIEWPORTS) {
   const hero = p.locator('.hero--demo');
 
   // --- Inhalt und Anordnung ---
-  ok((await p.locator('h1').innerText()).replace(/\s+/g, ' ').includes('KI-Telefonassistent In wenigen Minuten eingerichtet.'), 'Headline', P);
+  ok((await p.locator('h1').textContent()).replace(/\s+/g, ' ').includes('KI-Telefonassistent: In wenigen Minuten eingerichtet.'), 'Headline', P);
+  ok((await p.locator('.hero__badge').innerText()).trim() === 'KI-Telefonassistent' && (await p.locator('.hero__sub').innerText()) === 'Der digitale Telefonassistent für Ihr Unternehmen.', 'Badge/Untertitel', P);
+  ok(!(await p.locator('[data-phone-listen]').count()), 'Zusatzbutton „Beispielgespräch anhören“ noch vorhanden', P);
+  ok((await p.locator('.hero .bullets li').evaluateAll((l) => l.every((e) => getComputedStyle(e, '::before').maskImage !== 'none' && getComputedStyle(e, '::before').borderRadius === '0px'))), 'Bullets sind keine Pfeile', P);
   const bullets = await p.locator('.hero .bullets li').allInnerTexts();
   ok(JSON.stringify(bullets) === JSON.stringify(['Nimmt Anrufe entgegen.', 'Versteht Ihre Kunden.', 'Erledigt Aufgaben automatisch.']), `Bullets: ${bullets}`, P);
-  const ctas = await p.locator('.hero__cta .btn').all(); ok(ctas.length === 3, 'drei CTAs', P);
+  const ctas = await p.locator('.hero__cta .btn').all(); if (ctas.length !== 2) { P(`erwartet 2 CTAs, gefunden ${ctas.length}`); await ctx.close(); continue; } ok(ctas.length === 2 && (await ctas[0].innerText()).trim() === 'Jetzt selbst einrichten' && (await ctas[1].innerText()).trim() === 'Jetzt Anruf erhalten', 'zwei CTAs', P);
+  ok(!(await ctas[0].locator('.btn__icon').count()), 'Primär-CTA enthält ein Icon (soll ohne Icon sein)', P);
   for (const c of ctas) { const r = await c.boundingBox(); ok(r && r.x >= 0 && r.x + r.width <= w + 0.5, `CTA ragt seitlich heraus: ${await c.innerText()}`, P); }
-  const lastCta = await ctas[2].boundingBox(); log.push(`${tag}: letzter CTA endet bei y=${Math.round(lastCta.y + lastCta.height)} (Viewport ${h})`);
+  const lastCta = await ctas[1].boundingBox(); log.push(`${tag}: letzter CTA endet bei y=${Math.round(lastCta.y + lastCta.height)} (Viewport ${h})`);
   if (touch) ok(lastCta.y + lastCta.height <= h, 'mobil: alle CTAs im ersten Bildschirm', P);
   const ov = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(ov <= 0, `horizontaler Überlauf ${ov}px`, P);
   const pb = await p.locator('[data-phone]').boundingBox(); ok(pb.x >= 0 && pb.x + pb.width <= w + 0.5, 'Smartphone seitlich abgeschnitten', P);
@@ -50,7 +54,7 @@ for (const [w, h] of VIEWPORTS) {
   await p.locator('[data-ph-play]').click(); await p.waitForTimeout(3500);
   ok(await p.locator('.phone').evaluate((e) => e.classList.contains('is-playing')), 'Skript läuft nicht', P);
   ok((await p.locator('[data-ph-time]').innerText()) !== '00:00', 'Zeit läuft nicht', P);
-  ok((await p.locator('[data-ph-chat] li:not(.is-empty)').count()) >= 1, 'keine Sprechblasen', P);
+  ok((await p.locator('[data-ph-chat] li').count()) >= 1, 'keine Sprechblasen', P);
   ok((await p.evaluate(() => window.__audio)) === 0, 'Audio-Objekt im Platzhalter-Modus erzeugt', P);
   ok((await p.locator('[data-ph-play]').getAttribute('aria-label')) === 'Beispielgespräch pausieren', 'aria-label Pause', P);
   await p.screenshot({ path: `${out}/${tag}-3-script-playing.jpg`, type: 'jpeg', quality: 80 });

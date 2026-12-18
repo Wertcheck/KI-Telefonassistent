@@ -76,13 +76,6 @@
   /* Mobil: Text und CTAs zuerst, das Smartphone folgt darunter */
   .hero{padding:0 0 1.75rem;background:linear-gradient(180deg,#EAF5EF 0,#EAF5EF 50%,#F6FAF7 100%)}
   .hero__grid{display:flex;flex-direction:column;gap:0}
-  .hero__copy .h1{gap:.3rem;margin-bottom:.8rem}
-  .h1__a{font-size:clamp(2rem,10vw,2.8rem);overflow-wrap:anywhere}
-  .h1__b{font-size:clamp(1.15rem,5.2vw,1.4rem)}
-  .bullets{gap:.35rem;margin-bottom:1.1rem;font-size:.95rem}
-  .bullets li{line-height:1.4}
-  .hero__cta{display:grid;grid-template-columns:1fr;gap:.6rem;margin-bottom:0}
-  .hero__cta .btn{width:100%;justify-content:center;min-height:3rem;padding-block:.65rem;font-size:1rem}
   .strip ul{justify-content:flex-start;gap:.5rem 1.5rem}
   .cards{grid-template-columns:1fr}
   .integ__board{grid-template-columns:1fr}
@@ -95,7 +88,6 @@
   .dialog{padding:1.5rem 1.25rem}
   .phone__frame{width:min(17.5rem,100%)}
 }
-@media (max-width:640px) and (min-height:800px){.trust{display:flex}}
 @media (max-width:380px){.footer__grid{grid-template-columns:1fr}}
 .hero__grid>*,.how__grid>*,.demo__grid>*,.faq__grid>*,.split-head>*{min-width:0}
 @media (max-width:900px){.demo__grid,.how__grid,.faq__grid,.split-head{grid-template-columns:minmax(0,1fr)}}

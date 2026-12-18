@@ -7,7 +7,7 @@
 
 /* Intro: Titel + Weg-Auswahl als ruhiges Segment */
 .wiz__intro{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.1rem}
-.wiz__title{font-family:var(--font-serif);font-weight:400;font-size:clamp(1.9rem,4.6vw,2.7rem);line-height:1.04;color:var(--dark);letter-spacing:-.01em}
+.wiz__title{font-family:var(--font-display);font-weight:800;letter-spacing:-.03em;font-size:clamp(1.9rem,4.6vw,2.7rem);line-height:1.04;color:var(--dark);}
 .wiz__sub{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
 .wiz__portrait{width:3.5rem;height:3.5rem;border-radius:50%;object-fit:cover;object-position:35% 22%;box-shadow:0 0 0 3px var(--white),var(--shadow-sm);flex:none}
 .wiz fieldset.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;margin:0 0 1rem;padding:.25rem;border:0;min-width:0;background:color-mix(in srgb,var(--beige) 70%,var(--white));border-radius:calc(var(--r-ctl) + .25rem)}

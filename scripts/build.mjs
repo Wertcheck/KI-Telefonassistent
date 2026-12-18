@@ -42,7 +42,6 @@ ${og && c.images.hero ? `<meta property="og:image" content="${esc(abs(c.images.h
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 ${preloadHero && c.images.heroMobile ? `<link rel="preload" as="image" media="(max-width:640px)" href="${esc(c.images.heroMobile.src)}" imagesrcset="${esc(c.images.heroMobile.srcset)}" imagesizes="100vw" fetchpriority="high">` : ''}
 ${preloadHero && c.images.hero ? `<link rel="preload" as="image" media="(min-width:641px)" href="${esc(c.images.hero.src)}" imagesrcset="${esc(c.images.hero.srcset || '')}" imagesizes="(min-width:1100px) 600px, 100vw" fetchpriority="high">` : ''}
 <link rel="stylesheet" href="/styles.css">
