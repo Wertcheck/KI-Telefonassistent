@@ -91,7 +91,6 @@ export const hero = (c) => {
           <p class="phone__note" role="status" aria-live="polite" data-ph-note></p>
         </div>
       </div>
-      <p class="hero__hint">${icon('info')}Ein Beispielgespräch direkt im Handy-Player anhören.</p>
     </div>
   </div>
 </section>`;

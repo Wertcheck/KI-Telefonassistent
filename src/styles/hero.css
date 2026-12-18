@@ -11,8 +11,6 @@
 .hero--demo .hero__cta .btn{padding-inline:1.5rem;font-size:1rem;justify-content:center;text-align:center}
 .hero__visual{position:relative;display:grid;justify-items:center;gap:1.1rem;padding:.5rem 0}
 .hero__visual::before{content:"";position:absolute;inset:4% 0 14%;border-radius:50%;background:radial-gradient(closest-side,rgba(31,143,95,.20),rgba(31,143,95,0));pointer-events:none}
-.hero__hint{position:relative;display:flex;align-items:center;gap:.6rem;margin:0;padding:.65rem 1.1rem;border-radius:var(--r-pill);background:var(--mint);color:var(--text);font-size:.92rem;font-weight:500;box-shadow:var(--shadow-sm)}
-.hero__hint .icon{width:1.35rem;height:1.35rem;flex:none;color:var(--green-strong)}
 
 /* Gerät */
 .phone{position:relative;width:min(21.5rem,100%);padding:.7rem;border-radius:3rem;background:linear-gradient(145deg,#1b3a30,#0B3025 55%,#12392d);box-shadow:0 2px 0 #2c5a4a inset,0 30px 60px -20px rgba(11,48,37,.55),0 12px 24px -12px rgba(11,48,37,.35)}
@@ -84,7 +82,6 @@
   .hero--demo .hero__cta .btn{width:100%;min-height:3.25rem;padding-inline:1rem;font-size:.98rem}
   .phone{width:min(19.5rem,100%);padding:.55rem;border-radius:2.6rem}
   .phone__screen{padding:2rem .95rem .95rem;border-radius:2.1rem;gap:.7rem}
-  .hero__hint{font-size:.85rem;padding:.55rem .9rem;text-align:left}
 }
 
 /* Rückruf-Dialog */
