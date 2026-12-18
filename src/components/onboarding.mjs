@@ -21,6 +21,9 @@ const pick = ({ type, name, value, title, ic = '', checked = false }) =>
 const group = (legend, id, cards, { cls = '' } = {}) => `<fieldset class="pickgrp ${cls}" id="${id}"><legend>${legend}</legend><div class="pickgrid">${cards}</div><p class="err" id="${id}-e" hidden></p></fieldset>`;
 const more = (summary, body, id = '') => `<details class="more" ${id ? `id="${id}"` : ''}><summary><span>${summary}</span>${icon('chevron')}</summary><div class="more__body">${body}</div></details>`;
 
+/** Einklappbarer Hauptbereich mit Live-Wert in der Kopfzeile (Zeiten, Anzahl Fragen/Dokumente). */
+const sect = (title, body, { id, val, opt = false }) => `<details class="sect" id="${id}"><summary><span class="sect__t">${title}${opt ? ' <span class="opt">optional</span>' : ''}</span><span class="sect__v" ${val}></span>${icon('chevron')}</summary><div class="sect__b">${body}</div></details>`;
+
 /** Barrierefreie Such-Auswahl (ARIA-Combobox). Die Logik liegt in onboarding.js. */
 const combo = ({ id, label, options, multi = false, ph = '', hint = '', none = 'Keine Treffer.' }) =>
   `<div class="f combo" data-combo="${id}" ${multi ? 'data-multi' : ''}>
@@ -81,20 +84,20 @@ export const wizardPage = (c) => {
         <p class="step__lead">Was Anrufer von Ihnen wissen möchten.</p>
         ${area('leistungen', 'Leistungen', { rows: 3, req: true })}
         <div class="wchips wchips--sugg" data-leist-sugg role="group" aria-label="Leistungen per Klick hinzufügen"></div>
-        <div class="f hours-f"><label for="h_preset">Öffnungszeiten</label>
-          <select id="h_preset" name="h_preset">${HOURS_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
-          <p class="hint" data-hours-sum></p>
-        </div>
-        ${more('Zeiten einzeln anpassen', `<div class="hours">${M.DAYS.map((d, i) => `<div class="hours__row"><label class="opt-check"><input type="checkbox" name="h${i}_on" ${i < 5 ? 'checked' : ''}><span>${d.slice(0, 2)}</span></label>
-            <span class="hours__t"><label class="sr-only" for="h${i}_from">${d} von</label><input type="time" id="h${i}_from" name="h${i}_from" value="09:00"><span aria-hidden="true">–</span><label class="sr-only" for="h${i}_to">${d} bis</label><input type="time" id="h${i}_to" name="h${i}_to" value="17:00"></span><p class="err" id="h${i}_to-e" hidden></p></div>`).join('')}</div>`, 'more-hours')}
-        <fieldset class="faq-b"><legend>Häufige Fragen <span class="opt">optional</span></legend>
+        <div class="sects">
+        ${sect('Öffnungszeiten', `<div class="f"><label for="h_preset">Vorlage</label>
+          <select id="h_preset" name="h_preset">${HOURS_PRESETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+          ${more('Tage einzeln anpassen', `<div class="hours">${M.DAYS.map((d, i) => `<div class="hours__row"><label class="opt-check"><input type="checkbox" name="h${i}_on" ${i < 5 ? 'checked' : ''}><span>${d.slice(0, 2)}</span></label>
+            <span class="hours__t"><label class="sr-only" for="h${i}_from">${d} von</label><input type="time" id="h${i}_from" name="h${i}_from" value="09:00"><span aria-hidden="true">–</span><label class="sr-only" for="h${i}_to">${d} bis</label><input type="time" id="h${i}_to" name="h${i}_to" value="17:00"></span><p class="err" id="h${i}_to-e" hidden></p></div>`).join('')}</div>`, 'more-hours')}`, { id: 'sect-hours', val: 'data-hours-sum' })}
+        ${sect('Häufige Fragen', `<fieldset class="faq-b"><legend class="sr-only">Häufige Fragen</legend>
           <div class="wchips wchips--sugg" data-sugg role="group" aria-label="Häufige Fragen per Klick hinzufügen"></div>
           <div class="acc" data-faq-list></div>
           <button type="button" class="btn btn--secondary btn--sm" data-faq-add><span class="btn__text"><span class="btn__label">+ Eigene Frage</span></span></button>
-        </fieldset>
-        ${more('Dokumente hochladen <span class="opt">optional</span>', `<div class="f"><span class="lbl" id="docs-l">Dateien</span>
-          <div class="drop" data-drop><input type="file" id="docs" multiple accept=".pdf,.txt,.md,.docx,.csv" aria-labelledby="docs-l" aria-describedby="docs-h"><p><strong>Dateien auswählen</strong> oder hierher ziehen</p><p class="hint" id="docs-h">PDF, DOCX, TXT, MD, CSV · max. ${ob.maxFiles} Dateien, je ${ob.maxFileMB} MB</p></div>
-          <ul class="files" data-files></ul><p class="err" id="docs-e" hidden></p></div>`, 'more-docs')}
+        </fieldset>`, { id: 'sect-faq', val: 'data-faq-count', opt: true })}
+        ${sect('Dokumente', `<div class="f"><span class="lbl" id="docs-l">Dateien</span>
+          <div class="drop" data-drop><span class="drop__ic">${icon('doc')}</span><input type="file" id="docs" multiple accept=".pdf,.txt,.md,.docx,.csv" aria-labelledby="docs-l" aria-describedby="docs-h"><p><strong>Dateien auswählen</strong> oder hierher ziehen</p><p class="hint" id="docs-h">PDF, DOCX, TXT, MD, CSV · max. ${ob.maxFiles} Dateien, je ${ob.maxFileMB} MB</p></div>
+          <ul class="files" data-files></ul><p class="err" id="docs-e" hidden></p></div>`, { id: 'more-docs', val: 'data-doc-count', opt: true })}
+        </div>
       </section>
 
       <section class="step" data-step="3" aria-labelledby="s3" hidden data-only="selbst">

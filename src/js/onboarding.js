@@ -74,8 +74,11 @@
     const cur = M.DAYS.map((_, i) => `${form.elements[`h${i}_on`].checked ? 1 : 0}${v(`h${i}_from`)}${v(`h${i}_to`)}`);
     const key = Object.keys(PRESETS).find((k) => { const p = PRESETS[k]; return M.DAYS.every((_, i) => (i < p[0] ? cur[i] === `1${p[1]}${p[2]}` : cur[i].startsWith('0'))); });
     form.elements.h_preset.value = key || 'custom';
-    $('[data-hours-sum]').textContent = M.hoursText(read()) || 'Keine Öffnungszeiten';
+    hoursSummary();
   }
+  function hoursSummary() { const sel = form.elements.h_preset; const t = sel.value === 'custom' ? (M.hoursText(read()) || 'Keine Öffnungszeiten') : sel.options[sel.selectedIndex].text; const e = $('[data-hours-sum]'); e.textContent = t; e.title = M.hoursText(read()) || t; }
+  /* Live-Werte in den Kopfzeilen der einklappbaren Bereiche (Anzahl Fragen/Dokumente) */
+  function updateCounts() { const n = $$('.faq-row').length; $('[data-faq-count]').textContent = n ? String(n) : ''; $('[data-doc-count]').textContent = files.length ? String(files.length) : ''; }
   function syncConditional() {
     const esk = v('eskal'); $('[data-eskal-ziel]').hidden = esk === 'rueckruf';
     const lab = $('[data-eskal-ziel] label'); if (lab) lab.firstChild.textContent = esk === 'mail' ? 'E-Mail-Adresse ' : 'Telefonnummer ';
@@ -157,7 +160,7 @@
     body.append(f1, f2, rm); row.append(sum, body); faqList.append(row); return row;
   }
   const chevron = () => { const s2 = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s2.setAttribute('class', 'icon'); s2.setAttribute('viewBox', '0 0 24 24'); s2.setAttribute('fill', 'none'); s2.setAttribute('stroke', 'currentColor'); s2.setAttribute('stroke-width', '1.6'); s2.setAttribute('stroke-linecap', 'round'); s2.setAttribute('stroke-linejoin', 'round'); s2.setAttribute('aria-hidden', 'true'); const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p2.setAttribute('d', 'm6 9 6 6 6-6'); s2.append(p2); return s2; };
-  $('[data-faq-add]').addEventListener('click', () => { if ($$('.faq-row').length >= M.LIMITS.faqs) return; addFaq('', '', true).querySelector('[data-q]').focus(); });
+  $('[data-faq-add]').addEventListener('click', () => { if ($$('.faq-row').length >= M.LIMITS.faqs) return; addFaq('', '', true).querySelector('[data-q]').focus(); updateCounts(); });
   const renderSugg = () => {
     const b = M.BRANCHEN[branche()] || M.BRANCHEN.andere;
     const have = new Set($$('[data-q]').map((i) => i.value.trim()));
@@ -269,7 +272,7 @@
     const s = step();
     $$('.step').forEach((n) => (n.hidden = +n.dataset.step !== s));
     $('[data-back]').hidden = pos === 0; $('[data-next]').hidden = pos === flow().length - 1;
-    renderStepper();
+    renderStepper(); updateCounts();
     if (s === 2) renderSugg();
     if (s === 3) { if (!greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); renderPreview($('[data-preview-host="short"]'), true); }
     if (s === 4 || s === 5) { applyBranche(); syncConditional(); }
@@ -291,11 +294,12 @@
   form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['checkbox', 'radio'].includes(e.target.type) && pos < flow().length - 1) { e.preventDefault(); $('[data-next]').click(); } });
   document.querySelectorAll('input[data-way]').forEach((r) => r.addEventListener('change', () => { mode = r.value; pos = 0; applyMode(); show(false); changed(); }));
   form.elements.begruessung.addEventListener('input', () => { greetingTouched = true; });
-  form.addEventListener('change', (e) => { if (e.target.name === 'h_preset') { if (e.target.value === 'custom') { $('#more-hours').open = true; $('[data-hours-sum]').textContent = M.hoursText(read()) || 'Keine Öffnungszeiten'; } else { applyPreset(e.target.value); syncPreset(); } } else if (/^h\d_/.test(e.target.name || '')) syncPreset(); if (['eskal', 'nummer'].includes(e.target.name)) syncConditional(); if (e.target.name === 'leistungen') renderSugg(); if (e.target.name === 'branche') { renderSugg(); tasksTouched = false; applyBranche(); } if (e.target.name === 'aufgaben') tasksTouched = true; if (['anrede', 'firma'].includes(e.target.name) && !greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
+  form.addEventListener('change', (e) => { if (e.target.name === 'h_preset') { if (e.target.value === 'custom') { $('#more-hours').open = true; hoursSummary(); } else { applyPreset(e.target.value); syncPreset(); } } else if (/^h\d_/.test(e.target.name || '')) syncPreset(); if (['eskal', 'nummer'].includes(e.target.name)) syncConditional(); if (e.target.name === 'leistungen') renderSugg(); if (e.target.name === 'branche') { renderSugg(); tasksTouched = false; applyBranche(); } if (e.target.name === 'aufgaben') tasksTouched = true; if (['anrede', 'firma'].includes(e.target.name) && !greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
   form.elements.firma.addEventListener('input', () => { if (!greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
 
   /* ---------- Entwurf (nur localStorage) ---------- */
   function changed() {
+    updateCounts();
     try { localStorage.setItem(KEY, JSON.stringify({ modell: read(), mode, greetingTouched, tasksTouched })); } catch (_) { /* Speicher nicht verfügbar */ }
   }
   const clearErr = (e) => { const cb = e.target.closest && e.target.closest('[data-combo]'); const k = cb ? cb.dataset.combo : (e.target.id || e.target.name); const grp = e.target.closest('fieldset[id]'); [k, grp && grp.id].forEach((id) => { const n = id && document.getElementById(id + '-e'); if (n && !n.hidden) err(id, ''); }); };
@@ -310,7 +314,7 @@
       $('[data-draft-note]').textContent = 'Entwurf wiederhergestellt (Dokumente bitte erneut hochladen).';
     } catch (_) { /* ungültiger Entwurf wird ignoriert */ }
   };
-  $('[data-reset]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (_) {} form.reset(); Object.values(combos).forEach((c) => c.set([])); $$('details.more').forEach((d) => (d.open = false)); faqList.textContent = ''; files = []; renderFiles(); greetingTouched = false; tasksTouched = false; pos = 0; syncPreset(); syncConditional(); renderSugg(); applyMode(); show(); $('[data-draft-note]').textContent = 'Entwurf gelöscht.'; });
+  $('[data-reset]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (_) {} form.reset(); Object.values(combos).forEach((c) => c.set([])); $$('details.more,details.sect').forEach((d) => (d.open = false)); faqList.textContent = ''; files = []; renderFiles(); greetingTouched = false; tasksTouched = false; pos = 0; syncPreset(); syncConditional(); renderSugg(); applyMode(); show(); $('[data-draft-note]').textContent = 'Entwurf gelöscht.'; });
 
   /* ---------- Abschluss ---------- */
   const result = $('[data-result]');

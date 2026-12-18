@@ -11,6 +11,11 @@
   --cream:#F7F4EE;         /* Background Cream */
   --beige:#E9E2D7;         /* Secondary Beige */
   --white:#FFFFFF;
+  --mint:#EAF5EF;
+  --mint-2:#D6ECDF;
+  --error:#A3201A;
+  --error-tint:#FBEEED;
+  --hair:#E4DED3;           /* feine Linie auf Weiß */
   --text:#151C19;
   --muted:#686D69;
   /* abgeleitet (Begründung: WCAG-AA für Text/Buttons auf Basis des Primary Green) */

@@ -48,14 +48,21 @@ for (const [w, h] of VIEWPORTS) {
   await p.click('[data-next]'); if (!(await p.isVisible('#leistungen-e'))) P('Validierung Schritt 2 fehlt');
   const leistChips = await p.locator('[data-leist-sugg] .chipbtn').count(); if (!leistChips) P('Keine Leistungsvorschläge (Chips)');
   await p.locator('[data-leist-sugg] .chipbtn').first().click(); if (!(await p.inputValue('#leistungen')).startsWith('- ')) P('Leistungs-Chip fügt nichts ein');
-  await p.selectOption('#h_preset', 'mf-8-16'); if ((await p.inputValue('#h0_from')) !== '08:00') P('Zeiten-Preset wirkt nicht');
+  for (const id of ['#sect-hours', '#sect-faq', '#more-docs']) if (await p.getAttribute(id, 'open') !== null) P('Bereich ' + id + ' ist nicht eingeklappt');
+  await p.click('#sect-hours > summary'); await p.selectOption('#h_preset', 'mf-8-16'); if ((await p.inputValue('#h0_from')) !== '08:00') P('Zeiten-Preset wirkt nicht');
+  if (!/08:00/.test(await p.textContent('[data-hours-sum]'))) P('Zeiten-Kurzwert in der Kopfzeile fehlt');
   await p.click('#more-hours summary'); await p.fill('#h0_from', '07:30'); if ((await p.inputValue('#h_preset')) !== 'custom') P('Preset springt nicht auf „Individuell“');
-  await p.click('#more-hours summary');
+  await p.click('#more-hours summary'); await p.click('#sect-hours > summary');
+  await p.click('#sect-faq > summary');
   await p.locator('[data-sugg] .chipbtn').first().click(); if ((await p.locator('.faq-row').count()) !== 1) P('FAQ-Vorschlag fügt keine Zeile hinzu');
+  if ((await p.textContent('[data-faq-count]')).trim() !== '1') P('FAQ-Zähler in der Kopfzeile fehlt');
   await p.fill('.faq-row [data-a]', 'Meist innerhalb von zwei Werktagen.');
   await p.click('.faq-row > summary'); if ((await p.locator('.faq-row [data-a]').isVisible())) P('FAQ-Akkordeon klappt nicht zu');
-  await p.click('#more-docs summary'); await writeFile(`${out}/.preisliste.txt`, 'Anfahrt 39 EUR\nStundensatz 78 EUR'); await p.setInputFiles('#docs', [`${out}/.preisliste.txt`]);
+  await p.click('#sect-faq > summary');
+  await p.click('#more-docs > summary'); await writeFile(`${out}/.preisliste.txt`, 'Anfahrt 39 EUR\nStundensatz 78 EUR'); await p.setInputFiles('#docs', [`${out}/.preisliste.txt`]);
   if (!(await p.isVisible('[data-files] li'))) P('Upload nicht angezeigt');
+  if ((await p.textContent('[data-doc-count]')).trim() !== '1') P('Dokument-Zähler in der Kopfzeile fehlt');
+  await p.click('#more-docs > summary');
   await shot(2); await overflow('Schritt 2'); await touch(2); await scrollH(2);
   await p.click('[data-next]');
 
@@ -117,7 +124,7 @@ for (const [w, h] of VIEWPORTS) {
   await p.evaluate(() => localStorage.clear()); await p.goto(URL0, { waitUntil: 'networkidle' });
   await p.fill('#firma', '<img src=x onerror="window.__xss=1">'); await p.fill('#kontakt_name', '<script>window.__xss=2</script>'); await p.fill('#kontakt_email', 'a@b.de');
   await p.click('#branche_q'); await p.keyboard.type('hand'); await p.keyboard.press('Enter'); await p.click('[data-next]');
-  await p.fill('#leistungen', '<svg onload="window.__xss=3">'); await p.click('[data-faq-add]'); await p.fill('.faq-row [data-q]', '<b onmouseover="window.__xss=4">x</b>');
+  await p.fill('#leistungen', '<svg onload="window.__xss=3">'); await p.evaluate(() => { document.getElementById('sect-faq').open = true; }); await p.click('[data-faq-add]'); await p.fill('.faq-row [data-q]', '<b onmouseover="window.__xss=4">x</b>');
   await p.click('[data-next]'); await p.click('[data-next]'); await p.click('[data-next]'); await p.click('[data-next]'); await p.fill('#nummer_wert', '1'); await p.click('[data-next]').catch(() => {});
   if (await p.evaluate(() => window.__xss)) P('XSS ausgeführt');
   if (await p.evaluate(() => !!document.querySelector('[data-wizard-root] img[src="x"], [data-wizard-root] script, [data-wizard-root] svg[onload], [data-wizard-root] b[onmouseover]'))) P('HTML aus Eingabe im DOM');
