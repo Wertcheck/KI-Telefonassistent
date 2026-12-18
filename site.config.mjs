@@ -29,6 +29,13 @@ export default {
   /** Formular-Versand: bevorzugt Endpoint (z. B. Formspree/eigene API), sonst mailto an company.email. */
   contact: { formEndpoint: null },
 
+  /**
+   * Selbsteinrichtung (einrichtung.html). `transport`:
+   *  - 'download'  : Paket wird im Browser erzeugt und heruntergeladen (+ E-Mail-Vorlage, wenn company.email gesetzt)
+   *  - 'endpoint'  : zusätzlich Direktversand (multipart POST) an `endpoint` – für den späteren eigenen Server
+   */
+  onboarding: { transport: 'download', endpoint: null, maxFileMB: 10, maxFiles: 10 },
+
   demo: {
     /** Pfad/URL einer echten Aufnahme, z. B. "/audio/beispielgespraech.mp3" (Datei in public/audio/ ablegen). */
     audioUrl: null,

@@ -17,6 +17,7 @@ export const header = (c) => `
         <li><a href="/#branchen">Branchen</a></li>
         <li><a href="/#preise">Preise</a></li>
         <li><a href="/#so-funktionierts">So funktioniert’s</a></li>
+        <li><a href="/einrichtung.html">Einrichten</a></li>
         <li><a href="/#faq">FAQ</a></li>
       </ul>
     </nav>
@@ -35,6 +36,7 @@ export const header = (c) => `
         <li><a href="/#branchen">Branchen</a></li>
         <li><a href="/#preise">Preise</a></li>
         <li><a href="/#so-funktionierts">So funktioniert’s</a></li>
+        <li><a href="/einrichtung.html">Einrichten</a></li>
         <li><a href="/#faq">FAQ</a></li>
         ${c.loginUrl ? `<li><a href="${esc(c.loginUrl)}">Anmelden</a></li>` : ''}
       </ul>
@@ -198,6 +200,7 @@ export const how = (c) => `
       <ol class="steps">
         ${STEPS.map(([n, t, d]) => `<li><span class="steps__n">${n}</span><h3 class="h4">${t}</h3><p>${d}</p></li>`).join('')}
       </ol>
+      <div class="how__cta">${button({ label: 'Jetzt selbst einrichten', sub: 'In etwa 10 Minuten zum Einrichtungspaket', href: '/einrichtung.html', variant: 'primary', ic: 'arrow' })}</div>
     </div>
     <figure class="how__img">${picture(c.images.howto, { sizes: '(min-width:1024px) 34vw, 90vw' })}</figure>
   </div>
@@ -300,6 +303,7 @@ export const finalCta = () => `
       <p class="lead">Lernen Sie kennen, was ein KI-Telefonassistent in Ihrem Unternehmen leisten kann.</p>
       <div class="stack">
         ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'green' })}
+        ${button({ label: 'Selbst einrichten', href: '/einrichtung.html', variant: 'glass' })}
         ${button({ label: 'Beratung vereinbaren', variant: 'glass', attrs: 'data-open-contact="beratung"' })}
       </div>
     </div>
@@ -320,7 +324,7 @@ export const footer = (c) => {
       <p class="footer__copy">© ${new Date().getFullYear()} ${esc(co.legalName || c.brand.name)}. Alle Rechte vorbehalten.</p>
     </div>
     <nav aria-label="Produkt"><h3 class="footer__h">Produkt</h3><ul>
-      <li><a href="/#produkt">Funktionen</a></li><li><a href="/#branchen">Branchen</a></li><li><a href="/#preise">Preise</a></li><li><a href="/#so-funktionierts">So funktioniert’s</a></li><li><a href="/#faq">FAQ</a></li></ul></nav>
+      <li><a href="/#produkt">Funktionen</a></li><li><a href="/#branchen">Branchen</a></li><li><a href="/#preise">Preise</a></li><li><a href="/#so-funktionierts">So funktioniert’s</a></li><li><a href="/einrichtung.html">Selbst einrichten</a></li><li><a href="/#faq">FAQ</a></li></ul></nav>
     <nav aria-label="Unternehmen"><h3 class="footer__h">Unternehmen</h3><ul>
       ${c.links.about ? `<li><a href="${esc(c.links.about)}">Über uns</a></li>` : ''}
       <li><button type="button" class="linklike" data-open-contact="kontakt">Kontakt</button></li></ul></nav>

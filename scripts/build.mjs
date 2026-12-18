@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import config from '../site.config.mjs';
 import { esc } from '../src/components/ui.mjs';
 import * as S from '../src/components/sections.mjs';
+import { wizardPage } from '../src/components/onboarding.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -25,7 +26,7 @@ const rebase = (html) =>
     .replace(/srcset="([^"]+)"/g, (_, v) => `srcset="${v.replace(/(^|, )\//g, `$1${base}/`)}"`);
 
 const abs = (p) => (c.siteUrl ? c.siteUrl.replace(/\/$/, '') + p : p);
-const head = ({ title, description, path: pth = '/', noindex = false, og = true }) => `<!doctype html>
+const head = ({ title, description, path: pth = '/', noindex = false, og = true, css: extraCss = '', preloadHero = false }) => `<!doctype html>
 <html lang="${c.lang}">
 <head>
 <meta charset="utf-8">
@@ -42,8 +43,9 @@ ${og && c.images.hero ? `<meta property="og:image" content="${esc(abs(c.images.h
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-${c.images.hero ? `<link rel="preload" as="image" href="${esc(c.images.hero.src)}" imagesrcset="${esc(c.images.hero.srcset || '')}" imagesizes="(min-width:1100px) 600px, 100vw" fetchpriority="high">` : ''}
+${preloadHero && c.images.hero ? `<link rel="preload" as="image" href="${esc(c.images.hero.src)}" imagesrcset="${esc(c.images.hero.srcset || '')}" imagesizes="(min-width:1100px) 600px, 100vw" fetchpriority="high">` : ''}
 <link rel="stylesheet" href="/styles.css">
+${extraCss ? `<link rel="stylesheet" href="/${extraCss}">` : ''}
 </head>`;
 
 const page = (body, meta) => `${head(meta)}
@@ -54,12 +56,19 @@ ${body}
 ${S.footer(c)}
 ${S.dialogs(c)}
 <script src="/main.js" defer></script>
+${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 </body></html>`;
 
 const home = page(
   `<main id="main">${[S.hero(c), S.industryStrip(), S.features(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
-  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/' },
+  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/', preloadHero: true },
 );
+
+const wizard = page(wizardPage(c), {
+  title: 'Telefonassistent selbst einrichten – Telvo',
+  description: 'Richten Sie Ihren Telvo-KI-Telefonassistenten in fünf Schritten selbst ein und erzeugen Sie Ihr Einrichtungspaket.',
+  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js',
+});
 
 const legal = (file, title, c2 = c) => page(
   `<main id="main" class="legal container"><h1 class="h2">${title}</h1>
@@ -76,11 +85,14 @@ const css = [];
 for (const f of ['tokens', 'base', 'components', 'sections', 'responsive']) css.push(await readFile(path.join(root, 'src/styles', `${f}.css`), 'utf8'));
 await writeFile(path.join(dist, 'styles.css'), css.join('\n').replaceAll('url(/fonts/', `url(${base}/fonts/`));
 await cp(path.join(root, 'src/js/main.js'), path.join(dist, 'main.js'));
+await cp(path.join(root, 'src/js/onboarding.js'), path.join(dist, 'onboarding.js'));
+await cp(path.join(root, 'src/styles/onboarding.css'), path.join(dist, 'onboarding.css'));
 // Cache-Busting: Inhalts-Hash an CSS/JS, damit neue Deployments sofort greifen.
-const js = await readFile(path.join(root, 'src/js/main.js'), 'utf8');
+const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8'));
 const v = createHash('sha1').update(css.join('') + js).digest('hex').slice(0, 8);
-const ver = (html) => html.replace('href="/styles.css"', `href="/styles.css?v=${v}"`).replace('src="/main.js"', `src="/main.js?v=${v}"`);
+const ver = (html) => html.replace(/(href|src)="\/([\w.-]+\.(?:css|js))"/g, `$1="/$2?v=${v}"`);
 await writeFile(path.join(dist, 'index.html'), rebase(ver(home)));
+await writeFile(path.join(dist, 'einrichtung.html'), rebase(ver(wizard)));
 await writeFile(path.join(dist, 'impressum.html'), rebase(ver(legal('impressum', 'Impressum'))));
 await writeFile(path.join(dist, 'datenschutz.html'), rebase(ver(legal('datenschutz', 'Datenschutzerklärung'))));
 await writeFile(path.join(dist, 'agb.html'), rebase(ver(legal('agb', 'Allgemeine Geschäftsbedingungen'))));

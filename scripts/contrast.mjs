@@ -4,7 +4,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const srv = spawn('node', ['scripts/serve.mjs'], { env: { ...process.env, PORT: 4197 }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
 const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 1440, height: 900 } });
-await page.goto('http://localhost:4197', { waitUntil: 'networkidle' });
+await page.goto('http://localhost:4197' + (process.argv[2] || ''), { waitUntil: 'networkidle' });
 const res = await page.evaluate(() => {
   const parse = (c) => { const k = c.match(/color\(srgb ([^)]+)\)/); if (k) { const [r, g, b, a = 1] = k[1].split(/[ \/]+/).filter(Boolean).map(Number); return { r: r * 255, g: g * 255, b: b * 255, a }; } const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r, g, b, a }; };
   const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };

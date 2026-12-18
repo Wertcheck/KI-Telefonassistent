@@ -13,6 +13,15 @@ npm run qa      # Playwright-QA → artifacts/qa/telvo/ (PLAYWRIGHT_PATH setzen,
 - `src/styles/` – `tokens.css` (alle Farben/Typo/Radien/Schatten), `base`, `components`, `sections`, `responsive`
 - `public/` – selbst gehostete Schriften (DM Serif Display, Manrope), Bilder, Favicon
 
+## Selbsteinrichtung (`/einrichtung.html`)
+Fünf-Schritte-Assistent, der komplett im Browser läuft (Quellen: `src/components/onboarding.mjs`, `src/js/onboarding.js`, `src/styles/onboarding.css`).
+Er erzeugt ein ZIP-Einrichtungspaket (`konfiguration.json`, `wissensbasis.md`, `begruessung.txt`, hochgeladene Dokumente). Entwürfe liegen nur in `localStorage`.
+Übermittlung über `onboarding.transport` in `site.config.mjs`:
+- `download` (Standard, Übergang): Download plus vorbereitete E-Mail, sobald `company.email` gesetzt ist. Anhänge kann `mailto:` nicht mitsenden, der Kunde hängt die Datei selbst an.
+- `endpoint`: zusätzlich Direktversand per `multipart/form-data` (`paket` = ZIP, `konfiguration` = JSON) an `onboarding.endpoint`. Für den späteren eigenen Server vorgesehen, der Server muss CORS erlauben.
+Nicht enthalten: Konten, Rufnummernvergabe, automatische Aktivierung des Assistenten. Das braucht ein Backend.
+`npm run` Tests: `node scripts/qa-wizard.mjs` (End-to-End), `node scripts/contrast.mjs [/pfad]`.
+
 ## Noch zu konfigurieren (`site.config.mjs`)
 | Schlüssel | Wirkung solange `null` |
 |---|---|
