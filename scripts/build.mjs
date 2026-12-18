@@ -62,7 +62,7 @@ ${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 </body></html>`;
 
 const home = page(
-  `<main id="main">${[S.hero(c), S.industryStrip(), S.ways(), S.features(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
+  `<main id="main">${[S.hero(c), S.industryStrip(), S.ways(), S.features(), S.followup(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
   { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/', preloadHero: true },
 );
 

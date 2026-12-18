@@ -27,9 +27,8 @@ export const wizardPage = (c) => {
     <p class="eyebrow">Einrichtung</p>
     <h1 class="h1">Ihren Telefonassistenten einrichten.</h1>
     <ul class="ways" aria-label="Wege zur Einrichtung">
-      <li class="way way--on"><label class="way__pick"><input type="radio" name="weg" value="selbst" checked data-way><span class="way__ic">${icon('bolt')}</span><span><strong>Selbst einrichten</strong><small>Sechs Schritte, ca. 10 Minuten</small></span></label><span class="badge badge--ok">Verfügbar</span></li>
-      <li class="way way--off" aria-disabled="true"><span class="way__pick"><span class="way__ic">${icon('headset')}</span><span><strong>Mit KI-Berater</strong><small>Er fragt nach und schlägt vor, Sie bestätigen</small></span></span><span class="badge">Geplant</span></li>
-      <li class="way"><label class="way__pick"><input type="radio" name="weg" value="telvo" data-way><span class="way__ic">${icon('users')}</span><span><strong>Mit Telvo</strong><small>Sie übergeben, wir richten ein</small></span></label><span class="badge badge--ok">Verfügbar</span></li>
+      <li class="way way--on"><label class="way__pick"><input type="radio" name="weg" value="selbst" checked data-way><span class="way__ic">${icon('bolt')}</span><span><strong>Selbst einrichten</strong><small>Sechs Schritte, ca. 10 Minuten</small></span></label></li>
+      <li class="way"><label class="way__pick"><input type="radio" name="weg" value="telvo" data-way><span class="way__ic">${icon('users')}</span><span><strong>Mit Unterstützung</strong><small>Eckdaten übergeben, Telvo unterstützt</small></span></label></li>
     </ul>
   </div>
 

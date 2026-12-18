@@ -50,13 +50,15 @@ export const hero = (c) => `
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div class="hero__copy">
-      <p class="eyebrow">KI, die für Sie ans Telefon geht</p>
-      <h1 id="hero-title" class="h1">Ihren Telefonassistenten selbst&nbsp;einrichten.</h1>
-      <p class="lead">Wissen hinterlegen, Verhalten festlegen, Gespräch in der Vorschau prüfen.</p>
+      <h1 id="hero-title" class="h1"><span class="h1__a">KI-Telefonassistent</span><span class="h1__b">In wenigen Minuten eingerichtet.</span></h1>
+      <ul class="bullets">
+        <li>Anrufe automatisch entgegennehmen</li>
+        <li>Fragen zuverlässig beantworten</li>
+        <li>Termin- und Rückrufwünsche aufnehmen</li>
+      </ul>
       <div class="hero__cta">
         ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'hero__cta-main' })}
-        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'secondary' })}
-        ${button({ label: 'Einrichtung mit Telvo', href: '/einrichtung.html?weg=telvo', variant: 'secondary' })}
+        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'secondary', ic: 'play' })}
       </div>
     </div>
     <div class="hero__visual">
@@ -102,34 +104,41 @@ export const industryStrip = () => `
 </section>`;
 
 
-/* 3 – Drei Wege */
+/* 3 – Einrichtungswege */
 export const ways = () => `
 <section class="section ways-sec" id="wege" aria-labelledby="ways-title">
   <div class="container">
-    <h2 id="ways-title" class="h2">Drei Wege zu Ihrem Assistenten.</h2>
+    <h2 id="ways-title" class="h2">So richten Sie ein.</h2>
     <ul class="routes">
       <li class="route route--main">
-        <span class="badge badge--ok">Verfügbar</span>
         <span class="roundicon roundicon--sm">${icon('bolt')}</span>
         <h3 class="h4">Selbst einrichten</h3>
-        <ul class="ticks"><li>Sechs kurze Schritte</li><li>Wissen, Ton und Aufgaben festlegen</li><li>Vorschau vor dem Absenden</li></ul>
-        ${button({ label: 'Jetzt einrichten', href: '/einrichtung.html', variant: 'primary', className: 'btn--block' })}
-      </li>
-      <li class="route route--soon">
-        <span class="badge">Geplant</span>
-        <span class="roundicon roundicon--sm">${icon('headset')}</span>
-        <h3 class="h4">Mit KI-Berater</h3>
-        <ul class="ticks"><li>Fragt nach, was Sie brauchen</li><li>Schlägt Wissen und Einstellungen vor</li><li>Sie bestätigen jede Änderung</li></ul>
-        <p class="route__note">Noch nicht verfügbar</p>
+        <ul class="ticks"><li>Geführter Wizard in sechs kurzen Schritten</li><li>Wissen, Persönlichkeit und Aufgaben festlegen</li><li>Konfiguration vor dem Abschluss prüfen</li></ul>
+        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'btn--block' })}
       </li>
       <li class="route">
-        <span class="badge badge--ok">Verfügbar</span>
         <span class="roundicon roundicon--sm">${icon('users')}</span>
-        <h3 class="h4">Mit Telvo</h3>
-        <ul class="ticks"><li>Sie übergeben die Eckdaten</li><li>Wir richten den Assistenten ein</li><li>Wir melden uns zum Testen</li></ul>
-        ${button({ label: 'Einrichtung anfragen', href: '/einrichtung.html?weg=telvo', variant: 'secondary', className: 'btn--block' })}
+        <h3 class="h4">Einrichtung mit Unterstützung</h3>
+        <ul class="ticks"><li>Eckdaten in zwei kurzen Schritten übergeben</li><li>Telvo unterstützt bei Wissensbasis und Einstellungen</li><li>Auf Wunsch mit persönlichem Ansprechpartner</li></ul>
+        ${button({ label: 'Mit Unterstützung starten', href: '/einrichtung.html?weg=telvo', variant: 'secondary', ic: 'arrow', className: 'btn--block' })}
       </li>
     </ul>
+  </div>
+</section>`;
+
+/* 3b – Nach dem Gespräch (Konzept, noch nicht verfügbar) */
+export const followup = () => `
+<section class="section followup" id="nachbearbeitung" aria-labelledby="fu-title">
+  <div class="container">
+    <p class="eyebrow">In Entwicklung · noch nicht verfügbar</p>
+    <h2 id="fu-title" class="h2">Künftig: Nach dem Anruf geht es weiter.</h2>
+    <ol class="flow">
+      <li><span class="flow__n">1</span><strong>Anruf</strong><small>Anliegen und Angaben im Gespräch erfasst</small></li>
+      <li><span class="flow__n">2</span><strong>Rückfrage</strong><small>Nur fehlende Angaben werden erfragt</small></li>
+      <li><span class="flow__n">3</span><strong>WhatsApp oder E-Mail</strong><small>Vorausgefülltes Formular zur Bestätigung</small></li>
+      <li><span class="flow__n">4</span><strong>Übergabe</strong><small>Vollständige Daten beim Betrieb</small></li>
+    </ol>
+    <p class="followup__note">Geplant: Ablauf, Fragen und Kanal legen Sie selbst fest, Branchenvorlagen sind nur der Startpunkt.</p>
   </div>
 </section>`;
 
@@ -182,42 +191,27 @@ export const demo = (c) => {
 <section class="demo" id="demo" aria-labelledby="demo-title" data-demo ${audio ? `data-audio="${esc(audio)}"` : ''}>
   <div class="container demo__grid">
     <div class="demo__copy">
-      <p class="eyebrow eyebrow--light">Live erleben</p>
+      <p class="eyebrow">Live erleben</p>
       <h2 id="demo-title" class="h2">Testen Sie Telvo selbst.</h2>
-      <p class="lead">Beispielgespräch lesen, anhören oder anrufen.</p>
-      <div class="stack">${demoCall(c, { variant: 'green' })}${demoListen(c, { variant: 'glass' })}</div>
-      <p class="demo__status" role="status" aria-live="polite" data-demo-status>${audio ? '' : 'Das Beispielgespräch wird noch bereitgestellt. Gern zeigen wir Telvo in einer persönlichen Demo.'}</p>
+      <ul class="ticks ticks--lg"><li>Beispielgespräche direkt lesen</li><li>Telefon-Demo anrufen</li><li>Aufnahme anhören</li></ul>
+      <div class="stack">${demoCall(c, { variant: 'primary' })}${demoListen(c, { variant: 'secondary' })}</div>
+      <p class="demo__status" role="status" aria-live="polite" data-demo-status>${audio ? '' : 'Die Aufnahme wird noch bereitgestellt.'}</p>
       ${c.demo.transcript ? `<details class="transcript"><summary>Transkript anzeigen</summary><p>${esc(c.demo.transcript)}</p></details>` : ''}
     </div>
-    <div class="phone" aria-label="Telvo-Telefonie-Oberfläche">
-      <div class="phone__frame">
-        <div class="phone__notch" aria-hidden="true"></div>
-        <div class="phone__screen">
-          <div class="phone__bar" aria-hidden="true"><span>9:41</span><span>●●●</span></div>
-          <div class="phone__name">Telvo</div>
-          <div class="phone__role">KI-Telefonassistent</div>
-          <div class="phone__time" data-demo-time>00:00</div>
-          ${wave(36, 'wave--lg')}
-          <div class="phone__state" data-demo-state>${audio ? 'Bereit' : 'Beispielansicht'}</div>
-          <div class="phone__actions">
-            <button type="button" class="round" data-demo-play ${audio ? '' : 'data-unavailable'} aria-label="Beispielgespräch abspielen">${icon('volume')}</button>
-            <span class="round round--static" aria-hidden="true">${icon('keypad')}</span>
-            <span class="round round--end" aria-hidden="true">${icon('hangup')}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="examples" data-examples>
-      <p class="examples__note"><span class="badge">Beispiel-Skript</span> Kein aufgezeichnetes Gespräch.</p>
+    <div class="chatcard" aria-label="Beispielgespräch">
+      <header class="chatcard__head">
+        <span class="avatar avatar--ki" aria-hidden="true">${icon('headset')}</span>
+        <div class="chatcard__who"><strong>Telvo</strong><span data-demo-state>${audio ? 'Bereit' : 'Beispielansicht'}</span></div>
+        <button type="button" class="round" data-demo-play ${audio ? '' : 'data-unavailable'} aria-label="Beispielgespräch abspielen">${icon('volume')}</button>
+      </header>
+      <div class="chatcard__wave" aria-hidden="true">${wave(40, '')}<span data-demo-time>00:00</span></div>
       <div class="examples__tabs" role="tablist" aria-label="Beispielgespräche">
         ${ex.map((e, i) => `<button type="button" role="tab" id="ex-t-${i}" aria-selected="${i === 0}" aria-controls="ex-p-${i}" data-ex-tab="${i}" tabindex="${i === 0 ? 0 : -1}">${esc(e.label)}</button>`).join('')}
       </div>
-      ${ex.map((e, i) => `<div role="tabpanel" id="ex-p-${i}" aria-labelledby="ex-t-${i}" ${i ? 'hidden' : ''}><ol class="examples__chat">${e.turns.map(([w, t]) => `<li class="bub bub--${w === 'ki' ? 'ki' : 'an'}"><span class="sr-only">${w === 'ki' ? 'Assistent' : 'Anrufer'}: </span>${esc(t)}</li>`).join('')}</ol></div>`).join('')}
-      <ul class="demo__state">
-        <li><span class="badge ${c.company.phone ? 'badge--ok' : ''}">${c.company.phone ? 'Verfügbar' : 'Nicht eingerichtet'}</span> Telefon-Demo</li>
-        <li><span class="badge ${audio ? 'badge--ok' : ''}">${audio ? 'Verfügbar' : 'Folgt'}</span> Aufgezeichnetes Beispiel</li>
-        <li><span class="badge">Geplant</span> Sprachdemo im Browser</li>
-      </ul>
+      ${ex.map((e, i) => `<div role="tabpanel" id="ex-p-${i}" aria-labelledby="ex-t-${i}" ${i ? 'hidden' : ''}><ol class="examples__chat">${e.turns.map(([w, t]) => `<li class="bub bub--${w === 'ki' ? 'ki' : 'an'}"><span class="avatar avatar--${w === 'ki' ? 'ki' : 'an'}" aria-hidden="true">${icon(w === 'ki' ? 'headset' : 'users')}</span><span class="bub__t"><span class="sr-only">${w === 'ki' ? 'Assistent' : 'Anrufer'}: </span>${esc(t)}</span></li>`).join('')}</ol></div>`).join('')}
+      <footer class="chatcard__foot">
+        <span class="badge">Beispiel-Skript</span><span>Kein aufgezeichnetes Gespräch</span>
+      </footer>
     </div>
   </div>
 </section>`;
@@ -341,7 +335,7 @@ export const finalCta = () => `
       <div class="stack">
         ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'green' })}
         ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'glass' })}
-        ${button({ label: 'Einrichtung mit Telvo', href: '/einrichtung.html?weg=telvo', variant: 'glass' })}
+        ${button({ label: 'Mit Unterstützung einrichten', href: '/einrichtung.html?weg=telvo', variant: 'glass' })}
       </div>
     </div>
   </div>

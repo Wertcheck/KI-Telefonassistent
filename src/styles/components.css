@@ -1,14 +1,14 @@
 /* Buttons */
-.btn{display:inline-flex;align-items:center;gap:.85rem;min-height:3rem;padding:.8rem 1.4rem;border-radius:var(--r-md);border:1px solid transparent;font-weight:700;font-size:.95rem;line-height:1.25;text-decoration:none;text-align:left;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease),background-color .2s,border-color .2s}
+.btn{display:inline-flex;align-items:center;gap:.85rem;min-height:3rem;padding:.8rem 1.4rem;border-radius:var(--r-md);border:1px solid transparent;font-weight:700;font-size:1rem;letter-spacing:.005em;line-height:1.25;text-decoration:none;text-align:left;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease),background-color .2s,border-color .2s}
 .btn:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
-.btn:active{transform:translateY(0)}
+.btn:active{transform:translateY(1px);box-shadow:var(--shadow-sm)}
 .btn__text{display:flex;flex-direction:column}
 .btn__sub{font-weight:500;font-size:.8rem}
 .btn__icon{display:grid;place-items:center}
 .btn--two{padding:.9rem 1.6rem 0.9rem 1.4rem}
-.btn--primary{background:var(--dark);color:#fff}
+.btn--primary{background:linear-gradient(180deg,#0f4132,var(--dark));color:#fff;box-shadow:0 4px 14px rgba(11,48,37,.22)}
 .btn--primary:hover{background:var(--dark-2)}
-.btn--secondary{background:var(--white);color:var(--dark);border-color:var(--line)}
+.btn--secondary{background:var(--white);color:var(--dark);border-color:color-mix(in srgb,var(--dark) 28%,transparent);box-shadow:0 1px 2px rgba(16,26,23,.06)}
 .btn--secondary:hover{border-color:var(--dark)}
 .btn--green{background:var(--green-strong);color:#fff}
 .btn--green:hover{background:var(--green)}
@@ -81,3 +81,10 @@
 .note{display:flex;gap:.75rem;align-items:flex-start;margin-top:2rem;padding:1rem 1.25rem;border-radius:var(--r-md);background:rgba(255,255,255,.6);font-size:.875rem;color:var(--text);max-width:52rem}
 .note .icon{width:1.25rem;height:1.25rem;margin-top:.15rem;color:var(--green-strong)}
 .note--plain{background:var(--beige)}
+
+/* Runder Icon-Button und Badges (Startseite) */
+.round{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;border:0;padding:0;cursor:pointer;transition:background .2s,transform .2s}
+.round .icon{width:1.3rem;height:1.3rem}
+.round:active{transform:scale(.96)}
+.badge{flex:none;padding:.15rem .6rem;border-radius:var(--r-pill);border:1px solid var(--muted);font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.badge--ok{border-color:var(--green-strong);color:var(--green-strong)}
