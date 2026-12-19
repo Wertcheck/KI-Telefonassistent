@@ -48,7 +48,8 @@ export const header = (c) => `
 
 /* 2 – Hero: Smartphone als interaktive Produktdemo */
 export const hero = (c) => {
-  const ex = (c.demo.examples || []).map((e) => ({ id: e.id, label: e.label, turns: e.turns, audioUrl: e.audioUrl || c.demo.audioUrl || null }));
+  /* Hero nutzt dieselben Daten wie die Demo-Sektion: Transkript + Zeitmarken der Aufnahme (e.script/e.times, aus dem Manifest); ohne Aufnahme das Skript. */
+  const ex = (c.demo.examples || []).map((e) => ({ id: e.id, label: e.label, turns: e.script || e.turns, times: e.times || null, duration: e.duration || null, audioUrl: e.audioUrl || c.demo.audioUrl || null }));
   const first = ex[0];
   return `
 <section class="hero hero--demo" id="top" aria-labelledby="hero-title">
@@ -80,14 +81,14 @@ export const hero = (c) => {
           <p class="phone__caller"><span>${icon('phone')}</span><span>Beispiel-Anrufer <small data-ph-scn>${esc(first?.label || '')}</small></span><b class="phone__time" data-ph-time aria-label="Dauer">00:00</b></p>
           ${wave(34, 'phone__wave')}
           <div class="phone__ctrl">
-            <button type="button" class="phone__play" data-ph-play aria-label="Beispielgespräch abspielen" aria-pressed="false"><span class="i-play">${icon('play')}</span><span class="i-pause">${icon('pause')}</span></button>
+            <button type="button" class="phone__play" data-ph-play aria-label="Beispielgespräch abspielen"><span class="i-play">${icon('play')}</span><span class="i-pause">${icon('pause')}</span></button>
             <label class="phone__seek"><span class="sr-only">Position im Beispielgespräch</span><input type="range" min="0" max="1000" value="0" step="1" data-ph-seek></label>
             <label class="phone__vol"><span class="sr-only">Lautstärke</span>${icon('volume')}<input type="range" min="0" max="100" value="100" data-ph-vol></label>
           </div>
           <div class="phone__scn" role="group" aria-label="Branche des Beispielgesprächs">
             ${ex.map((e, i) => `<button type="button" data-ph-pick="${i}" aria-pressed="${i === 0}">${esc(e.label)}</button>`).join('')}
           </div>
-          <ol class="phone__chat" data-ph-chat aria-label="Gesprächsverlauf"></ol>
+          <ol class="phone__chat" data-ph-chat tabindex="-1" aria-label="Gesprächsverlauf"></ol>
           <p class="phone__note" role="status" aria-live="polite" data-ph-note></p>
         </div>
       </div>

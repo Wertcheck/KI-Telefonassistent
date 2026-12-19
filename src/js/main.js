@@ -150,10 +150,11 @@ if (demo) {
     a.addEventListener('canplay', live(() => busy(false)));
     a.addEventListener('ended', live(() => { setPlaying(false); a.currentTime = 0; paint(); status.textContent = 'Gespräch beendet.'; }));
     a.addEventListener('pause', live(() => { busy(false); setPlaying(false); }));
-    a.addEventListener('playing', live(() => { busy(false); setPlaying(true); }));
+    a.addEventListener('playing', live(() => { busy(false); setPlaying(true); window.dispatchEvent(new CustomEvent('telvo:audio-start', { detail: demo })); }));   // Hero-Smartphone pausiert dann
     a.addEventListener('error', live(() => { audio = null; a.pause(); a.removeAttribute('src'); a.load(); busy(false); setPlaying(false); state.textContent = 'Fehler'; status.textContent = 'Die Aufnahme konnte nicht geladen werden. Bitte erneut versuchen.'; }));
     return a;
   };
+  window.addEventListener('telvo:audio-start', (e) => { if (e.detail !== demo && audio && !audio.paused) audio.pause(); });   // Hero-Smartphone startet: Demo-Sektion pausiert
   btns.forEach((b) => b.addEventListener('click', async () => {
     const a = load();
     if (!a) { status.textContent = 'Das Beispielgespräch wird noch bereitgestellt. Gern zeigen wir Telvo in einer persönlichen Demo.'; toast('Das Beispielgespräch ist noch nicht verfügbar.'); return; }

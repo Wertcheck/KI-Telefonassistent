@@ -25,3 +25,14 @@ Ein früherer Handwerk-Take hängte bei der Rufnummern-Wiederholung „acht neun
 - **Gesprächszeile anklicken springt zur Zeitmarke** – nur mit Maus/Touch. Per Tastatur dient der Positionsregler (Pfeiltasten ≈ 1 % der Dauer ≈ 1,3 s, Bild auf/ab größere Schritte); Screenreader lesen das vollständige Transkript als Liste.
 - Mitlesen scrollt den Verlauf nur während der Wiedergabe, nicht bei Seek im Pausenzustand.
 - Mobil nur emuliert getestet; Verhalten von „Seek vor dem Laden“ (preload=none) in Safari/iOS nicht verifiziert (Chrome verifiziert).
+
+## Hero-Chat: Browser-Kompatibilität und ungeprüfte Punkte (Stand 2026-12-19)
+Geprüft wurde **ausschließlich Chrome (Headless, Desktop 1280 und Mobil-Emulation 412 px)**. Für Safari, iOS, Firefox und echte Mobilgeräte wird **keine Kompatibilität behauptet**. Bekannte bzw. zu prüfende Punkte (aus Code-Analyse und Dokumentation, nicht auf einem Gerät verifiziert):
+- **Seek vor dem Laden (`preload="none"`):** Hero und Demo-Sektion setzen `currentTime`, bevor Metadaten geladen sind. Safari/iOS kann einen so gesetzten Wert verwerfen; die Wiedergabe würde dann bei 0 beginnen und der Verlauf sich auf die tatsächliche Position kürzen. Auf einem iOS-Gerät zu testen.
+- **Lautstärke:** iOS ignoriert `audio.volume` (der Lautstärkeregler im Hero wirkt dort voraussichtlich nicht).
+- **Autoplay/Nutzergeste:** Die Wiedergabe startet nur per Klick/Tap; iOS-Besonderheiten bei `play()` nach asynchronen Schritten sind nicht getestet.
+- **`scrollbar-gutter: stable`:** Safari unterstützt es erst ab Version 18.2; davor nur ein kosmetischer Layoutunterschied (Scrollbalken kann an der Blase anliegen). `scrollbar-width: thin` wird nicht in allen Browsern unterstützt.
+- **Smooth Scrolling (`scrollTo({behavior:'smooth'})`):** Verhalten und Dauer variieren je Browser; bei `prefers-reduced-motion` wird sofort gesprungen.
+- **Media Session API:** Eingebunden, aber nur in Chrome betrachtet; Anzeige auf Sperrbildschirmen ungeprüft.
+- **Tab-Wechsel:** Die Wiedergabe pausiert, wenn die Seite in den Hintergrund geht (`visibilitychange`); mobil kann das überraschen.
+- **Hero und Demo-Sektion** sind zwei getrennte Player; sie pausieren sich gegenseitig (`telvo:audio-start`). Auf Geräten mit nur einem Audiokanal-Fokus (iOS) nicht verifiziert.
