@@ -194,11 +194,14 @@ export const industries = (c) => `
   </div>
 </section>`;
 
+/* Ergebnis eines Beispielgesprächs: was Telvo für den Betrieb festhält (Beispieldaten) */
+const result = (r) => `<aside class="result" aria-label="Von Telvo erfasst"><h3 class="result__t">${esc(r.titel)}</h3><dl class="result__l">${r.felder.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="result__n">${icon('check')} ${esc(r.naechster)}</p></aside>`;
+
 /* 6 – Live-Demo */
 export const demo = (c) => {
   const ex = c.demo.examples || [];
   const audio = ex.some((e) => e.audioUrl);
-  const meta = ex.map((e) => ({ audioUrl: e.audioUrl || null, duration: e.duration || null, label: e.label }));
+  const meta = ex.map((e) => ({ audioUrl: e.audioUrl || null, duration: e.duration || null, label: e.label, peaks: e.peaks || null, times: e.times || null }));
   const mmss = (n) => (n ? `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}` : '0:00');
   return `
 <section class="demo" id="demo" aria-labelledby="demo-title" data-demo data-examples-meta="${esc(JSON.stringify(meta))}">
@@ -217,17 +220,17 @@ export const demo = (c) => {
         <div class="chatcard__who"><strong>Telvo</strong><span data-demo-state>${audio ? 'Bereit' : 'Beispielansicht'}</span></div>
         <button type="button" class="round" data-demo-play ${audio ? '' : 'data-unavailable'} aria-label="Beispielgespräch abspielen">${icon('volume')}</button>
       </header>
-      <div class="chatcard__wave player" data-player>
+      <div class="chatcard__wave player" data-player><div class="player__wave" data-demo-wave aria-hidden="true"></div>
         <span class="player__time" data-demo-time aria-hidden="true">0:00</span>
-        <input type="range" class="player__seek" min="0" max="100" step="0.1" value="0" data-demo-seek aria-label="Position im Beispielgespräch" aria-valuetext="0:00 von ${mmss(ex[0]?.duration)}" ${audio ? '' : 'disabled'}>
+        <input type="range" class="player__seek" min="0" max="100" step="1" value="0" data-demo-seek aria-label="Position im Beispielgespräch" aria-valuetext="0:00 von ${mmss(ex[0]?.duration)}" ${audio ? '' : 'disabled'}>
         <span class="player__dur" data-demo-dur aria-hidden="true">${mmss(ex[0]?.duration)}</span>
       </div>
       <div class="examples__tabs" role="tablist" aria-label="Beispielgespräche">
         ${ex.map((e, i) => `<button type="button" role="tab" id="ex-t-${i}" aria-selected="${i === 0}" aria-controls="ex-p-${i}" data-ex-tab="${i}" tabindex="${i === 0 ? 0 : -1}">${esc(e.label)}</button>`).join('')}
       </div>
-      ${ex.map((e, i) => `<div role="tabpanel" id="ex-p-${i}" aria-labelledby="ex-t-${i}" ${i ? 'hidden' : ''}><ol class="examples__chat" tabindex="0" aria-label="Gesprächsverlauf ${esc(e.label)}">${(e.script || e.turns).map(([w, t]) => `<li class="bub bub--${w === 'ki' ? 'ki' : 'an'}"><span class="avatar avatar--${w === 'ki' ? 'ki' : 'an'}" aria-hidden="true">${icon(w === 'ki' ? 'headset' : 'users')}</span><span class="bub__t"><span class="sr-only">${w === 'ki' ? 'Assistent' : 'Anrufer'}: </span>${esc(t)}</span></li>`).join('')}</ol></div>`).join('')}
+      ${ex.map((e, i) => `<div role="tabpanel" id="ex-p-${i}" aria-labelledby="ex-t-${i}" ${i ? 'hidden' : ''}><ol class="examples__chat" tabindex="0" aria-label="Gesprächsverlauf ${esc(e.label)}">${(e.script || e.turns).map(([w, t]) => `<li class="bub bub--${w === 'ki' ? 'ki' : 'an'}"><span class="avatar avatar--${w === 'ki' ? 'ki' : 'an'}" aria-hidden="true">${icon(w === 'ki' ? 'headset' : 'users')}</span><span class="bub__t"><span class="sr-only">${w === 'ki' ? 'Assistent' : 'Anrufer'}: </span>${esc(t)}</span></li>`).join('')}</ol>${e.ergebnis ? result(e.ergebnis) : ''}</div>`).join('')}
       <footer class="chatcard__foot">
-        <span class="badge">${audio ? 'Beispielgespräch' : 'Beispiel-Skript'}</span><span>${audio ? 'Synthetische KI-Stimmen, gestellte Situation, keine echten Personen' : 'Kein aufgezeichnetes Gespräch'}</span>
+        <span class="badge">${audio ? 'Beispielgespräch' : 'Beispiel-Skript'}</span><span>${audio ? 'Inszeniertes Beispielgespräch mit KI-Stimmen: gestellte Situation, keine echten Personen' : 'Kein aufgezeichnetes Gespräch'}</span>
       </footer>
     </div>
   </div>

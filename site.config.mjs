@@ -10,12 +10,22 @@ import { fileURLToPath } from 'node:url';
 /* Beispielgespräche: volle Skripte aus audio/scripts/*.json; Aufnahmen nur, wenn public/audio/manifest.json
    echte Produktion ausweist (FAKE-Testtöne werden nie eingebunden). */
 const here = fileURLToPath(new URL('.', import.meta.url));
-const manifest = (() => { try { const m = JSON.parse(readFileSync(here + 'public/audio/manifest.json', 'utf8')); return String(m.modell).startsWith('FAKE') && process.env.TELVO_QA_FAKE_AUDIO !== '1' ? null : m; } catch { return null; } })();
+const manifest = (() => {
+  try {
+    const m = JSON.parse(readFileSync(here + 'public/audio/manifest.json', 'utf8'));
+    if (String(m.modell).startsWith('FAKE')) return process.env.TELVO_QA_FAKE_AUDIO === '1' ? m : null;      // Testtöne nie ausliefern
+    return ['freigegeben', 'technisch-geprueft', 'teilweise-technisch-geprueft'].includes(m.review) || process.env.TELVO_PREVIEW_AUDIO === '1' ? m : null;   // echte Takes erst nach automatischer Prüfung (Hörprüfung durch Menschen: 'freigegeben')
+  } catch { return null; }
+})();
 const scriptOf = (id) => { try { return JSON.parse(readFileSync(here + `audio/scripts/${id}.json`, 'utf8')); } catch { return null; } };
 const withAudio = (e) => {
   const sc = scriptOf(e.id), g = manifest?.gespraeche?.[e.id];
   const ok = g && existsSync(here + `public/audio/${g.datei}`);
-  return { ...e, script: sc ? sc.turns.map((t) => [t.who, t.text]) : null, audioUrl: ok ? `audio/${g.datei}` : null, duration: ok ? g.dauerSekunden : null };
+  /* Mit Aufnahme: Transkript = was tatsächlich gesprochen wurde (Assistent live erzeugt), samt Zeitmarken für das Mitlesen. */
+  const turns = ok && g.turns?.length ? g.turns : null;
+  return { ...e, script: turns ? turns.map((t) => [t.who, t.text]) : sc ? sc.turns.map((t) => [t.who, t.text]) : null,
+    times: turns ? turns.map((t) => [t.start, t.end]) : null, peaks: ok ? g.peaks || null : null, ergebnis: sc?.ergebnis || null,
+    audioUrl: ok ? `audio/${g.datei}` : null, duration: ok ? g.dauerSekunden : null };
 };
 
 const config = {

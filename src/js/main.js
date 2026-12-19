@@ -101,47 +101,77 @@ const demo = $('[data-demo]');
 if (demo) {
   const meta = JSON.parse(demo.dataset.examplesMeta || '[]');
   const status = $('[data-demo-status]', demo), state = $('[data-demo-state]', demo), time = $('[data-demo-time]', demo);
-  const dur = $('[data-demo-dur]', demo), seek = $('[data-demo-seek]', demo);
+  const dur = $('[data-demo-dur]', demo), seek = $('[data-demo-seek]', demo), wave = $('[data-demo-wave]', demo);
   const btns = $$('[data-demo-play]');
   const tabs = $$('[data-ex-tab]', demo);
-  let cur = 0, audio = null;
+  let cur = 0, audio = null, bars = [], lastBar = -1, lastLine = -1;
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const total = () => (audio && isFinite(audio.duration) ? audio.duration : meta[cur]?.duration || 0);
+  const PLAY_ICON = '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>', PAUSE_ICON = '<path d="M8 5h3v14H8zM14 5h3v14h-3z" fill="currentColor"/>';   // wie icon('play') / icon('pause')
   const label = (p) => (p ? 'Beispielgespräch pausieren' : 'Beispielgespräch anhören');
   const setPlaying = (p) => {
     demo.classList.toggle('is-playing', p);
     state.textContent = p ? `${meta[cur]?.label || ''} läuft` : 'Bereit';
-    btns.forEach((b) => { b.setAttribute('aria-pressed', String(p)); const l = b.querySelector('.btn__label'); if (l) l.textContent = label(p); else b.setAttribute('aria-label', label(p)); });
+    btns.forEach((b) => { const l = b.querySelector('.btn__label'); if (l) { l.textContent = label(p); const g = b.querySelector('svg'); if (g) g.innerHTML = p ? PAUSE_ICON : PLAY_ICON; } else b.setAttribute('aria-label', label(p)); });
+  };
+  /* Wellenform aus den Spitzenwerten des Manifests; Klick springt (zusätzlich zum Schieberegler, der das barrierearme Bedienelement bleibt). */
+  const drawWave = () => {
+    if (!wave) return;
+    const p = meta[cur]?.peaks; wave.hidden = !p; wave.replaceChildren(); bars = []; lastBar = -1;
+    if (!p) return;
+    for (const v of p) { const i = document.createElement('i'); i.style.setProperty('--h', String(Math.max(0.06, v))); wave.append(i); bars.push(i); }
+  };
+  wave?.addEventListener('click', (e) => { const a = load(); const d = total(); if (!a || !d) return; const r = wave.getBoundingClientRect(); a.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * d; paint(); });
+  /* Mitlesen: aktuelle Gesprächszeile hervorheben und im Verlauf sichtbar halten (nur im Verlaufsfeld, die Seite scrollt nicht). */
+  const follow = (t) => {
+    const times = meta[cur]?.times, ol = document.querySelector(`#ex-p-${cur} .examples__chat`); if (!times || !ol) return;
+    let k = times.findIndex(([s, e], i) => t >= s && (t < e || i === times.length - 1 || t < times[i + 1][0])); if (t < times[0][0]) k = -1;
+    if (k === lastLine) return; lastLine = k;
+    [...ol.children].forEach((li, i) => li.classList.toggle('is-now', i === k));
+    const li = ol.children[k]; if (li && audio && !audio.paused) ol.scrollTo({ top: Math.max(0, li.getBoundingClientRect().top - ol.getBoundingClientRect().top + ol.scrollTop - ol.clientHeight / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   const paint = () => {
     const t = audio ? audio.currentTime : 0, d = total();
+    if (bars.length) { const n = d ? Math.floor((t / d) * bars.length) : 0; if (n !== lastBar) { lastBar = n; bars.forEach((b, i) => b.classList.toggle('on', i < n)); } }
+    if (audio) follow(t);
     time.textContent = fmt(t); dur.textContent = fmt(d);
     if (seek) { seek.value = d ? (t / d) * 100 : 0; seek.style.setProperty('--p', `${seek.value}%`); seek.setAttribute('aria-valuetext', `${fmt(t)} von ${fmt(d)}`); }
   };
-  const stop = () => { if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio = null; } setPlaying(false); };
+  const busy = (on) => { demo.classList.toggle('is-loading', on); demo.setAttribute('aria-busy', String(on)); if (on) state.textContent = 'Lädt …'; else if (!demo.classList.contains('is-playing')) state.textContent = 'Bereit'; };
+  const stop = () => { const a = audio; audio = null; if (a) { a.pause(); a.removeAttribute('src'); a.load(); } busy(false); setPlaying(false); };
   const load = () => {
     const src = meta[cur]?.audioUrl; if (!src) return null;
     if (audio) return audio;
-    audio = new Audio(); audio.preload = 'none'; audio.src = src;
-    audio.addEventListener('timeupdate', paint);
-    audio.addEventListener('loadedmetadata', paint);
-    audio.addEventListener('ended', () => { setPlaying(false); audio.currentTime = 0; paint(); status.textContent = 'Gespräch beendet.'; });
-    audio.addEventListener('pause', () => setPlaying(false));
-    audio.addEventListener('playing', () => setPlaying(true));
-    audio.addEventListener('error', () => { setPlaying(false); status.textContent = 'Die Aufnahme konnte nicht geladen werden.'; });
-    return audio;
+    const a = (audio = new Audio()); a.preload = 'none'; a.src = src;
+    const live = (fn) => (...args) => { if (audio === a) fn(...args); };   // Ereignisse einer bereits verworfenen Instanz ignorieren
+    a.addEventListener('timeupdate', live(paint));
+    a.addEventListener('loadedmetadata', live(paint));
+    a.addEventListener('waiting', live(() => busy(true)));
+    a.addEventListener('canplay', live(() => busy(false)));
+    a.addEventListener('ended', live(() => { setPlaying(false); a.currentTime = 0; paint(); status.textContent = 'Gespräch beendet.'; }));
+    a.addEventListener('pause', live(() => { busy(false); setPlaying(false); }));
+    a.addEventListener('playing', live(() => { busy(false); setPlaying(true); }));
+    a.addEventListener('error', live(() => { audio = null; a.pause(); a.removeAttribute('src'); a.load(); busy(false); setPlaying(false); state.textContent = 'Fehler'; status.textContent = 'Die Aufnahme konnte nicht geladen werden. Bitte erneut versuchen.'; }));
+    return a;
   };
   btns.forEach((b) => b.addEventListener('click', async () => {
     const a = load();
     if (!a) { status.textContent = 'Das Beispielgespräch wird noch bereitgestellt. Gern zeigen wir Telvo in einer persönlichen Demo.'; toast('Das Beispielgespräch ist noch nicht verfügbar.'); return; }
-    if (a.paused) { try { await a.play(); status.textContent = ''; } catch { status.textContent = 'Wiedergabe nicht möglich. Bitte erneut versuchen.'; } } else a.pause();
-    if (location.hash !== '#demo' && b.closest('.hero')) demo.scrollIntoView({ behavior: 'smooth' });
+    if (a.paused) { busy(a.readyState < 3); try { await a.play(); if (audio === a) status.textContent = ''; } catch (e) { if (audio === a && e?.name !== 'AbortError') { busy(false); status.textContent = 'Wiedergabe nicht möglich. Bitte erneut versuchen.'; } } } else a.pause();
   }));
+  /* Gesprächszeile anklicken: zur Zeitmarke springen und abspielen (Maus/Touch; per Tastatur bleibt der Positionsregler) */
+  demo.addEventListener('click', (e) => {
+    const li = e.target.closest?.('.examples__chat > li'); if (!li) return;
+    const t = meta[cur]?.times?.[[...li.parentNode.children].indexOf(li)]; if (!t) return;
+    const a = load(); if (!a) return; a.currentTime = t[0]; paint(); if (a.paused) btns[0]?.click();
+  });
   seek?.addEventListener('input', () => { const a = load(); if (!a) return; const d = total(); if (d) { a.currentTime = (seek.value / 100) * d; paint(); } });
   /* Auswahl: vorherige Wiedergabe stoppen, zum gewählten Gespräch wechseln; Klick startet es (Nutzeraktion, kein Autoplay) */
   const select = (i, focus, play) => {
     if (i !== cur) { stop(); status.textContent = ''; }
-    cur = i;
+    cur = i; lastLine = -1; drawWave();
+    if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: `Beispielgespräch ${meta[i]?.label || ''}`, artist: 'Telvo', album: 'Inszeniertes Beispielgespräch mit KI-Stimmen' });
+    document.querySelectorAll('.examples__chat .is-now').forEach((n) => n.classList.remove('is-now'));
     tabs.forEach((t, k) => {
       const on = k === i; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
       const pn = document.getElementById(`ex-p-${k}`); if (pn) pn.hidden = !on;
@@ -151,10 +181,12 @@ if (demo) {
     if (play && meta[i]?.audioUrl) btns[0]?.click();
   };
   tabs.forEach((t, i) => {
-    t.addEventListener('click', () => select(i, false, true));
+    t.addEventListener('click', () => { if (i === cur && audio && !audio.paused) return; select(i, false, true); });   // aktiver Tab läuft bereits: kein ungewolltes Pausieren
     t.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight') { e.preventDefault(); select((i + 1) % tabs.length, true, false); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); select((i - 1 + tabs.length) % tabs.length, true, false); }
+      if (e.key === 'Home') { e.preventDefault(); select(0, true, false); }
+      if (e.key === 'End') { e.preventDefault(); select(tabs.length - 1, true, false); }
     });
   });
   select(0, false, false);
