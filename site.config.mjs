@@ -6,6 +6,7 @@
  */
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 /* Beispielgespräche: volle Skripte aus audio/scripts/*.json; Aufnahmen nur, wenn public/audio/manifest.json
    echte Produktion ausweist (FAKE-Testtöne werden nie eingebunden). */
@@ -17,10 +18,16 @@ const manifest = (() => {
     return ['freigegeben', 'technisch-geprueft', 'teilweise-technisch-geprueft'].includes(m.review) || process.env.TELVO_PREVIEW_AUDIO === '1' ? m : null;   // echte Takes erst nach automatischer Prüfung (Hörprüfung durch Menschen: 'freigegeben')
   } catch { return null; }
 })();
-const scriptOf = (id) => { try { return JSON.parse(readFileSync(here + `audio/scripts/${id}.json`, 'utf8')); } catch { return null; } };
+/* V1 (audio/scripts) = Fassung der veröffentlichten Aufnahmen. V2 (audio/scripts-v2) wird nur verwendet, wenn der Manifest-Eintrag ausdrücklich skript.version 'v2' und den passenden SHA-256 der V2-Datei ausweist –
+   so werden V2-Texte nie mit einer V1-Aufnahme (oder umgekehrt) kombiniert. */
+const scriptFile = (id, v) => here + `audio/${v === 'v2' ? 'scripts-v2' : 'scripts'}/${id}.json`;
+const scriptOf = (id, v = 'v1') => { try { return JSON.parse(readFileSync(scriptFile(id, v), 'utf8')); } catch { return null; } };
+const scriptHash = (id, v) => { try { return createHash('sha256').update(JSON.stringify(JSON.parse(readFileSync(scriptFile(id, v), 'utf8')))).digest('hex'); } catch { return null; } };   // kanonisiertes JSON, unabhängig von Zeilenenden
+const scriptMatches = (id, g) => { if (!g?.skript) return true; const v = g.skript.version; return (v === 'v1' || v === 'v2') && scriptHash(id, v) === g.skript.sha256; };
 const withAudio = (e) => {
-  const sc = scriptOf(e.id), g = manifest?.gespraeche?.[e.id];
-  const ok = g && existsSync(here + `public/audio/${g.datei}`);
+  const g = manifest?.gespraeche?.[e.id];
+  const sc = scriptOf(e.id, g?.skript?.version === 'v2' ? 'v2' : 'v1');
+  const ok = g && existsSync(here + `public/audio/${g.datei}`) && scriptMatches(e.id, g);   // Aufnahme nur, wenn sie zur Skriptfassung gehört
   /* Mit Aufnahme: Transkript = was tatsächlich gesprochen wurde (Assistent live erzeugt), samt Zeitmarken für das Mitlesen. */
   const turns = ok && g.turns?.length ? g.turns : null;
   return { ...e, script: turns ? turns.map((t) => [t.who, t.text]) : sc ? sc.turns.map((t) => [t.who, t.text]) : null,

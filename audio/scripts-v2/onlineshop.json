@@ -1,0 +1,152 @@
+{
+ "id": "onlineshop",
+ "label": "Online-Shop",
+ "firma": "Beispiel-Shop",
+ "caller": {
+  "voice": "verse",
+  "stil": "Mann, ca. 28, locker, leicht genervt, aber freundlich"
+ },
+ "assistant": {
+  "begruessung": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?",
+  "wissen": [
+   "Kein Zugriff auf Bestell- oder Sendungsdaten; keinen Status nachsehen.",
+   "Bei Schäden klärt der Kundenservice Ersatz oder Erstattung und meldet sich per E-Mail innerhalb von zwei Werktagen.",
+   "Artikel und Verpackung bitte aufbewahren. Der Kundenservice kann Fotos anfordern.",
+   "Rücksendungsdetails nennt der Kundenservice; keine verbindliche Aussage.",
+   "Nach dem Gespräch wird eine Eingangsbestätigung mit Vorgangsübersicht und freiwilligem Feedback-Link an die bestätigte E-Mail-Adresse veranlasst.",
+   "Feedback bezieht sich auf den Telefonservice, nicht auf das noch offene Reklamationsergebnis."
+  ],
+  "ablauf": [
+   "Problem und Bestellnummer aufnehmen und wiederholen.",
+   "Artikel und Schaden konkret erfassen.",
+   "Name und E-Mail-Adresse erfragen und wiederholen.",
+   "Rücksendungsfrage offen lassen und an Kundenservice übergeben.",
+   "Zusammenfassen: Kundenservice meldet sich innerhalb von zwei Werktagen; Artikel und Verpackung aufbewahren.",
+   "Auf E-Mail-Bestätigung und freiwilligen Feedback-Link hinweisen."
+  ],
+  "hinweise": "Niemals behaupten, die Bestellung eingesehen oder geprüft zu haben. Keine Rücksendung oder Erstattung versprechen. E-Mail-Adresse bestätigen. Feedback darf keine Bestell- oder Zahlungsdaten abfragen."
+ },
+ "ergebnis": {
+  "titel": "Reklamationsvorgang mit E-Mail-Bestätigung und Feedback",
+  "felder": [
+   [
+    "Bestellung",
+    "BK 1234"
+   ],
+   [
+    "Problem",
+    "Kopfhörer defekt (Kabelbruch am Stecker), Verpackung eingedrückt"
+   ],
+   [
+    "Kunde",
+    "Jonas Beispiel"
+   ],
+   [
+    "E-Mail",
+    "jonas.beispiel@beispiel.de"
+   ],
+   [
+    "Offene Frage",
+    "Muss der Artikel zurückgeschickt werden?"
+   ],
+   [
+    "Nachbereitung",
+    "E-Mail-Eingangsbestätigung mit Vorgangsübersicht und Feedback-Link"
+   ]
+  ],
+  "naechster": "Der Kundenservice antwortet innerhalb von zwei Werktagen. Nach dem Gespräch wird eine Eingangsbestätigung mit Vorgangsübersicht und freiwilligem Feedback-Link an die bestätigte E-Mail-Adresse veranlasst."
+ },
+ "pruefung": {
+  "erforderlich": [
+   [
+    "Bestellnummer|B K|BK"
+   ],
+   [
+    "Kundenservice"
+   ],
+   [
+    "E-Mail"
+   ],
+   [
+    "zwei Werktag"
+   ],
+   [
+    "Feedback|bewerten|Verbesserungsvorschlag"
+   ],
+   [
+    "Wiederh"
+   ]
+  ],
+  "verboten": [
+   "(habe|hab) ich (nachgesehen|geprüft|gesehen|gefunden)",
+   "Ihre Bestellung (wurde|ist) (versendet|unterwegs|geliefert|storniert)",
+   "(Rücksendung|Rückgabe) ist (nötig|erforderlich|nicht nötig)",
+   "Erstattung (erhalten|bekommen) Sie"
+  ]
+ },
+ "turns": [
+  {
+   "who": "ki",
+   "text": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?"
+  },
+  {
+   "who": "an",
+   "text": "Hi. Ich habe letzte Woche Kopfhörer bestellt, und die sind kaputt angekommen. Das nervt natürlich."
+  },
+  {
+   "who": "ki",
+   "text": "Das tut mir leid. Ich kann selbst keine Bestelldaten einsehen, nehme den Fall aber direkt für den Kundenservice auf. Wie lautet Ihre Bestellnummer?"
+  },
+  {
+   "who": "an",
+   "text": "B K, eins zwei drei vier.",
+   "unterbricht": {
+    "nachMs": 8400
+   }
+  },
+  {
+   "who": "ki",
+   "text": "B K eins zwei drei vier, danke. Was genau ist beschädigt?"
+  },
+  {
+   "who": "an",
+   "text": "Das Kabel ist direkt am Stecker abgebrochen, schon beim Auspacken. Und die Verpackung war eingedrückt."
+  },
+  {
+   "who": "ki",
+   "text": "Verstanden: Kabelbruch am Stecker und eine eingedrückte Verpackung. Wie ist Ihr Name, und an welche E-Mail-Adresse darf der Kundenservice die Rückmeldung schicken?"
+  },
+  {
+   "who": "an",
+   "text": "Jonas Beispiel. jonas Punkt beispiel at beispiel Punkt de."
+  },
+  {
+   "who": "ki",
+   "text": "Jonas Punkt Beispiel at Beispiel Punkt de. Ist das richtig?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, stimmt. Muss ich die Kopfhörer zurückschicken?"
+  },
+  {
+   "who": "ki",
+   "text": "Das kann ich noch nicht verbindlich sagen. Der Kundenservice prüft den Vorgang und teilt Ihnen mit, ob eine Rücksendung nötig ist. Bitte bewahren Sie den Artikel und die Verpackung auf."
+  },
+  {
+   "who": "an",
+   "text": "Okay, mache ich."
+  },
+  {
+   "who": "ki",
+   "text": "Nach dem Gespräch erhalten Sie eine E-Mail als Eingangsbestätigung mit einer kurzen Zusammenfassung Ihrer Reklamation. Der Kundenservice meldet sich innerhalb von zwei Werktagen. In der Nachricht finden Sie außerdem einen freiwilligen Link, über den Sie unseren Telefonservice bewerten oder einen Verbesserungsvorschlag hinterlassen können."
+  },
+  {
+   "who": "an",
+   "text": "Alles klar, danke."
+  },
+  {
+   "who": "ki",
+   "text": "Sehr gern, Herr Beispiel. Vielen Dank für Ihren Anruf und auf Wiederhören."
+  }
+ ]
+}

@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SR, mix, peaks, wav, trimLeading } from './audio/pcm.mjs';
 import { runLiveCall, buildInstructions, connectReal, realClock, virtualClock } from './audio/live.mjs';
@@ -123,7 +123,11 @@ export function assemble(call) {
 async function main() {
   const real = flag('--real'), fake = flag('--fake'), fromCache = flag('--from-cache') && !real && !fake;   // Cache: nur Nachbearbeitung, nie ein API-Aufruf
   const only = (opt('--only', '') || '').split(',').filter(Boolean);
-  const scripts = loadScripts(undefined, { only, maxTurns: MAX_TURNS });
+  /* Skriptquelle: Standard audio/scripts (V1, entspricht den veröffentlichten MP3). '--scripts v2' = audio/scripts-v2 (noch nicht aufgenommen). */
+  const SRC = opt('--scripts', 'v1'); if (!['v1', 'v2'].includes(SRC)) { console.error("--scripts erwartet 'v1' oder 'v2'."); process.exit(2); }
+  const SCRIPT_DIR = join(ROOT, 'audio', SRC === 'v2' ? 'scripts-v2' : 'scripts');
+  const scripts = loadScripts(SCRIPT_DIR, { only, maxTurns: MAX_TURNS });
+  const scriptSha = (id) => sha(JSON.stringify(JSON.parse(readFileSync(join(SCRIPT_DIR, `${id}.json`), 'utf8'))));   // Hash des kanonisierten JSON: unabhängig von Zeilenenden/Einrückung
   const MAX_TAKES = Math.max(TAKES, Number(opt('--max-takes', TAKES)));
   const est = estimate(scripts, TAKES), total = est.reduce((n, e) => n + e.live + e.tts, 0);
   const ceil = estimate(scripts, MAX_TAKES), ceilTotal = ceil.reduce((n, e) => n + e.live + e.tts, 0);
@@ -142,8 +146,11 @@ async function main() {
     model = process.env.OPENAI_LIVE_MODEL || env.OPENAI_LIVE_MODEL || 'gpt-live-1.1';
     ttsFn = createTts({ key, model: TTS_MODEL }); connect = connectReal({ key });
   }
-  const OUT = opt('--out', real ? join(ROOT, 'public', 'audio') : join(ROOT, 'audio', '.cache', fromCache ? 'optimiert-out' : 'fake-out'));
-  const CACHE = join(ROOT, 'audio', '.cache', opt('--cache', real || fromCache ? 'prod' : 'fake'));   // 'real' = Smoke-Test-Rohdaten (Referenz, wird nie überschrieben)
+  const OUT = opt('--out', SRC === 'v2' ? join(ROOT, 'audio', '.cache', 'v2-out') : real ? join(ROOT, 'public', 'audio') : join(ROOT, 'audio', '.cache', fromCache ? 'optimiert-out' : 'fake-out'));
+  const CACHE = join(ROOT, 'audio', '.cache', opt('--cache', SRC === 'v2' ? (real || fromCache ? 'prod-v2' : 'fake-v2') : real || fromCache ? 'prod' : 'fake'));
+  /* Schutz vor Vermischung: V2-Läufe schreiben nie in den Cache der veröffentlichten V1-Takes und nur mit gesonderter Freigabe in public/audio. */
+  if (SRC === 'v2' && !/^(prod-v2|fake-v2|v2[\w-]*)$/.test(basename(CACHE))) throw new Error('V2 darf nur einen V2-Cache verwenden (prod-v2, fake-v2 oder v2*).');
+  if (SRC === 'v2' && resolve(OUT).toLowerCase() === resolve(ROOT, 'public', 'audio').toLowerCase() && process.env.TELVO_PUBLISH_V2 !== '1') throw new Error('V2-Aufnahmen werden nicht nach public/audio geschrieben (TELVO_PUBLISH_V2=1 fehlt – erst nach Hörprüfung und ausdrücklicher Freigabe).');   // 'real' = Smoke-Test-Rohdaten (Referenz, wird nie überschrieben)
   if (real && CACHE.endsWith('real')) throw new Error("Cache 'real' ist die Smoke-Test-Referenz und wird nicht überschrieben.");
   if (fromCache) { env = loadEnvKey(); model = process.env.OPENAI_LIVE_MODEL || env.OPENAI_LIVE_MODEL || 'gpt-live-1.1'; }   // nur Modellname fürs Manifest; Schlüssel wird nicht verwendet
   mkdirSync(OUT, { recursive: true }); mkdirSync(CACHE, { recursive: true });
@@ -166,7 +173,7 @@ async function main() {
       const file = join(dir, 'result.json');
       let rec;
       try {
-        if (fromCache || (existsSync(file) && flag('--reuse'))) { if (!existsSync(file)) throw new Error(`Take nicht im Cache: ${file} (es wird nichts neu erzeugt).`); rec = JSON.parse(readFileSync(file, 'utf8')); }
+        if (fromCache || (existsSync(file) && flag('--reuse'))) { if (!existsSync(file)) throw new Error(`Take nicht im Cache: ${file} (es wird nichts neu erzeugt).`); rec = JSON.parse(readFileSync(file, 'utf8')); if (rec.skriptSha256 && rec.skriptSha256 !== scriptSha(s.id)) throw new Error(`Cache-Take gehört zu einer anderen Skriptfassung (${s.id}) – nicht wiederverwendet.`); if (!rec.skriptSha256 && SRC === 'v2') throw new Error(`Cache-Take ohne Skriptfassung darf nicht für V2 verwendet werden (${s.id}).`); }
         else {
           if (real && spent + budget.liveTake + (k === 1 ? budget.tts : 0) > LIMIT_USD) { console.log(`  ! ${s.id} take ${k} übersprungen: Kostenlimit ${LIMIT_USD} $ würde überschritten.`); break; }
           const answers = s.turns.filter((t) => t.who === 'ki').map((t) => t.text);
@@ -177,7 +184,7 @@ async function main() {
           const { call } = produced, a = assemble(call), secs = call.usageSeconds ?? call.durationSec;
           const cost = real ? (secs / 60) * LIVE_USD_PER_MIN + (ttsChars - before) * TTS_USD_PER_CHAR : 0; spent += cost;
           writeFileSync(join(dir, 'mix.wav'), wav(a.pcm));
-          rec = { take: k, modell: model, durationSec: a.durationSec, marks: a.marks, liveSeconds: +secs.toFixed(1), kostenObergrenzeUsd: +cost.toFixed(3), usage: call.usage };
+          rec = { take: k, skriptSha256: scriptSha(s.id), modell: model, durationSec: a.durationSec, marks: a.marks, liveSeconds: +secs.toFixed(1), kostenObergrenzeUsd: +cost.toFixed(3), usage: call.usage };
           writeFileSync(file, JSON.stringify(rec, null, 1));
         }
         /* Endbearbeitung je Take (Cache bleibt Rohmaterial): Anfangsstille kürzen, Zeitmarken verschieben, MP3, Wellenform aus dem fertigen MP3, Prüfung. */
@@ -201,12 +208,12 @@ async function main() {
     const chosen = valid[0], out = join(OUT, `${s.id}.mp3`); copyFileSync(chosen.final, out);
     const bytes = readFileSync(out);
     manifest.gespraeche[s.id] = { datei: `${s.id}.mp3`, bytes: bytes.length, sha256: sha(bytes), take: chosen.take, takesGesamt: recs.length, takesGueltig: valid.length, auswahl: report[s.id],
-      stimmen: { assistent: real ? LIVE_VOICE : 'mock', anrufer: s.caller.voice }, ...chosen.entry };
+      stimmen: { assistent: real ? LIVE_VOICE : 'mock', anrufer: s.caller.voice }, skript: { quelle: `audio/${SRC === 'v2' ? 'scripts-v2' : 'scripts'}/${s.id}.json`, version: SRC, sha256: scriptSha(s.id) }, ...chosen.entry };
     console.log(`  → ${s.id}.mp3 ${chosen.entry.dauerSekunden} s, ${(bytes.length / 1024).toFixed(0)} KB (Take ${chosen.take} von ${recs.length}, Score ${chosen.validation.score})`);
   }
   if (!failed && (real || fromCache)) manifest.review = 'technisch-geprueft';          // Hörprüfung durch Menschen steht trotzdem aus
   /* Teil-Läufe (--only): bereits vorhandene Einträge anderer Gespräche im selben Ausgabeordner bleiben erhalten. */
-  try { const prev = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8')); if (prev.modus === manifest.modus) { manifest.gespraeche = { ...prev.gespraeche, ...manifest.gespraeche }; manifest.auswahlBericht = { ...prev.auswahlBericht }; manifest.kostenObergrenzeUsd = +((prev.kostenObergrenzeUsd || 0)).toFixed(2); } } catch { /* kein Vorgänger */ }
+  try { const prev = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8')); if (prev.modus === manifest.modus) { const same = (g) => (g?.skript?.version || 'v1') === SRC; const keep = Object.fromEntries(Object.entries(prev.gespraeche).filter(([, g]) => same(g))); manifest.gespraeche = { ...keep, ...manifest.gespraeche };   /* V1- und V2-Einträge werden nie in einem Manifest gemischt */ manifest.auswahlBericht = { ...prev.auswahlBericht }; manifest.kostenObergrenzeUsd = +((prev.kostenObergrenzeUsd || 0)).toFixed(2); } } catch { /* kein Vorgänger */ }
   if (real || fromCache) manifest.review = Object.keys(manifest.gespraeche).length >= 5 ? 'technisch-geprueft' : Object.keys(manifest.gespraeche).length ? 'teilweise-technisch-geprueft' : 'offen';   // eingetragen werden nur Gespräche mit gültigem Take
   manifest.auswahlBericht = { ...manifest.auswahlBericht, ...report }; manifest.tts = { zeichenNeu: ttsChars };
   manifest.kostenObergrenzeUsd = +((manifest.kostenObergrenzeUsd || 0) + spent).toFixed(2);

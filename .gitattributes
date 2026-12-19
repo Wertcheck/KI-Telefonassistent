@@ -1,2 +1,5 @@
 # Shell-Skripte müssen LF behalten (bash scheitert an CRLF, auch unter WSL auf /mnt/c).
 *.sh text eol=lf
+
+# V2-Skripte: Bytes unverändert lassen (Prüfsummen in SHA256SUMS.txt)
+audio/scripts-v2/** -text

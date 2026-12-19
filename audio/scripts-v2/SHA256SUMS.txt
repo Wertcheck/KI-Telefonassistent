@@ -1,0 +1,7 @@
+# SHA-256 der unveränderten Originale (aus telvo_dialoge_v2.zip, übernommen 2026-12-19)
+8f319346530eb1677f27271d419b64f0ee77e6c46329fa927c6b74d67675b709  telvo_dialoge_v2.zip
+92ca2bad2dcbfb52f968979a00e8964310d8980b2897a5140ae0fe60bb127a01  original/handwerk.json
+e958bda567ee4ff8d410de16bea1666d4dc5a8f4b3b90a3f259f287078da1f4f  original/immobilien.json
+be2157714499c7c344401988e39a50b7e0f2c6b72e2d24f16615e752143e0f36  original/kanzlei.json
+5bd2b238e4f7b827e5dd5f8877501b95975e190d5d9d8206713839f222178d72  original/onlineshop.json
+c24854fc7a782ec5781da110151ccaae800efdcc8c5baf2e2081c03efe55bcb0  original/praxis.json

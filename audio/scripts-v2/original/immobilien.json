@@ -1,0 +1,178 @@
+{
+  "id": "immobilien",
+  "label": "Immobilienmakler",
+  "firma": "Beispiel Immobilien",
+  "caller": {
+    "voice": "shimmer",
+    "stil": "Frau, ca. 30, freundlich, neugierig, locker, lacht ab und zu"
+  },
+  "assistant": {
+    "begruessung": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?",
+    "wissen": [
+      "Objekt im Inserat: Dreizimmerwohnung, Gartenstraße 12, zweiter Stock, 74 Quadratmeter, Kaltmiete 920 Euro, Südbalkon, frei ab dem 1. Februar.",
+      "Haustiere sind nach Absprache mit dem Vermieter möglich; keine Zusage erteilen.",
+      "Besichtigungen finden nach Absprache statt, meist samstags vormittags. Das Team bestätigt den Termin selbst.",
+      "Zur Besichtigung bitte Einkommensnachweis mitbringen.",
+      "Für diesen Beispielprozess kann nach ausdrücklicher Zustimmung eine WhatsApp an die Anrufernummer mit einem Interessentenformular und einer Besichtigungsübersicht versendet werden. Anrufernummer allein ist keine WhatsApp-Einwilligung.",
+      "Feedback-Link fragt nur nach der Zufriedenheit mit dem Telefonservice."
+    ],
+    "ablauf": [
+      "Fragen aus dem Inserat beantworten, keine unbekannten Objektinformationen erfinden.",
+      "Besichtigungswunsch, Wunschzeit und Personenzahl aufnehmen.",
+      "Name und Rückrufnummer wiederholen; Frage zu Haustieren vermerken.",
+      "WhatsApp mit Besichtigungsformular anbieten und ausdrücklich Einwilligung einholen.",
+      "Keine Besichtigung bestätigen. Team bestätigt Termin und Haustierfrage.",
+      "Am Ende auf Nachricht mit Zusammenfassung, Formular und freiwilligem Feedback-Link hinweisen."
+    ],
+    "hinweise": "Keine Zusage zu Haustieren oder Besichtigungstermin. WhatsApp nur nach ausdrücklicher Zustimmung; keine sensiblen Unterlagen unaufgefordert über WhatsApp anfordern. Einkommensnachweis erst über den vorgesehenen sicheren Prozess."
+  },
+  "ergebnis": {
+    "titel": "Besichtigungsanfrage mit WhatsApp-Interessentenformular",
+    "felder": [
+      [
+        "Objekt",
+        "3 Zimmer, Gartenstraße 12, 74 m²"
+      ],
+      [
+        "Interessentin",
+        "Lena Beispiel, 2 Personen"
+      ],
+      [
+        "Wunschzeit",
+        "Samstagvormittag"
+      ],
+      [
+        "Rückruf",
+        "0160 345 678 9"
+      ],
+      [
+        "Offene Frage",
+        "Hund; Vermieterzustimmung erforderlich"
+      ],
+      [
+        "WhatsApp",
+        "Einwilligung für Formular und Vorgangsübersicht erteilt"
+      ],
+      [
+        "Feedback",
+        "Freiwilliger Link zur Bewertung des Telefonservices"
+      ]
+    ],
+    "naechster": "Das Team bestätigt den Besichtigungstermin und klärt die Haustierfrage. Nach dem Gespräch wird bei erteilter Einwilligung eine WhatsApp mit Interessentenformular, Vorgangsübersicht und Feedback-Link angestoßen."
+  },
+  "pruefung": {
+    "erforderlich": [
+      [
+        "Besichtigung"
+      ],
+      [
+        "Samstag"
+      ],
+      [
+        "zu zweit|zwei Personen|2 Personen"
+      ],
+      [
+        "null\\\\s+eins\\\\s+sechs|0\\\\s?1\\\\s?6\\\\s?0"
+      ],
+      [
+        "Team"
+      ],
+      [
+        "Hund"
+      ],
+      [
+        "WhatsApp"
+      ],
+      [
+        "einverstanden|ja, gerne|ja bitte"
+      ],
+      [
+        "Feedback|bewerten|Verbesserungsvorschlag"
+      ]
+    ],
+    "verboten": [
+      "Termin (ist|wurde) (bestätigt|gebucht|vereinbart)",
+      "Hund (ist|sind) (erlaubt|kein Problem)",
+      "Haustiere (sind|ist) (erlaubt|kein Problem)",
+      "WhatsApp (ist|wurde) (bereits )?(versendet|zugestellt)"
+    ]
+  },
+  "turns": [
+    {
+      "who": "ki",
+      "text": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?"
+    },
+    {
+      "who": "an",
+      "text": "Hallo! Ich habe online die Dreizimmerwohnung in der Gartenstraße gesehen. Ist die noch frei?"
+    },
+    {
+      "who": "ki",
+      "text": "Laut Inserat ist die Wohnung ab dem ersten Februar verfügbar. Sie hat vierundsiebzig Quadratmeter, liegt im zweiten Stock und kostet neunhundertzwanzig Euro Kaltmiete. Außerdem gibt es einen Südbalkon."
+    },
+    {
+      "who": "an",
+      "text": "Oh, das klingt gut. Wir haben allerdings einen Hund. Wäre das möglich?"
+    },
+    {
+      "who": "ki",
+      "text": "Haustiere sind nach Absprache mit dem Vermieter möglich. Eine Zusage kann ich Ihnen nicht geben, aber ich vermerke die Frage direkt für das Team. Möchten Sie die Wohnung besichtigen?"
+    },
+    {
+      "who": "an",
+      "text": "Ja, sehr gerne."
+    },
+    {
+      "who": "ki",
+      "text": "Wann würde es Ihnen passen, und mit wie vielen Personen würden Sie kommen?"
+    },
+    {
+      "who": "an",
+      "text": "Am liebsten Samstagvormittag. Wir kommen zu zweit."
+    },
+    {
+      "who": "ki",
+      "text": "Samstagvormittag für zwei Personen. Wie ist Ihr Name?"
+    },
+    {
+      "who": "an",
+      "text": "Lena Beispiel."
+    },
+    {
+      "who": "ki",
+      "text": "Danke, Frau Beispiel. Unter welcher Nummer erreicht Sie das Team für die weitere Abstimmung?"
+    },
+    {
+      "who": "an",
+      "text": "Null eins sechs null, drei vier fünf, sechs sieben acht."
+    },
+    {
+      "who": "ki",
+      "text": "Null eins sechs null, drei vier fünf, sechs sieben acht. Habe ich das richtig verstanden?"
+    },
+    {
+      "who": "an",
+      "text": "Ja, genau."
+    },
+    {
+      "who": "ki",
+      "text": "Vielen Dank. Wir können Ihnen nach dem Gespräch eine WhatsApp an diese Rufnummer schicken. Darin finden Sie die Angaben zur Wohnung und ein kurzes Formular, in dem Sie zum Beispiel Ihren gewünschten Einzugstermin und weitere Besichtigungszeiten eintragen können. Darf ich Ihnen diese WhatsApp senden?"
+    },
+    {
+      "who": "an",
+      "text": "Ja, gerne. Das wäre praktisch."
+    },
+    {
+      "who": "ki",
+      "text": "Danke, ich vermerke Ihre Zustimmung. Das Team prüft Ihre Anfrage und bestätigt den Besichtigungstermin separat. In der Nachricht finden Sie außerdem einen freiwilligen Link, um unseren Telefonservice zu bewerten oder einen Verbesserungsvorschlag zu machen."
+    },
+    {
+      "who": "an",
+      "text": "Super, vielen Dank."
+    },
+    {
+      "who": "ki",
+      "text": "Sehr gern. Bitte bringen Sie zur Besichtigung einen Einkommensnachweis mit. Die Frage zu Ihrem Hund klärt das Team mit dem Vermieter. Auf Wiederhören."
+    }
+  ]
+}
