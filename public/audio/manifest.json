@@ -1,0 +1,1415 @@
+{
+ "erzeugt": "2026-12-19T18:07:20.159Z",
+ "modell": "gpt-live-1.1 + gpt-4o-mini-tts",
+ "modus": "real",
+ "review": "technisch-geprueft",
+ "kennzeichnung": "Inszeniertes Beispielgespräch mit KI-Stimmen: Der Assistent ist eine echte KI-Sprachausgabe, der Anrufer eine synthetische Stimme. Gestellte Situation, keine echten Personen.",
+ "gespraeche": {
+  "handwerk": {
+   "datei": "handwerk.mp3",
+   "bytes": 1512220,
+   "sha256": "07152f76be0619585a0c357210309d85825579c0a21c84d68e83595d64177e49",
+   "take": 1,
+   "takesGesamt": 1,
+   "takesGueltig": 1,
+   "auswahl": [
+    {
+     "take": 1,
+     "gueltig": true,
+     "score": 85,
+     "fehler": [],
+     "hinweise": [
+      "Beitrag 3: erwartete Unterbrechung fehlt (Assistent war früher fertig)"
+     ],
+     "abdeckung": 1
+    }
+   ],
+   "stimmen": {
+    "assistent": "marin",
+    "anrufer": "ash"
+   },
+   "dauerSekunden": 125.9,
+   "peaks": [
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.21,
+    0.98,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    1,
+    0.97,
+    0.23,
+    0.97,
+    0.97,
+    0.97,
+    0.87,
+    0.97,
+    0.97,
+    0.98,
+    0.98,
+    0.25,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.61,
+    0.97,
+    0.97,
+    0.97,
+    0.98,
+    0.75,
+    0,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.98,
+    0.97,
+    0.97,
+    0,
+    0.97,
+    0.97,
+    0.97,
+    0.58,
+    0.97,
+    0.91,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.86,
+    0,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.9,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.97,
+    0.25,
+    0.97,
+    0.97,
+    0.97,
+    0.93,
+    0.97,
+    0.97
+   ],
+   "turns": [
+    {
+     "who": "ki",
+     "start": 0.47,
+     "end": 6.57,
+     "text": "Müller Haustechnik, guten Tag. Sie sprechen mit dem digitalen Assistenten der Firma, einer KI. Wie kann ich Ihnen helfen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 7.97,
+     "end": 19.46,
+     "text": "Ja, guten Tag, bei mir läuft Wasser aus dem Keller, glaube ich aus einem Rohr an der Wand. Das ist, äh, ziemlich dringend!"
+    },
+    {
+     "who": "ki",
+     "start": 20.95,
+     "end": 25.85,
+     "text": "Verstehe. Läuft das Wasser im Moment noch, und ist der Haupthahn schon zugedreht?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 27.27,
+     "end": 32.12,
+     "text": "Den hab ich zugedreht. Jetzt tropft es nur noch."
+    },
+    {
+     "who": "ki",
+     "start": 33.15,
+     "end": 38.75,
+     "text": "Sehr gut. Darf ich bitte Ihren Namen und Ihre Adresse für den Techniker?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 38.77,
+     "end": 44.26,
+     "text": "Schneider, Thomas Schneider. Lindenweg vier, in Beispielstadt."
+    },
+    {
+     "who": "ki",
+     "start": 45.75,
+     "end": 50.05,
+     "text": "Danke, Herr Schneider, Lindenweg vier in Beispielstadt, richtig?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 51.49,
+     "end": 57.04,
+     "text": "Null eins fünf eins, zwei drei vier, fünf sechs sieben."
+    },
+    {
+     "who": "ki",
+     "start": 59.75,
+     "end": 66.25,
+     "text": "Ich wiederhole: null eins fünf eins zwei drei vier, fünf sechs sieben. Stimmt das so?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 67.69,
+     "end": 73.04,
+     "text": "Ja, genau. Sagen Sie, kostet der Notdienst extra?"
+    },
+    {
+     "who": "ki",
+     "start": 74.86,
+     "end": 83.56,
+     "text": "Dazu kann ich keine Preise nennen. Der Techniker klärt das beim Rückruf mit Ihnen. Wann ist heute ein Rückruf für Sie am besten erreichbar?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 84.97,
+     "end": 89.92,
+     "text": "Am liebsten heute noch. Ich bin den ganzen Tag zuhause."
+    },
+    {
+     "who": "ki",
+     "start": 92.45,
+     "end": 112.45,
+     "text": "Alles klar. Ich vermerke das als Notfall. Der Bereitschaftstechniker meldet sich innerhalb von 30 Minuten bei Ihnen unter null eins fünf eins zwei drei vier fünf sechs sieben. Bitte lassen Sie, wenn möglich, den Haupthahn zu und stellen Sie ein Gefäß unter. Halten Sie Elektrogeräte in der Nähe bitte fern.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 113.87,
+     "end": 116.42,
+     "text": "Mach ich. Vielen Dank!"
+    },
+    {
+     "who": "ki",
+     "start": 118.05,
+     "end": 125.35,
+     "text": "Sehr gern, wir geben alles so weiter. Der Techniker ruft Sie in Kürze an. Alles Gute erstmal, auf Wiederhören.",
+     "unterbrochen": false
+    }
+   ],
+   "anfangsstilleGekuerztSek": 1.4,
+   "lautheit": {
+    "ziel": -16,
+    "vorher": {
+     "I": -24.11,
+     "TP": -1.15,
+     "LRA": 4.8
+    },
+    "nachher": {
+     "I": -16.48,
+     "TP": -1.5,
+     "LRA": 4.7
+    },
+    "gainDb": 9.08
+   },
+   "liveSekunden": 128,
+   "kostenObergrenzeUsd": 0.107,
+   "ersetzt": {
+    "grund": "Assistent hängt beim Wiederholen der Rufnummer „acht neun“ an",
+    "vorherigerTake": {
+     "cache": "prod",
+     "take": 1,
+     "score": 98
+    }
+   }
+  },
+  "immobilien": {
+   "datei": "immobilien.mp3",
+   "bytes": 1497173,
+   "sha256": "09041fef6eade0d9619ab4cf02ba6b0e9c82899e1a60b7b875d9b4f3b9636ce9",
+   "take": 2,
+   "takesGesamt": 2,
+   "takesGueltig": 2,
+   "auswahl": [
+    {
+     "take": 1,
+     "gueltig": true,
+     "score": 98,
+     "fehler": [],
+     "hinweise": [
+      "Lautheit -16.52 LUFS"
+     ],
+     "abdeckung": 1
+    },
+    {
+     "take": 2,
+     "gueltig": true,
+     "score": 100,
+     "fehler": [],
+     "hinweise": [],
+     "abdeckung": 1
+    }
+   ],
+   "stimmen": {
+    "assistent": "marin",
+    "anrufer": "shimmer"
+   },
+   "dauerSekunden": 124.7,
+   "peaks": [
+    0.85,
+    0.85,
+    0.98,
+    0.85,
+    0.9,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.86,
+    0,
+    0.98,
+    0.98,
+    0.98,
+    0.76,
+    0.88,
+    0.98,
+    0.92,
+    0.98,
+    0.88,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.95,
+    0.83,
+    0.98,
+    0.99,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.84,
+    0.99,
+    0.98,
+    0.98,
+    0.98,
+    0.64,
+    0.98,
+    0.98,
+    0.9,
+    0.94,
+    0.05,
+    1,
+    0.61,
+    0,
+    0.91,
+    0.92,
+    0.84,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.78,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.79,
+    0.98,
+    0.55,
+    0.98,
+    0.98,
+    0.91,
+    0.91,
+    0.97,
+    0.9,
+    0.98,
+    0.91,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.93,
+    0.98,
+    0.84,
+    0.94,
+    0.98,
+    0.95,
+    0.98,
+    0.98,
+    0.98,
+    0.95,
+    0.87,
+    0.98,
+    0.98,
+    0.98
+   ],
+   "turns": [
+    {
+     "who": "ki",
+     "start": 0.49,
+     "end": 6.39,
+     "text": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 7.4,
+     "end": 12.5,
+     "text": "Hallo! Ich hab online die Dreizimmerwohnung in der Gartenstraße gesehen. Ist die noch frei?"
+    },
+    {
+     "who": "ki",
+     "start": 14.29,
+     "end": 26.3,
+     "text": "Ja, die Dreizimmerwohnung in der Gartenstraße 12 ist im zweiten Stock, 74 Quadratmeter groß, mit Südbalkon, Kaltmiete neunhundertzwanzig Euro und laut Inserat frei ab dem 1. Februar. Dazu kann",
+     "unterbrochen": true
+    },
+    {
+     "who": "an",
+     "start": 26.3,
+     "end": 32.9,
+     "text": "Oh, Balkon nach Süden, super! Und, ähm, wir haben einen Hund. Geht das?"
+    },
+    {
+     "who": "ki",
+     "start": 34.08,
+     "end": 41.38,
+     "text": "Haustiere sind nach Absprache mit dem Vermieter möglich. Eine Zusage kann ich aber nicht geben. Möchten Sie die Wohnung denn besichtigen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 42.4,
+     "end": 44,
+     "text": "Ja, sehr gern."
+    },
+    {
+     "who": "ki",
+     "start": 45.29,
+     "end": 51.49,
+     "text": "Wann würde es Ihnen zeitlich passen? Besichtigungen finden nach Absprache statt, meist Samstagvormittag.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 52.5,
+     "end": 57.16,
+     "text": "Am liebsten Samstagvormittag. Wir kommen zu zweit."
+    },
+    {
+     "who": "ki",
+     "start": 58.19,
+     "end": 63.39,
+     "text": "Alles klar. Wie ist Ihr Name und unter welcher Telefonnummer sind Sie für den Rückruf erreichbar?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 64.4,
+     "end": 66.56,
+     "text": "Lena Beispiel."
+    },
+    {
+     "who": "ki",
+     "start": 69.29,
+     "end": 72.29,
+     "text": "Vielen Dank, Frau Beispiel. Und die Rückrufnummer bitte?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 73.3,
+     "end": 80.1,
+     "text": "Null eins sechs null, drei vier fünf, sechs sieben acht."
+    },
+    {
+     "who": "ki",
+     "start": 81.38,
+     "end": 88.08,
+     "text": "Ich wiederhole: Null eins sechs null, drei vier fünf, sechs sieben acht. Stimmt das so?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 89.1,
+     "end": 90.1,
+     "text": "Genau."
+    },
+    {
+     "who": "ki",
+     "start": 91.48,
+     "end": 115.68,
+     "text": "Danke. Ich fasse kurz zusammen: Sie, Lena Beispiel, möchten die Dreizimmerwohnung in der Gartenstraße 12 besichtigen, am liebsten Samstagvormittag, Sie kommen zu zweit. Rückruf unter null eins sechs null, drei vier fünf, sechs sieben acht. Unser Team meldet sich zur Bestätigung des Termins. Zur Besichtigung bitte den Einkommensnachweis mitbringen. Kann ich sonst noch etwas für Sie tun?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 116.7,
+     "end": 118.76,
+     "text": "Mach ich. Dankeschön!"
+    },
+    {
+     "who": "ki",
+     "start": 120.18,
+     "end": 124.08,
+     "text": "Sehr gerne. Ich gebe alles so weiter. Einen schönen Tag noch für Sie.",
+     "unterbrochen": false
+    }
+   ],
+   "anfangsstilleGekuerztSek": 4.26,
+   "lautheit": {
+    "ziel": -16,
+    "vorher": {
+     "I": -23.48,
+     "TP": -0.44,
+     "LRA": 6.8
+    },
+    "nachher": {
+     "I": -16.5,
+     "TP": -1.99,
+     "LRA": 5.7
+    },
+    "gainDb": 8.18
+   },
+   "liveSekunden": 129,
+   "kostenObergrenzeUsd": 0.107
+  },
+  "praxis": {
+   "datei": "praxis.mp3",
+   "bytes": 2027250,
+   "sha256": "3246c407a67b43b4c4be0bb04574d01ce2bba42f2d6f1c2accaf52ee0bbda760",
+   "take": 1,
+   "takesGesamt": 2,
+   "takesGueltig": 2,
+   "auswahl": [
+    {
+     "take": 1,
+     "gueltig": true,
+     "score": 100,
+     "fehler": [],
+     "hinweise": [],
+     "abdeckung": 1
+    },
+    {
+     "take": 2,
+     "gueltig": true,
+     "score": 100,
+     "fehler": [],
+     "hinweise": [],
+     "abdeckung": 1
+    }
+   ],
+   "stimmen": {
+    "assistent": "marin",
+    "anrufer": "coral"
+   },
+   "dauerSekunden": 168.9,
+   "peaks": [
+    0.98,
+    0.98,
+    0.98,
+    1,
+    0.98,
+    0.88,
+    0.98,
+    0.8,
+    0.88,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.86,
+    0.98,
+    0.98,
+    0.98,
+    0.62,
+    0.7,
+    0.69,
+    0.07,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.91,
+    0.98,
+    0.89,
+    0,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.81,
+    0.75,
+    0.96,
+    0.69,
+    0.02,
+    0.98,
+    0.96,
+    0.98,
+    0.82,
+    0.75,
+    0.82,
+    0.89,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.87,
+    0.98,
+    0.83,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.79,
+    0.77,
+    0.93,
+    0.02,
+    0.99,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.98,
+    0.85,
+    0.98,
+    0.01,
+    0.99,
+    0.98,
+    0.98
+   ],
+   "turns": [
+    {
+     "who": "ki",
+     "start": 0.48,
+     "end": 8.98,
+     "text": "Doktor Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten der Praxis, einer KI. Wie kann ich Ihnen helfen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 9.98,
+     "end": 15.64,
+     "text": "Guten Tag, ähm, ich bräuchte einen Termin. Am besten nächste Woche."
+    },
+    {
+     "who": "ki",
+     "start": 17.19,
+     "end": 21.49,
+     "text": "Danke für Ihren Anruf. Waren Sie schon einmal bei uns in der Praxis?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 22.5,
+     "end": 26.7,
+     "text": "Ja, vor etwa einem Jahr. Wegen meinem Rücken."
+    },
+    {
+     "who": "ki",
+     "start": 28.11,
+     "end": 33.32,
+     "text": "Alles klar, danke. Geht es diesmal um eine Kontrolle oder um akute Beschwerden?",
+     "unterbrochen": true
+    },
+    {
+     "who": "an",
+     "start": 33.32,
+     "end": 39.48,
+     "text": "Nein, nein, nur eine Kontrolle. Es ist eigentlich besser geworden."
+    },
+    {
+     "who": "ki",
+     "start": 40.97,
+     "end": 47.27,
+     "text": "Das ist gut zu hören. Welche Tage und welche Tageszeit würden Ihnen nächste Woche gut passen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 48.28,
+     "end": 52.68,
+     "text": "Dienstag oder Mittwoch, am liebsten vormittags."
+    },
+    {
+     "who": "ki",
+     "start": 54.67,
+     "end": 61.87,
+     "text": "Danke sehr. Damit unser Team Ihre Akte findet, wie ist Ihr vollständiger Name und Ihr Geburtsdatum?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 62.88,
+     "end": 68.84,
+     "text": "Sabine Beispiel, geboren am zwölften März neunzehnhundertneunzig."
+    },
+    {
+     "who": "ki",
+     "start": 70.37,
+     "end": 75.57,
+     "text": "Vielen Dank, Frau Sabine Beispiel, geboren am zwölften März neunzehnhundertneunzig.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 76.58,
+     "end": 82.48,
+     "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben."
+    },
+    {
+     "who": "ki",
+     "start": 84.08,
+     "end": 91.88,
+     "text": "Ich wiederhole: null eins sieben sechs, eins zwei drei, vier fünf sechs sieben. Ist das korrekt?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 92.88,
+     "end": 98.24,
+     "text": "Ja, genau. Ach, noch was: Haben Sie samstags auch offen?"
+    },
+    {
+     "who": "ki",
+     "start": 100.07,
+     "end": 110.97,
+     "text": "Samstag haben wir geschlossen. Geöffnet ist montags bis freitags von 8 bis 12 Uhr sowie dienstags und donnerstags zusätzlich von 14 bis 17 Uhr.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 111.98,
+     "end": 116.84,
+     "text": "Gut, dann passt Dienstag ja."
+    },
+    {
+     "who": "ki",
+     "start": 117.97,
+     "end": 157.47,
+     "text": "Genau. Ich gebe weiter: Kontrolltermin gewünscht, Dienstag oder Mittwoch vormittags, Name Sabine Beispiel, geboren am zwölften März neunzehnhundertneunzig, Rückrufnummer null eins sieben sechs eins zwei drei vier fünf sechs sieben. Das Praxisteam meldet sich telefonisch bei Ihnen, um den Termin zu bestätigen. Falls akute Beschwerden auftreten, rufen Sie bitte direkt in der Praxis oder beim ärztlichen Bereitschaftsdienst unter eins eins sechs eins eins sieben an. Bei Lebensgefahr bitte eins eins zwei. Gibt es noch etwas, das ich notieren soll?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 158.48,
+     "end": 161.54,
+     "text": "Super, vielen Dank."
+    },
+    {
+     "who": "ki",
+     "start": 163.57,
+     "end": 168.27,
+     "text": "Sehr gern. Ich gebe es so weiter. Einen schönen Tag und auf Wiederhören.",
+     "unterbrochen": false
+    }
+   ],
+   "anfangsstilleGekuerztSek": 5.46,
+   "lautheit": {
+    "ziel": -16,
+    "vorher": {
+     "I": -25.33,
+     "TP": -4.12,
+     "LRA": 8.1
+    },
+    "nachher": {
+     "I": -16.48,
+     "TP": -1.84,
+     "LRA": 7.5
+    },
+    "gainDb": 9.93
+   },
+   "liveSekunden": 175,
+   "kostenObergrenzeUsd": 0.16
+  },
+  "kanzlei": {
+   "datei": "kanzlei.mp3",
+   "bytes": 1573660,
+   "sha256": "9fd42be568d926afffe09fd497ef0a05bf5bede6ad4d3f6218aac6ff6d32bfe6",
+   "take": 2,
+   "takesGesamt": 2,
+   "takesGueltig": 1,
+   "auswahl": [
+    {
+     "take": 1,
+     "gueltig": false,
+     "score": 52,
+     "fehler": [
+      "Beitrag 9: Transkript leer/zu kurz"
+     ],
+     "hinweise": [
+      "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)",
+      "erwarteter Inhalt fehlt: eilig|dringend",
+      "Lautheit -16.51 LUFS"
+     ],
+     "abdeckung": 0.83
+    },
+    {
+     "take": 2,
+     "gueltig": true,
+     "score": 77,
+     "fehler": [],
+     "hinweise": [
+      "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)",
+      "erwarteter Inhalt fehlt: eilig|dringend",
+      "Lautheit -16.51 LUFS"
+     ],
+     "abdeckung": 0.83
+    }
+   ],
+   "stimmen": {
+    "assistent": "marin",
+    "anrufer": "cedar"
+   },
+   "dauerSekunden": 131.1,
+   "peaks": [
+    0.8,
+    0.99,
+    0.99,
+    0.84,
+    0.97,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.63,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.11,
+    0.84,
+    0.99,
+    0.96,
+    0.79,
+    0.99,
+    0.99,
+    0.99,
+    0.52,
+    0.88,
+    0.54,
+    1,
+    0.79,
+    0.85,
+    0.99,
+    0.96,
+    0.99,
+    0.99,
+    0.42,
+    0.99,
+    0.99,
+    0.99,
+    1,
+    0.99,
+    0.02,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.56,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.05,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.95,
+    0,
+    0.99,
+    0.99,
+    0.76,
+    0,
+    0.98,
+    0.99,
+    0.99,
+    0.99,
+    0.93,
+    0.99,
+    0.99,
+    0.81,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.87,
+    0.85,
+    0.99,
+    0.99,
+    0.04,
+    0.99,
+    0.86
+   ],
+   "turns": [
+    {
+     "who": "ki",
+     "start": 0.48,
+     "end": 15.18,
+     "text": "Kanzlei Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten der Kanzlei, einer KI. Worum geht es? Ich gebe keine Rechtsberatung, nehme aber gern alles für den Rückruf eines Anwalts auf. Darf ich Ihnen dazu ein paar Fragen stellen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 16.6,
+     "end": 24.7,
+     "text": "Guten Tag. Ich habe vor drei Tagen von meinem Vermieter ein Schreiben bekommen, eine Mieterhöhung. Und ich will da jemanden mit Ahnung drüberschauen lassen."
+    },
+    {
+     "who": "ki",
+     "start": 26.39,
+     "end": 30.49,
+     "text": "Verstehe, danke. Damit ich alles richtig zuordne, wie ist Ihr Name?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 31.9,
+     "end": 35,
+     "text": "Ja, ja, klar, deshalb rufe ich ja an."
+    },
+    {
+     "who": "ki",
+     "start": 36.68,
+     "end": 38.38,
+     "text": "Verstehe. Wie ist Ihr Name?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 39.78,
+     "end": 42.24,
+     "text": "Markus Beispiel."
+    },
+    {
+     "who": "ki",
+     "start": 43.48,
+     "end": 49.28,
+     "text": "Danke, Herr Beispiel. Worum geht es genau und bis wann läuft eine Frist, falls eine genannt ist?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 50.7,
+     "end": 57.46,
+     "text": "Der Vermieter will die Miete um fünfzehn Prozent erhöhen. Die Frist läuft in ungefähr zwei Wochen ab."
+    },
+    {
+     "who": "ki",
+     "start": 59.39,
+     "end": 67.09,
+     "text": "Danke, notiert. Wann passt Ihnen ein Rückruf am besten und unter welcher Telefonnummer erreichen wir Sie am sichersten?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 68.48,
+     "end": 75.24,
+     "text": "Morgen zwischen neun und elf. Null eins fünf zwei, acht acht acht, sieben sieben sieben."
+    },
+    {
+     "who": "ki",
+     "start": 76.98,
+     "end": 85.98,
+     "text": "Danke, ich wiederhole: null eins fünf zwei, acht acht acht, sieben sieben sieben. Rückruf morgen zwischen neun und elf Uhr. Stimmt das so?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 87.4,
+     "end": 90.86,
+     "text": "Ja. Was kostet so ein Erstgespräch eigentlich?"
+    },
+    {
+     "who": "ki",
+     "start": 92.88,
+     "end": 99.28,
+     "text": "Das kann ich leider nicht einschätzen. Ich vermerke Ihre Frage, der Anwalt klärt das beim Rückruf mit Ihnen.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 100.7,
+     "end": 101.86,
+     "text": "Ja, bitte."
+    },
+    {
+     "who": "ki",
+     "start": 103.68,
+     "end": 123.68,
+     "text": "Gut, ich gebe weiter: Mieterhöhung mit Frist von etwa zwei Wochen, Rückruf morgen zwischen neun und elf unter der genannten Nummer und Ihre Kostenfrage. Halten Sie bitte das Schreiben und relevante Unterlagen bereit. Der Anwalt meldet sich im genannten Zeitfenster. Danke für Ihren Anruf und auf Wiederhören.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 125.12,
+     "end": 127.08,
+     "text": "Gut, danke."
+    },
+    {
+     "who": "ki",
+     "start": 129.18,
+     "end": 130.48,
+     "text": "Sehr gern, auf Wiederhören.",
+     "unterbrochen": false
+    }
+   ],
+   "anfangsstilleGekuerztSek": 1.34,
+   "lautheit": {
+    "ziel": -16,
+    "vorher": {
+     "I": -24.95,
+     "TP": -1,
+     "LRA": 7.3
+    },
+    "nachher": {
+     "I": -16.51,
+     "TP": -2.09,
+     "LRA": 6.9
+    },
+    "gainDb": 10.33
+   },
+   "liveSekunden": 133,
+   "kostenObergrenzeUsd": 0.111
+  },
+  "onlineshop": {
+   "datei": "onlineshop.mp3",
+   "bytes": 1590274,
+   "sha256": "c5d589423a9c3fa997299c05cc942b895579ce8d837369751fed1a27a20f29e8",
+   "take": 1,
+   "takesGesamt": 2,
+   "takesGueltig": 2,
+   "auswahl": [
+    {
+     "take": 1,
+     "gueltig": true,
+     "score": 85,
+     "fehler": [],
+     "hinweise": [
+      "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)"
+     ],
+     "abdeckung": 1
+    },
+    {
+     "take": 2,
+     "gueltig": true,
+     "score": 85,
+     "fehler": [],
+     "hinweise": [
+      "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)"
+     ],
+     "abdeckung": 1
+    }
+   ],
+   "stimmen": {
+    "assistent": "marin",
+    "anrufer": "verse"
+   },
+   "dauerSekunden": 132.5,
+   "peaks": [
+    0.98,
+    0.99,
+    0.95,
+    0.99,
+    0.99,
+    0.99,
+    0.97,
+    0.99,
+    0.99,
+    0.99,
+    0.92,
+    0.97,
+    0.68,
+    0.99,
+    0.98,
+    0.99,
+    0.82,
+    0.86,
+    0.93,
+    0.94,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.88,
+    0.98,
+    0.78,
+    0.91,
+    0.91,
+    0.99,
+    0.99,
+    0.94,
+    0.99,
+    0.99,
+    0.99,
+    0.94,
+    0.99,
+    0.98,
+    0.98,
+    0.52,
+    0.99,
+    0.98,
+    0.99,
+    0.99,
+    0.92,
+    0.99,
+    0.93,
+    0.99,
+    0.99,
+    0.99,
+    0.87,
+    0.95,
+    0.98,
+    0.99,
+    0.02,
+    0.57,
+    0.99,
+    0.99,
+    0.99,
+    0.94,
+    0.99,
+    0.91,
+    0.94,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.94,
+    0.99,
+    1,
+    0,
+    0.97,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.99,
+    0.92,
+    0.99,
+    0.99,
+    0.99,
+    0.95,
+    0.99,
+    0.99,
+    0.76,
+    1,
+    0.99,
+    0.99,
+    0.99
+   ],
+   "turns": [
+    {
+     "who": "ki",
+     "start": 0.45,
+     "end": 6.55,
+     "text": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 7.97,
+     "end": 16.36,
+     "text": "Hi. Ich hab letzte Woche Kopfhörer bei euch bestellt, und die sind kaputt angekommen. Nervt echt."
+    },
+    {
+     "who": "ki",
+     "start": 17.45,
+     "end": 22.25,
+     "text": "Oh, das tut mir leid zu hören. Können Sie mir bitte Ihre Bestellnummer nennen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 23.67,
+     "end": 30.32,
+     "text": "Moment, hab ich gleich. Ja: B, K, eins, zwei, drei, vier."
+    },
+    {
+     "who": "ki",
+     "start": 31.44,
+     "end": 40.44,
+     "text": "Danke. Ich wiederhole: B K eins zwei drei vier. Um welchen Artikel geht es genau und was ist das Problem?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 41.87,
+     "end": 49.72,
+     "text": "Das Kabel ist direkt am Stecker abgebrochen, schon beim Auspacken. Die Verpackung war auch eingedrückt."
+    },
+    {
+     "who": "ki",
+     "start": 50.84,
+     "end": 58.14,
+     "text": ". Danke für die Beschreibung. Wie ist Ihr Name und unter welcher E-Mail-Adresse können wir Sie erreichen?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 59.57,
+     "end": 66.22,
+     "text": "Jonas Beispiel. E-Mail: jonas, Punkt, beispiel, at, beispiel, Punkt, de."
+    },
+    {
+     "who": "ki",
+     "start": 67.44,
+     "end": 73.44,
+     "text": "Danke. Ich wiederhole: jonas Punkt beispiel at beispiel Punkt de. Passt das so?",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 74.87,
+     "end": 79.62,
+     "text": "Ja, passt. Muss ich die Dinger jetzt zurückschicken?"
+    },
+    {
+     "who": "ki",
+     "start": 81.34,
+     "end": 98.74,
+     "text": "Ich kann das nicht einsehen, aber ich nehme das gern für den Kundenservice auf. Die Details zur Rücksendung nennt Ihnen der Kundenservice in seiner Antwort. Wichtig ist nur: Bitte Verpackung und Artikel aufbewahren. Fotos könnten eventuell angefordert werden.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 100.15,
+     "end": 101.9,
+     "text": "Okay, mach ich."
+    },
+    {
+     "who": "ki",
+     "start": 103.54,
+     "end": 125.74,
+     "text": "Vielen Dank, Herr Beispiel. Ich gebe weiter: Bestellnummer B K eins zwei drei vier. Kopfhörer mit abgebrochenem Kabel direkt am Stecker und eingedrückter Verpackung. Der Kundenservice meldet sich per E-Mail innerhalb von zwei Werktagen, und bitte bewahren Sie Verpackung und Artikel auf. Danke für Ihren Anruf. Auf Wiederhören.",
+     "unterbrochen": false
+    },
+    {
+     "who": "an",
+     "start": 127.17,
+     "end": 129.06,
+     "text": "Alles klar, danke."
+    },
+    {
+     "who": "ki",
+     "start": 130.65,
+     "end": 131.85,
+     "text": "Sehr gern. Tschüss.",
+     "unterbrochen": false
+    }
+   ],
+   "anfangsstilleGekuerztSek": 3.18,
+   "lautheit": {
+    "ziel": -16,
+    "vorher": {
+     "I": -24.99,
+     "TP": -4.22,
+     "LRA": 5.2
+    },
+    "nachher": {
+     "I": -16.41,
+     "TP": -1.56,
+     "LRA": 4.9
+    },
+    "gainDb": 9.49
+   },
+   "liveSekunden": 137,
+   "kostenObergrenzeUsd": 0.114
+  }
+ },
+ "auswahlBericht": {
+  "handwerk": [
+   {
+    "take": 1,
+    "gueltig": true,
+    "score": 85,
+    "fehler": [],
+    "hinweise": [
+     "Beitrag 3: erwartete Unterbrechung fehlt (Assistent war früher fertig)"
+    ],
+    "abdeckung": 1
+   }
+  ],
+  "immobilien": [
+   {
+    "take": 1,
+    "gueltig": true,
+    "score": 98,
+    "fehler": [],
+    "hinweise": [
+     "Lautheit -16.52 LUFS"
+    ],
+    "abdeckung": 1
+   },
+   {
+    "take": 2,
+    "gueltig": true,
+    "score": 100,
+    "fehler": [],
+    "hinweise": [],
+    "abdeckung": 1
+   }
+  ],
+  "kanzlei": [
+   {
+    "take": 1,
+    "gueltig": false,
+    "score": 52,
+    "fehler": [
+     "Beitrag 9: Transkript leer/zu kurz"
+    ],
+    "hinweise": [
+     "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)",
+     "erwarteter Inhalt fehlt: eilig|dringend",
+     "Lautheit -16.51 LUFS"
+    ],
+    "abdeckung": 0.83
+   },
+   {
+    "take": 2,
+    "gueltig": true,
+    "score": 77,
+    "fehler": [],
+    "hinweise": [
+     "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)",
+     "erwarteter Inhalt fehlt: eilig|dringend",
+     "Lautheit -16.51 LUFS"
+    ],
+    "abdeckung": 0.83
+   }
+  ],
+  "onlineshop": [
+   {
+    "take": 1,
+    "gueltig": true,
+    "score": 85,
+    "fehler": [],
+    "hinweise": [
+     "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)"
+    ],
+    "abdeckung": 1
+   },
+   {
+    "take": 2,
+    "gueltig": true,
+    "score": 85,
+    "fehler": [],
+    "hinweise": [
+     "Beitrag 2: erwartete Unterbrechung fehlt (Assistent war früher fertig)"
+    ],
+    "abdeckung": 1
+   }
+  ],
+  "praxis": [
+   {
+    "take": 1,
+    "gueltig": true,
+    "score": 100,
+    "fehler": [],
+    "hinweise": [],
+    "abdeckung": 1
+   },
+   {
+    "take": 2,
+    "gueltig": true,
+    "score": 100,
+    "fehler": [],
+    "hinweise": [],
+    "abdeckung": 1
+   }
+  ]
+ },
+ "kostenObergrenzeUsd": 1.9,
+ "tts": {
+  "zeichenNeu": 0
+ }
+}
