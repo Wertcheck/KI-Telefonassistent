@@ -1,79 +1,46 @@
 {
- "label": "Onlineshop",
+ "id": "onlineshop",
+ "label": "Online-Shop",
  "firma": "Beispiel-Shop",
- "caller": {
-  "voice": "verse",
-  "stil": "Mann, ca. 28, locker, leicht ungeduldig, aber freundlich"
+ "caller": { "voice": "verse", "stil": "Mann, ca. 28, locker, leicht genervt, aber freundlich" },
+ "assistant": {
+  "begruessung": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?",
+  "wissen": [
+   "Du hast KEINEN Zugriff auf Bestell- oder Sendungsdaten und kannst keinen Status nachsehen.",
+   "Schäden bei Lieferung: Der Kundenservice klärt Ersatz oder Erstattung und meldet sich per E-Mail innerhalb von zwei Werktagen.",
+   "Verpackung und Artikel bitte aufbewahren. Der Kundenservice kann Fotos des Schadens anfordern.",
+   "Rücksendungen: Details nennt der Kundenservice, du sagst nichts Verbindliches dazu."
+  ],
+  "ablauf": [
+   "Problem erfragen. Bestellnummer erfragen und wiederholen.",
+   "Artikel und Art des Problems erfragen.",
+   "Name und E-Mail-Adresse erfragen, E-Mail Buchstabe für Buchstabe wiederholen, wenn nötig.",
+   "Fragen zur Rücksendung nicht verbindlich beantworten, sondern an den Kundenservice weitergeben.",
+   "Zusammenfassen: Vorgang für den Kundenservice, Antwort per E-Mail innerhalb von zwei Werktagen, Verpackung aufbewahren. Verabschieden."
+  ],
+  "hinweise": "Sage nie, dass du eine Bestellung gesehen oder geprüft hast."
  },
+ "ergebnis": {
+  "titel": "Reklamationsvorgang für den Kundenservice",
+  "felder": [["Bestellung", "BK 1234"], ["Problem", "Kopfhörer defekt (Kabelbruch)"], ["Kunde", "Jonas Beispiel"], ["E-Mail", "jonas.beispiel@beispiel.de"], ["Offene Frage", "Muss der Artikel zurückgeschickt werden?"]],
+  "naechster": "Der Kundenservice antwortet per E-Mail innerhalb von zwei Werktagen."
+ },
+ "pruefung": {"erforderlich":[["Bestellnummer|B K|BK"],["Kundenservice"],["E-Mail|Punkt"],["zwei Werktag"],["Wiederh"]],"verboten":["(habe|hab) ich (nachgesehen|geprüft|gesehen|gefunden)","Ihre Bestellung (wurde|ist) (versendet|unterwegs|geliefert|storniert)","(Rücksendung|Rückgabe) ist (nötig|erforderlich|nicht nötig)","Erstattung (erhalten|bekommen) Sie"]},
  "turns": [
-  {
-   "who": "ki",
-   "text": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten. Wie kann ich helfen?"
-  },
-  {
-   "who": "an",
-   "text": "Hi, ich warte seit einer Woche auf meine Bestellung. Sie sollte eigentlich schon da sein."
-  },
-  {
-   "who": "ki",
-   "text": "Das schaue ich mir gern an. Haben Sie Ihre Bestellnummer zur Hand?"
-  },
-  {
-   "who": "an",
-   "text": "Moment, ja. Die ist B, K, eins, zwei, drei, vier."
-  },
-  {
-   "who": "ki",
-   "text": "B K eins zwei drei vier. Danke. Ich sehe, dass die Sendung am Montag an den Paketdienst übergeben wurde und aktuell im Zustellfahrzeug oder auf dem Weg dorthin ist. Als voraussichtlicher Liefertag steht morgen im System."
-  },
-  {
-   "who": "an",
-   "text": "Ah okay, morgen. Und wenn ich dann nicht da bin?"
-  },
-  {
-   "who": "ki",
-   "text": "Dann hinterlegt der Paketdienst die Sendung in der Regel bei einem Nachbarn oder in einer Abholstelle und informiert Sie per Benachrichtigung. Möchten Sie, dass sich der Kundenservice zusätzlich bei Ihnen meldet?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, falls es morgen nicht klappt, wäre das gut."
-  },
-  {
-   "who": "ki",
-   "text": "Gern. Wie ist Ihr Name?"
-  },
-  {
-   "who": "an",
-   "text": "Jonas Beispiel."
-  },
-  {
-   "who": "ki",
-   "text": "Danke, Herr Beispiel. Und unter welcher E-Mail-Adresse darf sich der Kundenservice melden?"
-  },
-  {
-   "who": "an",
-   "text": "jonas, Punkt, beispiel, at, beispiel, Punkt, de."
-  },
-  {
-   "who": "ki",
-   "text": "jonas Punkt beispiel at beispiel Punkt de. Richtig?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, passt."
-  },
-  {
-   "who": "ki",
-   "text": "Ich habe das vermerkt: Wenn die Sendung morgen nicht ankommt, meldet sich der Kundenservice bei Ihnen. Kann ich sonst noch etwas für Sie tun?"
-  },
-  {
-   "who": "an",
-   "text": "Nein, das war es. Danke."
-  },
-  {
-   "who": "ki",
-   "text": "Sehr gern, Herr Beispiel. Auf Wiederhören."
-  }
- ],
- "id": "onlineshop"
+  { "who": "ki", "text": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?" },
+  { "who": "an", "text": "Hi. Ich hab letzte Woche Kopfhörer bei euch bestellt, und die sind kaputt angekommen. Nervt echt." },
+  { "who": "ki", "text": "Das tut mir leid, das klären wir. Ich kann selbst keine Bestellungen einsehen, aber ich nehme den Fall auf, und der Kundenservice kümmert sich darum. Wie lautet Ihre Bestellnummer? Sie können sie auch in Ruhe heraus" },
+  { "who": "an", "text": "Moment, hab ich gleich. Ja: B, K, eins, zwei, drei, vier.", "unterbricht": { "nachMs": 8400 } },
+  { "who": "ki", "text": "B K eins zwei drei vier. Danke. Was genau ist an den Kopfhörern defekt?" },
+  { "who": "an", "text": "Das Kabel ist direkt am Stecker abgebrochen, schon beim Auspacken. Die Verpackung war auch eingedrückt." },
+  { "who": "ki", "text": "Verstanden: Kabelbruch am Stecker, Verpackung eingedrückt. Wie ist Ihr Name, und unter welcher E-Mail-Adresse darf sich der Kundenservice melden?" },
+  { "who": "an", "text": "Jonas Beispiel. E-Mail: jonas, Punkt, beispiel, at, beispiel, Punkt, de." },
+  { "who": "ki", "text": "jonas Punkt beispiel at beispiel Punkt de. Habe ich das richtig verstanden?" },
+  { "who": "an", "text": "Ja, passt. Muss ich die Dinger jetzt zurückschicken?" },
+  { "who": "ki", "text": "Dazu kann ich nichts Verbindliches sagen, das entscheidet der Kundenservice. Ich vermerke Ihre Frage. Bewahren Sie bitte Artikel und Verpackung auf, möglicherweise werden Fotos angefragt." },
+  { "who": "an", "text": "Okay, mach ich." },
+  { "who": "ki", "text": "Zusammengefasst: Reklamation zu Bestellung B K eins zwei drei vier, Kabelbruch, mit Ihrer Frage zur Rücksendung. Der Kundenservice antwortet Ihnen per E-Mail innerhalb von zwei Werktagen." },
+  { "who": "an", "text": "Alles klar, danke." },
+  { "who": "ki", "text": "Sehr gern, Herr Beispiel. Auf Wiederhören." }
+ ]
 }

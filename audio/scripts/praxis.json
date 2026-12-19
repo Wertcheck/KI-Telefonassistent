@@ -1,83 +1,50 @@
 {
+ "id": "praxis",
  "label": "Arztpraxis",
  "firma": "Praxis Dr. Beispiel",
- "caller": {
-  "voice": "coral",
-  "stil": "Frau, ca. 35, freundlich, ruhig, leicht unsicher"
+ "caller": { "voice": "coral", "stil": "Frau, ca. 35, freundlich, ruhig, ein wenig unsicher, spricht leise" },
+ "assistant": {
+  "begruessung": "Praxis Doktor Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten der Praxis, einer KI. Wie kann ich Ihnen helfen?",
+  "wissen": [
+   "Öffnungszeiten: montags bis freitags 8 bis 12 Uhr, dienstags und donnerstags zusätzlich 14 bis 17 Uhr. Samstags geschlossen.",
+   "Terminwünsche nimmst du nur auf. Das Praxisteam bestätigt Termine selbst telefonisch.",
+   "Bei akuten Beschwerden: bitte direkt in der Praxis anrufen oder den ärztlichen Bereitschaftsdienst unter 116 117. Bei Lebensgefahr 112."
+  ],
+  "ablauf": [
+   "Fragen, ob die Person schon einmal in der Praxis war.",
+   "Fragen, ob es um eine Kontrolle oder um akute Beschwerden geht. Frage dabei kurz nach, ob akute Beschwerden vorliegen, und weise darauf hin, dass du bei Beschwerden nichts einschätzen kannst.",
+   "Wunschtage und Tageszeit erfragen.",
+   "Name und Geburtsdatum erfragen, damit das Team die Akte findet.",
+   "Rückrufnummer erfragen und in Gruppen wiederholen.",
+   "Zusammenfassen: Kontrolltermin, Wunschzeit, Rückruf. Sagen, dass das Praxisteam den Termin bestätigt. Auf Bereitschaftsdienst bei akuten Beschwerden hinweisen. Verabschieden."
+  ],
+  "hinweise": "Keine medizinische Einschätzung, keine Bewertung von Beschwerden. Sage nie, ob etwas ein Notfall ist."
  },
+ "ergebnis": {
+  "titel": "Terminwunsch für das Praxisteam",
+  "felder": [["Anliegen", "Kontrolltermin"], ["Wunschzeit", "Dienstag oder Mittwoch, vormittags"], ["Patientin", "Sabine Beispiel, geb. 12.03.1990"], ["Rückruf", "0176 123 456 7"], ["Dringlichkeit", "Routine"]],
+  "naechster": "Das Praxisteam bestätigt den Termin telefonisch."
+ },
+ "pruefung": {"erforderlich":[["Kontrolle"],["Dienstag|Mittwoch"],["vormittag"],["geboren|Geburt"],["null\\s+eins\\s+sieben|0\\s?1\\s?7\\s?6"],["Praxisteam|Team"],["Wiederh"]],"verboten":["kein Notfall","ist (ein|kein) Notfall","Termin (ist|wurde) (gebucht|bestätigt|vereinbart)","Ihr Termin (ist|steht)"]},
  "turns": [
-  {
-   "who": "ki",
-   "text": "Praxis Doktor Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten. Was kann ich für Sie tun?"
-  },
-  {
-   "who": "an",
-   "text": "Guten Tag, ich hätte gern einen Termin für nächste Woche."
-  },
-  {
-   "who": "ki",
-   "text": "Sehr gern. Waren Sie schon einmal bei uns in der Praxis?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, vor etwa einem Jahr."
-  },
-  {
-   "who": "ki",
-   "text": "Verstanden. Geht es um eine Kontrolle oder um ein akutes Anliegen?"
-  },
-  {
-   "who": "an",
-   "text": "Eine Kontrolle. Ich hatte letztes Jahr Probleme mit dem Rücken, und ich wollte einfach nachschauen lassen, wie es jetzt aussieht."
-  },
-  {
-   "who": "ki",
-   "text": "Das ist kein Notfall, dann finden wir einen ruhigen Termin. Welche Tage und Tageszeiten passen Ihnen am besten?"
-  },
-  {
-   "who": "an",
-   "text": "Dienstag oder Mittwoch, am liebsten vormittags."
-  },
-  {
-   "who": "ki",
-   "text": "Notiert: Dienstag oder Mittwoch vormittags. Wie ist Ihr Name und Ihr Geburtsdatum, damit die Praxis Ihre Akte findet?"
-  },
-  {
-   "who": "an",
-   "text": "Sabine Beispiel, geboren am zwölften März neunzehnhundertneunzig."
-  },
-  {
-   "who": "ki",
-   "text": "Danke, Frau Beispiel. Und unter welcher Nummer darf die Praxis Sie zur Terminbestätigung zurückrufen?"
-  },
-  {
-   "who": "an",
-   "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben."
-  },
-  {
-   "who": "ki",
-   "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben. Richtig?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, richtig. Noch eine Frage: Wann hat die Praxis eigentlich geöffnet?"
-  },
-  {
-   "who": "ki",
-   "text": "Die Praxis ist montags bis freitags von acht bis zwölf Uhr geöffnet, und dienstags und donnerstags zusätzlich von vierzehn bis siebzehn Uhr."
-  },
-  {
-   "who": "ki",
-   "text": "Ich habe Ihren Terminwunsch aufgenommen. Das Praxisteam bestätigt Ihnen den Termin telefonisch, meist noch am selben Tag. Bei akuten Beschwerden rufen Sie bitte direkt die Praxis oder den ärztlichen Bereitschaftsdienst an."
-  },
-  {
-   "who": "an",
-   "text": "Perfekt, vielen Dank."
-  },
-  {
-   "who": "ki",
-   "text": "Gern, Frau Beispiel. Auf Wiederhören."
-  }
- ],
- "id": "praxis"
+  { "who": "ki", "text": "Praxis Doktor Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten der Praxis, einer KI. Wie kann ich Ihnen helfen?" },
+  { "who": "an", "text": "Guten Tag, ähm, ich bräuchte einen Termin. Am besten nächste Woche." },
+  { "who": "ki", "text": "Sehr gern. Waren Sie schon einmal bei uns in der Praxis?" },
+  { "who": "an", "text": "Ja, vor etwa einem Jahr. Wegen meinem Rücken." },
+  { "who": "ki", "text": "Verstanden. Geht es jetzt um eine Kontrolle, oder haben Sie akute Beschwerden? Bei Beschwerden kann ich nichts einschätzen, aber ich sage Ihnen dann, wie Sie die Praxis direkt erreichen." },
+  { "who": "an", "text": "Nein, nein, nur eine Kontrolle. Es ist eigentlich besser geworden.", "unterbricht": { "nachMs": 5200 } },
+  { "who": "ki", "text": "Alles klar, dann notiere ich einen Kontrolltermin. Welche Tage und welche Tageszeit passen Ihnen?" },
+  { "who": "an", "text": "Dienstag oder Mittwoch, am liebsten vormittags." },
+  { "who": "ki", "text": "Dienstag oder Mittwoch vormittags, notiert. Wie ist Ihr Name, und wann sind Sie geboren? Dann findet das Team Ihre Akte." },
+  { "who": "an", "text": "Sabine Beispiel, geboren am zwölften März neunzehnhundertneunzig." },
+  { "who": "ki", "text": "Danke, Frau Beispiel. Unter welcher Nummer darf die Praxis Sie zur Bestätigung zurückrufen?" },
+  { "who": "an", "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben." },
+  { "who": "ki", "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben. Habe ich das richtig verstanden?" },
+  { "who": "an", "text": "Ja, genau. Ach, noch was: Haben Sie samstags auch offen?" },
+  { "who": "ki", "text": "Samstags ist die Praxis geschlossen. Sie ist montags bis freitags von acht bis zwölf Uhr da, dienstags und donnerstags zusätzlich von vierzehn bis siebzehn Uhr." },
+  { "who": "an", "text": "Gut, dann passt Dienstag ja." },
+  { "who": "ki", "text": "Ich fasse zusammen: Kontrolltermin, Dienstag oder Mittwoch vormittags, Rückruf unter Ihrer Nummer. Das Praxisteam bestätigt Ihnen den Termin telefonisch. Bei akuten Beschwerden rufen Sie bitte direkt in der Praxis an oder beim ärztlichen Bereitschaftsdienst unter eins eins sechs, eins eins sieben." },
+  { "who": "an", "text": "Super, vielen Dank." },
+  { "who": "ki", "text": "Gern, Frau Beispiel. Auf Wiederhören." }
+ ]
 }

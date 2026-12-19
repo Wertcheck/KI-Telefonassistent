@@ -1,71 +1,46 @@
 {
+ "id": "handwerk",
  "label": "Handwerk",
  "firma": "Müller Haustechnik",
- "caller": {
-  "voice": "ash",
-  "stil": "Mann, ca. 50, besorgt, aufgeregt aber höflich, spricht schnell"
+ "caller": { "voice": "ash", "stil": "Mann, ca. 50, besorgt und aufgeregt, aber höflich, spricht schnell, kleine Zögerer" },
+ "assistant": {
+  "begruessung": "Müller Haustechnik, guten Tag. Sie sprechen mit dem digitalen Assistenten der Firma, einer KI. Wie kann ich Ihnen helfen?",
+  "wissen": [
+   "Notfälle (Wasserschaden, Heizungsausfall im Winter, Gasgeruch) werden sofort an den Bereitschaftstechniker gemeldet; er ruft innerhalb von 30 Minuten zurück.",
+   "Bei Gasgeruch: Fenster öffnen, kein Licht oder Schalter, Haus verlassen, 112 und Gasnotruf wählen. Das hat Vorrang.",
+   "Bei Wasseraustritt: Haupthahn zudrehen, Gefäß unterstellen, Elektrogeräte in der Nähe meiden.",
+   "Preise nennst du nicht. Der Techniker nennt sie beim Rückruf."
+  ],
+  "ablauf": [
+   "Prüfen, ob es ein Notfall ist (läuft Wasser noch, Haupthahn zu?).",
+   "Name und Adresse erfragen.",
+   "Rückrufnummer erfragen und in Gruppen wiederholen.",
+   "Wunschzeitpunkt für den Techniker erfragen.",
+   "Als Notfall vermerken, Rückruf innerhalb von 30 Minuten bestätigen, kurze Sofort-Hinweise geben. Verabschieden."
+  ],
+  "hinweise": "Anrufer ist aufgeregt: Ruhig bleiben, kurze Sätze. Keine Preise, keine festen Uhrzeiten für den Techniker."
  },
+ "ergebnis": {
+  "titel": "Notfall-Auftrag für den Bereitschaftstechniker",
+  "felder": [["Kunde", "Thomas Schneider, Lindenweg 4"], ["Schaden", "Wasser aus Rohr im Keller, Haupthahn zu"], ["Dringlichkeit", "Notfall, Termin heute"], ["Rückruf", "0151 234 567 (innerhalb 30 Min.)"]],
+  "naechster": "Der Techniker ruft binnen 30 Minuten zurück und bestätigt den Termin."
+ },
+ "pruefung": {"erforderlich":[["Notfall"],["Haupthahn"],["Lindenweg"],["null\\s+eins\\s+fünf|0\\s?1\\s?5\\s?1"],["dreißig Minuten|30 Minuten"],["Wiederh"]],"verboten":["Euro|€|kostet \\d","um \\d{1,2}(:\\d\\d)? Uhr (kommt|ist)"]},
  "turns": [
-  {
-   "who": "ki",
-   "text": "Müller Haustechnik, guten Tag. Sie sprechen mit dem digitalen Assistenten der Firma. Wie kann ich Ihnen helfen?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, guten Tag. Bei mir läuft Wasser aus dem Keller, glaube ich aus einem Rohr an der Wand. Das ist, äh, ziemlich dringend."
-  },
-  {
-   "who": "ki",
-   "text": "Das klingt nach einem Notfall. Ist das Wasser gerade noch am Laufen, oder haben Sie schon den Haupthahn zugedreht?"
-  },
-  {
-   "who": "an",
-   "text": "Den Haupthahn habe ich zugedreht. Jetzt tropft es nur noch ein bisschen."
-  },
-  {
-   "who": "ki",
-   "text": "Sehr gut, das war genau richtig. Wie lautet Ihr Name, und an welcher Adresse ist der Schaden?"
-  },
-  {
-   "who": "an",
-   "text": "Schneider, Thomas Schneider. Lindenweg vier, in Beispielstadt."
-  },
-  {
-   "who": "ki",
-   "text": "Danke, Herr Schneider. Lindenweg vier. Unter welcher Nummer erreicht Sie unser Techniker am besten?"
-  },
-  {
-   "who": "an",
-   "text": "Null eins fünf eins, zwei drei vier, fünf sechs sieben."
-  },
-  {
-   "who": "ki",
-   "text": "Ich wiederhole: null eins fünf eins, zwei drei vier, fünf sechs sieben. Stimmt das so?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, genau."
-  },
-  {
-   "who": "ki",
-   "text": "Wann könnte der Techniker heute oder morgen früh vorbeikommen?"
-  },
-  {
-   "who": "an",
-   "text": "Am liebsten heute noch. Ich bin den ganzen Tag zu Hause."
-  },
-  {
-   "who": "ki",
-   "text": "Ich notiere Ihren Fall als Notfall mit dem Wunsch nach einem Termin heute. Ein Mitarbeiter meldet sich in den nächsten dreißig Minuten bei Ihnen und bestätigt den Zeitpunkt. Bis dahin: Lassen Sie den Haupthahn zu und stellen Sie, wenn möglich, einen Eimer unter die Stelle."
-  },
-  {
-   "who": "an",
-   "text": "Mach ich. Vielen Dank."
-  },
-  {
-   "who": "ki",
-   "text": "Gern geschehen, Herr Schneider. Auf Wiederhören."
-  }
- ],
- "id": "handwerk"
+  { "who": "ki", "text": "Müller Haustechnik, guten Tag. Sie sprechen mit dem digitalen Assistenten der Firma, einer KI. Wie kann ich Ihnen helfen?" },
+  { "who": "an", "text": "Ja, guten Tag, bei mir läuft Wasser aus dem Keller, glaube ich aus einem Rohr an der Wand. Das ist, äh, ziemlich dringend!" },
+  { "who": "ki", "text": "Das klingt nach einem Notfall, ich nehme das sofort auf. Läuft das Wasser gerade noch, oder haben Sie schon den Haupthahn zugedreht?" },
+  { "who": "an", "text": "Den hab ich zugedreht. Jetzt tropft es nur noch." },
+  { "who": "ki", "text": "Sehr gut, das war genau richtig. Wie lautet Ihr Name, und an welcher Adresse ist der Schaden? Dann" },
+  { "who": "an", "text": "Schneider, Thomas Schneider. Lindenweg vier, in Beispielstadt.", "unterbricht": { "nachMs": 5600 } },
+  { "who": "ki", "text": "Danke, Herr Schneider, Lindenweg vier. Unter welcher Nummer erreicht Sie unser Techniker?" },
+  { "who": "an", "text": "Null eins fünf eins, zwei drei vier, fünf sechs sieben." },
+  { "who": "ki", "text": "Null eins fünf eins, zwei drei vier, fünf sechs sieben. Stimmt das so?" },
+  { "who": "an", "text": "Ja, genau. Sagen Sie, kostet der Notdienst extra?" },
+  { "who": "ki", "text": "Zu Preisen kann ich nichts sagen. Das nennt Ihnen der Techniker gleich am Telefon. Wann soll er vorbeikommen?" },
+  { "who": "an", "text": "Am liebsten heute noch. Ich bin den ganzen Tag zuhause." },
+  { "who": "ki", "text": "Ich vermerke das als Notfall mit Wunsch nach einem Termin heute. Der Bereitschaftstechniker ruft Sie innerhalb von dreißig Minuten zurück. Bis dahin: Lassen Sie den Haupthahn zu, stellen Sie einen Eimer unter die Stelle, und halten Sie Elektrogeräte vom Wasser fern." },
+  { "who": "an", "text": "Mach ich. Vielen Dank!" },
+  { "who": "ki", "text": "Gern, Herr Schneider. Auf Wiederhören." }
+ ]
 }

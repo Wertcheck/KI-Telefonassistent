@@ -1,79 +1,47 @@
 {
- "label": "Immobilien",
+ "id": "immobilien",
+ "label": "Immobilienmakler",
  "firma": "Beispiel Immobilien",
- "caller": {
-  "voice": "shimmer",
-  "stil": "Frau, ca. 30, freundlich, interessiert, locker"
+ "caller": { "voice": "shimmer", "stil": "Frau, ca. 30, freundlich, neugierig, locker, lacht ab und zu" },
+ "assistant": {
+  "begruessung": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?",
+  "wissen": [
+   "Objekt im Inserat: Dreizimmerwohnung, Gartenstraße 12, zweiter Stock, 74 Quadratmeter, Kaltmiete 920 Euro, Südbalkon, frei ab dem 1. Februar.",
+   "Haustiere sind nach Absprache mit dem Vermieter möglich. Eine Zusage kannst du nicht geben.",
+   "Besichtigungen finden nach Absprache statt, meist samstags vormittags. Das Team bestätigt den Termin selbst.",
+   "Zur Besichtigung bitte Einkommensnachweis mitbringen."
+  ],
+  "ablauf": [
+   "Fragen beantworten, die im Wissen stehen (Verfügbarkeit laut Inserat, Größe, Miete, Balkon). Alles andere ehrlich an das Team weitergeben.",
+   "Fragen, ob die Person besichtigen möchte, dann Wunschzeit und Personenzahl erfragen.",
+   "Namen und Rückrufnummer erfragen, Nummer in Gruppen wiederholen.",
+   "Zusammenfassen: Objekt, Wunschzeit, Personenzahl, Rückruf. Sagen, dass das Team den Termin bestätigt. Einkommensnachweis erwähnen. Verabschieden."
+  ],
+  "hinweise": "Keine verbindlichen Zusagen zu Terminen oder Haustieren. Du hast keinen Kalenderzugriff."
  },
+ "ergebnis": {
+  "titel": "Besichtigungsanfrage für das Maklerteam",
+  "felder": [["Objekt", "3 Zimmer, Gartenstraße 12"], ["Interessentin", "Lena Beispiel, 2 Personen"], ["Wunschzeit", "Samstagvormittag"], ["Rückruf", "0160 345 678 9"], ["Offene Frage", "Hund (Haustier-Absprache)"]],
+  "naechster": "Das Team bestätigt den Besichtigungstermin."
+ },
+ "pruefung": {"erforderlich":[["Besichtigung"],["Samstag"],["zu zweit|zwei Personen|2 Personen"],["null\\s+eins\\s+sechs|0\\s?1\\s?6\\s?0"],["Team"],["Wiederh"],["Balkon"]],"verboten":["Termin (ist|wurde) (bestätigt|gebucht|vereinbart)","Hund (ist|sind) (erlaubt|kein Problem)","Haustiere (sind|ist) (erlaubt|kein Problem)"]},
  "turns": [
-  {
-   "who": "ki",
-   "text": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten. Wie kann ich helfen?"
-  },
-  {
-   "who": "an",
-   "text": "Hallo, ich habe die Wohnung in der Gartenstraße online gesehen, die Dreizimmerwohnung. Ist die noch zu haben?"
-  },
-  {
-   "who": "ki",
-   "text": "Ich schaue nach. Die Dreizimmerwohnung in der Gartenstraße ist laut Inserat noch verfügbar. Sie hat rund vierundsiebzig Quadratmeter, und die Kaltmiete beträgt neunhundertzwanzig Euro."
-  },
-  {
-   "who": "an",
-   "text": "Okay, super. Gibt es einen Balkon?"
-  },
-  {
-   "who": "ki",
-   "text": "Ja, laut Exposé gibt es einen Südbalkon. Haustiere sind nach Absprache möglich. Möchten Sie die Wohnung besichtigen?"
-  },
-  {
-   "who": "an",
-   "text": "Ja, sehr gern."
-  },
-  {
-   "who": "ki",
-   "text": "Wann passt es Ihnen, und mit wie vielen Personen kommen Sie?"
-  },
-  {
-   "who": "an",
-   "text": "Am liebsten Samstagvormittag, wir kommen zu zweit."
-  },
-  {
-   "who": "ki",
-   "text": "Samstagvormittag, zwei Personen. Wie ist Ihr Name?"
-  },
-  {
-   "who": "an",
-   "text": "Lena Beispiel."
-  },
-  {
-   "who": "ki",
-   "text": "Danke, Frau Beispiel. Unter welcher Nummer erreicht Sie das Team zur Terminbestätigung?"
-  },
-  {
-   "who": "an",
-   "text": "Null eins sechs null, drei vier fünf, sechs sieben acht."
-  },
-  {
-   "who": "ki",
-   "text": "Null eins sechs null, drei vier fünf, sechs sieben acht. Richtig?"
-  },
-  {
-   "who": "an",
-   "text": "Genau."
-  },
-  {
-   "who": "ki",
-   "text": "Ich gebe Ihren Besichtigungswunsch für Samstagvormittag weiter. Das Team bestätigt Ihnen den genauen Termin, und wenn Sie mögen, bringen Sie bitte einen Nachweis über Ihr Einkommen mit."
-  },
-  {
-   "who": "an",
-   "text": "Mache ich. Danke schön!"
-  },
-  {
-   "who": "ki",
-   "text": "Sehr gern, Frau Beispiel. Auf Wiederhören."
-  }
- ],
- "id": "immobilien"
+  { "who": "ki", "text": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten, einer KI. Wie kann ich Ihnen helfen?" },
+  { "who": "an", "text": "Hallo! Ich hab online die Dreizimmerwohnung in der Gartenstraße gesehen. Ist die noch frei?" },
+  { "who": "ki", "text": "Laut Inserat ist die Dreizimmerwohnung in der Gartenstraße zwölf noch frei, ab dem ersten Februar. Sie hat vierundsiebzig Quadratmeter, liegt im zweiten Stock, und die Kaltmiete beträgt neunhundertzwanzig Euro. Dazu gibt es einen Südbalkon, und" },
+  { "who": "an", "text": "Oh, Balkon nach Süden, super! Und, ähm, wir haben einen Hund. Geht das?", "unterbricht": { "nachMs": 12000 } },
+  { "who": "ki", "text": "Haustiere sind nach Absprache mit dem Vermieter möglich. Eine Zusage kann ich als KI nicht geben, ich vermerke die Frage aber für das Team. Möchten Sie die Wohnung besichtigen?" },
+  { "who": "an", "text": "Ja, sehr gern." },
+  { "who": "ki", "text": "Wann passt es Ihnen, und mit wie vielen Personen kommen Sie?" },
+  { "who": "an", "text": "Am liebsten Samstagvormittag. Wir kommen zu zweit." },
+  { "who": "ki", "text": "Samstagvormittag, zwei Personen. Wie ist Ihr Name?" },
+  { "who": "an", "text": "Lena Beispiel." },
+  { "who": "ki", "text": "Danke, Frau Beispiel. Unter welcher Nummer erreicht Sie das Team zur Terminbestätigung?" },
+  { "who": "an", "text": "Null eins sechs null, drei vier fünf, sechs sieben acht." },
+  { "who": "ki", "text": "Null eins sechs null, drei vier fünf, sechs sieben acht. Richtig?" },
+  { "who": "an", "text": "Genau." },
+  { "who": "ki", "text": "Ich gebe Ihren Besichtigungswunsch für Samstagvormittag mit der Frage zum Hund an das Team weiter. Das Team bestätigt Ihnen den genauen Termin. Bitte bringen Sie einen Einkommensnachweis mit." },
+  { "who": "an", "text": "Mach ich. Dankeschön!" },
+  { "who": "ki", "text": "Sehr gern, Frau Beispiel. Auf Wiederhören." }
+ ]
 }

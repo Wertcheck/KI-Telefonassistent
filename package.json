@@ -11,6 +11,7 @@
     "qa": "node scripts/qa.mjs",
     "server": "node server/index.mjs",
     "audio:check": "node scripts/audio-build.mjs",
+    "audio:fake": "node scripts/audio-build.mjs --fake",
     "test:server": "node --test server/test/*.test.mjs",
     "test:db": "bash scripts/test-pg.sh start && eval \"$(bash scripts/test-pg.sh env)\" && node --test server/test/*.test.mjs; r=$?; bash scripts/test-pg.sh stop; exit $r"
   },
