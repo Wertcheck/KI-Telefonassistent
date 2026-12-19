@@ -1,0 +1,41 @@
+# QA-Bericht
+
+Zwei Teile: **A** = in diesem Auftrag am 2026-12-19 tatsächlich ausgeführt, **B** = frühere Läufe (nicht erneut ausgeführt, nur übernommen und als solche gekennzeichnet).
+Stand der Prüfobjekte (A): Commit `77990c8` + uncommittete Dokumentationsänderungen (kein Codeunterschied).
+
+## A. Ausgeführt am 2026-12-19
+
+| Prüfung | Art | Befehl / Verfahren | Ergebnis | Grenzen |
+|---|---|---|---|---|
+| Build | Build | `npm run build` | erfolgreich („Build fertig → dist“) | nur Build, kein Deploy |
+| Modelltests | automatisiert (Unit) | `node scripts/test-model.mjs` | **8 bestanden**, 0 fehlgeschlagen | testet `TelvoModel` |
+| Server-Tests | automatisiert (Unit/Integration, lokal, Fake/Mock) | `npm run test:server` (`node --test server/test/*.test.mjs`) | **28 Tests: 28 bestanden, 0 fehlgeschlagen, 0 übersprungen** | Mock-Provider und Fake-Fetch; **keine Prüfung gegen echten Anbieter** |
+| Kontrast | statische Prüfung | `node scripts/contrast.mjs` | „alle Textknoten ≥ AA“ | nur die vom Skript erfassten Textknoten |
+| Screenshots / visuelle Sichtprüfung | Browser/visuell | eigenes Playwright-Skript gegen `dist/` über `scripts/serve.mjs` (Port 4199), Chromium 158.0.8127.88, `/api/**` blockiert; 16 Screenshots in `screenshots/` | alle 16 erzeugt; drei (Rückruf-Validierungsfehler 390, Wizard-Branchenliste 390, Desktop-Hero 1440) visuell kontrolliert, übrige nur erzeugt | keine automatische Assertion, keine Prüfung aller Viewports; Details `screenshots/README.md` |
+| Git-/Secret-Prüfung der Doku | manuell | Suche nach Schlüsselmustern in `docs/assistant-handoff/` | siehe Abschnitt C | – |
+
+**Bewusst nicht ausgeführt:** `qa`, `qa-wizard`, `qa-motion`, `qa-hero`, `qa-ci`. Sie schreiben in versionierte Dateien unter `artifacts/qa/telvo/` und würden Produktdateien außerhalb des Übergabeordners verändern, was dieser Auftrag verbietet.
+Keine Typechecks (kein TypeScript im Projekt), kein Linter konfiguriert.
+
+## B. Frühere Läufe (nicht erneut ausgeführt, Quelle: Sitzungsverlauf/Commits/Docs)
+
+| Prüfung | Letzter dokumentierter Stand | Beleg |
+|---|---|---|
+| `scripts/qa.mjs` (Gesamtseite, Desktop + Responsive) | ohne Probleme (Stand der 10K-Matrix) | `docs/qa-10k-matrix.md`, `artifacts/qa/telvo/*.png` |
+| `scripts/qa-wizard.mjs` (6 Viewports 320–1440, je 0 Probleme) | grün | `docs/qa-10k-matrix.md`, `artifacts/qa/telvo/wizard/` |
+| `scripts/qa-motion.mjs` | grün (Sitzung 2026-12-18, Commit `9535ff4`) | `docs/motion.md`, `artifacts/qa/telvo/motion/` |
+| `scripts/qa-hero.mjs` (9 Viewports, Player, Dialog, Fehler/Erfolg/Nicht-verfügbar) | grün (Sitzung 2026-12-18, Commits `93f6aaf`–`e5c5ddf`) | `artifacts/qa/telvo/hero/` |
+| `scripts/qa-ci.mjs` (Vorher/Nachher CI) | grün (Commit `17cc594`) | `artifacts/qa/telvo/ci/` |
+| Unabhängiger Review | eingebauter Skill `code-review` (Stufe high) in früheren Phasen; Befunde wurden behoben | Sitzungsverlauf, `docs/qa-10k-matrix.md` |
+
+Diese Ergebnisse sind **nicht neu verifiziert**. Für verbindliche Aussagen am aktuellen Stand sind die Skripte lokal (nicht in dieser Doku-Phase) zu wiederholen.
+
+## C. Handoff-Prüfung (dieser Auftrag, 2026-12-19)
+- Relative Bild- und Dateiverweise aller Markdown-Dateien im Übergabeordner per Skript gegen vorhandene Dateien geprüft: **0 fehlende Verweise**.
+- Suche nach Schlüsselmustern (`sk-…`, `Bearer …`, `API_KEY=`, E-Mail-Adressen, deutsche Rufnummern) im Übergabeordner: **keine Treffer** (außer dem Prüftext selbst).
+- Git-Status am Ende: geändert nur `docs/plattform-architektur.md` (aus dem Vorauftrag, unverändert gelassen); neu nur `docs/assistant-handoff/`.
+
+## D. Nie ausgeführt (Lücken)
+- Test gegen echten Telefonieanbieter oder OpenAI (Absicht: Freigabe fehlt).
+- Screenreader-Test, axe, Lighthouse, echte Geräte, Cross-Browser (nur Chromium).
+- Last-/Sicherheitstests, PostgreSQL-/RLS-Tests (nicht implementiert).

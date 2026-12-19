@@ -1,0 +1,68 @@
+# Aktueller Stand
+
+Stand: 2026-12-19 · Branch `claude/telvo-website-redesign-ws2pls` · HEAD `77990c8` · Working Tree: uncommittet `docs/plattform-architektur.md` (modifiziert) und `docs/assistant-handoff/` (neu).
+Der Code (Website, `server/`) entspricht dem Stand von `e5c5ddf`/`77990c8`; keine Codeänderungen seitdem.
+
+## 1. Projektziel und Umfang
+
+Telvo ist ein KI-Telefonassistent für kleine und mittlere Unternehmen (Branchen: Handwerk, Praxen, Kanzleien, Immobilien, Onlineshops, Dienstleister). Ziel: Der Kunde richtet den Assistenten selbst in wenigen Minuten ein; Anrufe werden von einer KI entgegengenommen, strukturiert erfasst und in Folgeaktionen überführt.
+
+**Realer Umfang heute:** Marketing-Website, Einrichtungsassistent (Wizard), interaktive Beispiel-Demo (Skript, keine Audioaufnahme), Testanruf-Dialog gegen einen lokalen Rückruf-Dienst im Simulationsmodus. **Es gibt keine Telefonie, keine GPT-Live-Anbindung, keine Datenbank, keine Konten.**
+
+## 2. Technischer Aufbau (Ist)
+
+| Bereich | Stand |
+|---|---|
+| Website | statisch, Node-Build (`scripts/build.mjs`) rendert `src/components/*.mjs` + `site.config.mjs` nach `dist/` (gitignored). Keine Laufzeit-Abhängigkeiten, kein Framework. Deployment über `.github/workflows/pages.yml` bei Push |
+| Gemeinsames Modell | `src/js/telvo-model.js` `TelvoModel` Schema **v3**, im Browser und in Node nutzbar (`create, normalize, migrate, validate, previewScript, wissensbasis, reviewPatch, applyPatch`) |
+| Telefon-Helfer | `src/js/telvo-phone.js` (Nummernprüfung, DE-Beschränkung), gemeinsam mit dem Server |
+| Frontend-JS | `main.js`, `motion.js`, `onboarding.js`, `telvo-model.js`, `telvo-phone.js`, `callback.js`, `hero-demo.js` (einzeln kopiert) |
+| CSS | Reihenfolge tokens, base, components, sections, hero, responsive, motion |
+| Rückruf-Dienst | `server/` (Node 22, nur Standardbibliothek, **Speicher im RAM**) |
+
+## 3. Funktionsstand
+
+### Umgesetzt und getestet (lokal, ohne echten Anbieter)
+- Website mit Sektionen (Hero mit Smartphone-Demo, Branchenleiste, So richten Sie ein, Nachbearbeitung, Funktionen, Branchen, Live-Demo, So funktioniert’s, Preise, Integrationen, FAQ, Final-CTA, Footer, Impressum/Datenschutz/AGB).
+- Designsystem „Manrope + Grün/Creme“ mit Tokens, Pfeil-Bullets, Pill-Buttons, Bewegungsebene (`docs/motion.md`).
+- Einrichtungsassistent in 6 Schritten, zwei Wege (selbst / mit Unterstützung), Branchen-Suchauswahl (8 Einträge), einklappbare Bereiche, Zeiten-Presets, FAQ-Akkordeon, Export als ZIP, optionaler Endpunkt-Versand (`onboarding.transport: 'endpoint'`, es existiert kein Server dafür).
+- Hero-Demo: Player mit 5 Branchen-Szenarien; spielt **gekennzeichnetes Skript** („Beispiel-Skript · keine Aufnahme, kein Ton“). `demo.audioUrl` ist `null`; es gibt **keine** Audioaufnahmen.
+- Dialog „Jetzt Anruf erhalten“: Validierung (nur Deutschland, Sonderrufnummern abgewiesen, Datenschutz-Checkbox), mobile Tastatur-Optimierung, Fehler-/Erfolgs-/Nicht-verfügbar-Zustände.
+- Rückruf-Dienst `server/`: `POST/GET/DELETE /api/v1/callback-requests`, `POST /api/v1/webhooks/:provider`, `/healthz`; Zustandsmaschine (angefordert, validiert, wartend, wird_angerufen, verbunden, abgeschlossen, fehlgeschlagen); Rate-Limits (IP, Nummer, Tagesbudget, Parallelität), HMAC-Nummern-Hash, abgeleitetes Status-Token, Webhook-HMAC mit Replay-Schutz, Log ohne Rufnummern; Adapter `providers/mock` und `providers/sipgate` (letzterer **nur mit Fake-Fetch** getestet).
+
+### Teilweise umgesetzt
+- Rückruf-Dienst: Produktionsstart verlangt Konfiguration (Origins, Secrets), Persistenz fehlt.
+- Wizard: Daten verlassen den Browser nicht automatisch (kein Empfangsserver).
+- Branchenbeispiele: je 5 Zeilen Skript, keine vollständigen Gespräche.
+
+### Nicht umgesetzt (nur Plan/Konzept)
+- Datenbank (geplant: PostgreSQL), Mandanten, Benutzer/Login, Rollen, Row-Level-Security.
+- GPT-Live-Anbindung, SIP/Telefonie, Rufnummern-Routing, Webhook-Empfang von OpenAI.
+- Wissensbasis-Speicher, Gesprächsablauf-/Workflow-Engine, Tool-Ausführung, Aufgaben/Outbox, Integrationen (E-Mail, Kalender, CRM, WhatsApp) – nur Konzeptdokumente.
+- Echte Audio-Beispiele, Admin-/Betreiber-Konsole, Nutzungsmessung, Abrechnung.
+- Schema v4 von `TelvoModel` (Felder `wissen`, `ablauf`, `workflows[]`, `integrationen[]`, `telefonie`).
+
+## 4. Telefonie und GPT-Live
+- Kein Adapter, kein Aufruf, kein Test gegen OpenAI oder einen Telefonieanbieter. Kein Anbieterkonto, keine Rufnummer.
+- Die Zielarchitektur (Direkt-SIP + Sideband-WebSocket, `gpt-live-1.1`, EU-Projekt) ist in `docs/plattform-architektur.md` (Revision 2, uncommittet) auf Basis der offiziellen OpenAI-Dokumentation (Prüfdatum 2026-12-19) beschrieben. Das ist **Plan**, keine Implementierung.
+- Hinweis: `docs/telefonie-architektur.md` und `docs/sprachdemo-und-backend.md` stammen aus einer früheren Phase, in der die offiziellen Doku-Hosts nicht abrufbar waren. Aussagen dort zu OpenAI/SIP sind durch `docs/plattform-architektur.md` Revision 2 überholt.
+
+## 5. Datenhaltung und Mandanten
+Nichts davon implementiert. Beschlossen (CTO): PostgreSQL lokal und produktiv, `pg` freigegeben; geplant: Row-Level-Security mit transaktionslokalem Mandantenkontext, eine Telvo-Zielrufnummer je Mandant. Details: `ARCHITECTURE_DECISIONS.md`.
+
+## 6. Entwicklungs- und Testumgebung
+- Node ≥ 22 (hier 22.23.5). `npm run build`, `npm run serve` (Port 4173, `PORT` überschreibbar), `npm run server`, `npm run test:server`, `npm run qa`.
+- Playwright/Chromium-QA-Skripte unter `scripts/qa*.mjs`; Ergebnisbilder in `artifacts/qa/telvo/` (versioniert).
+- Cloud-Sitzung (Claude): kein API-Schlüssel, nur Fake-Tests; Netzwerk eingeschränkt. Lokaler Rechner (Windows) hält die `.env` außerhalb des Repositories.
+- Die Cloud-Umgebung wurde für Dokumentationsrecherche um Lese-Hosts erweitert (OpenAI-Doku, Twilio, Telnyx, sipgate); keine Auswirkung auf das Repository.
+
+## 6a. Referenzen (nur lesend)
+`Wertcheck/Lexono` (Python, SQLAlchemy/Alembic laut `ARCHITECTURE.md`, `CLAUDE.md`-Regeln) und Jimmobilien (statische Seite) dienten nur als Referenz; es wurde nichts verändert.
+
+## 7. Bekannte Einschränkungen
+1. Keine echte Demo-Audioaufnahme (Platzhalter-Skript).
+2. Testanruf-Funktion läuft nur im Simulationsmodus; in der Vorschau erscheint der Hinweis „Testanrufe … noch nicht freigeschaltet“.
+3. Rückruf-Dienst ohne Persistenz, Einzelinstanz.
+4. Kein Screenreader-, axe- oder Lighthouse-Test, keine Tests auf echten Geräten.
+5. Rechtsprüfung (DSGVO, UWG, TKG, KI-VO) steht aus.
+6. Impressum, Datenschutz und AGB existieren als Seiten, sind aber nicht rechtlich geprüft.
