@@ -1,0 +1,2 @@
+# Shell-Skripte müssen LF behalten (bash scheitert an CRLF, auch unter WSL auf /mnt/c).
+*.sh text eol=lf
