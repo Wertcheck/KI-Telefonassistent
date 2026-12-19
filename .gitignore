@@ -1,3 +1,4 @@
 node_modules/
 dist/
 artifacts/qa/telvo/wizard/.*
+audio/.cache/

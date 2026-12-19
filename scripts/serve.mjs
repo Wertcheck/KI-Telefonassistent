@@ -10,6 +10,12 @@ http.createServer(async (req, res) => {
   if (p.endsWith('/')) p += 'index.html';
   const file = path.join(dist, path.normalize(p));
   if (!file.startsWith(dist)) { res.writeHead(403).end(); return; }
-  try { const b = await readFile(file); res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }).end(b); }
+  try {
+    const b = await readFile(file); const ct = types[path.extname(file)] || 'application/octet-stream';
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');   // Range-Anfragen wie GitHub Pages (Audio-Spulen)
+    if (m) { const a = m[1] === '' ? b.length - Number(m[2]) : Number(m[1]); const z = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), b.length - 1) : b.length - 1;
+      res.writeHead(206, { 'content-type': ct, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${b.length}`, 'content-length': z - a + 1 }).end(b.subarray(a, z + 1)); return; }
+    res.writeHead(200, { 'content-type': ct, 'accept-ranges': 'bytes' }).end(b);
+  }
   catch { res.writeHead(404, { 'content-type': 'text/plain' }).end('404'); }
 }).listen(port, () => console.log(`http://localhost:${port}`));

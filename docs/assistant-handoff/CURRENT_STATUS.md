@@ -66,3 +66,6 @@ Nichts davon implementiert. Beschlossen (CTO): PostgreSQL lokal und produktiv, `
 4. Kein Screenreader-, axe- oder Lighthouse-Test, keine Tests auf echten Geräten.
 5. Rechtsprüfung (DSGVO, UWG, TKG, KI-VO) steht aus.
 6. Impressum, Datenschutz und AGB existieren als Seiten, sind aber nicht rechtlich geprüft.
+
+## Nachtrag 2026-12-19: Beispiel-Telefonate
+Skripte, Pipeline (`scripts/audio-build.mjs`) und Website-Player sind umgesetzt; die echten Audiodateien sind noch nicht produziert (kein lokaler Schlüssel in der Cloud-Sitzung). Details: `docs/entwicklungsstand.md`.

@@ -1,0 +1,83 @@
+{
+ "label": "Arztpraxis",
+ "firma": "Praxis Dr. Beispiel",
+ "caller": {
+  "voice": "coral",
+  "stil": "Frau, ca. 35, freundlich, ruhig, leicht unsicher"
+ },
+ "turns": [
+  {
+   "who": "ki",
+   "text": "Praxis Doktor Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten. Was kann ich für Sie tun?"
+  },
+  {
+   "who": "an",
+   "text": "Guten Tag, ich hätte gern einen Termin für nächste Woche."
+  },
+  {
+   "who": "ki",
+   "text": "Sehr gern. Waren Sie schon einmal bei uns in der Praxis?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, vor etwa einem Jahr."
+  },
+  {
+   "who": "ki",
+   "text": "Verstanden. Geht es um eine Kontrolle oder um ein akutes Anliegen?"
+  },
+  {
+   "who": "an",
+   "text": "Eine Kontrolle. Ich hatte letztes Jahr Probleme mit dem Rücken, und ich wollte einfach nachschauen lassen, wie es jetzt aussieht."
+  },
+  {
+   "who": "ki",
+   "text": "Das ist kein Notfall, dann finden wir einen ruhigen Termin. Welche Tage und Tageszeiten passen Ihnen am besten?"
+  },
+  {
+   "who": "an",
+   "text": "Dienstag oder Mittwoch, am liebsten vormittags."
+  },
+  {
+   "who": "ki",
+   "text": "Notiert: Dienstag oder Mittwoch vormittags. Wie ist Ihr Name und Ihr Geburtsdatum, damit die Praxis Ihre Akte findet?"
+  },
+  {
+   "who": "an",
+   "text": "Sabine Beispiel, geboren am zwölften März neunzehnhundertneunzig."
+  },
+  {
+   "who": "ki",
+   "text": "Danke, Frau Beispiel. Und unter welcher Nummer darf die Praxis Sie zur Terminbestätigung zurückrufen?"
+  },
+  {
+   "who": "an",
+   "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben."
+  },
+  {
+   "who": "ki",
+   "text": "Null eins sieben sechs, eins zwei drei, vier fünf sechs sieben. Richtig?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, richtig. Noch eine Frage: Wann hat die Praxis eigentlich geöffnet?"
+  },
+  {
+   "who": "ki",
+   "text": "Die Praxis ist montags bis freitags von acht bis zwölf Uhr geöffnet, und dienstags und donnerstags zusätzlich von vierzehn bis siebzehn Uhr."
+  },
+  {
+   "who": "ki",
+   "text": "Ich habe Ihren Terminwunsch aufgenommen. Das Praxisteam bestätigt Ihnen den Termin telefonisch, meist noch am selben Tag. Bei akuten Beschwerden rufen Sie bitte direkt die Praxis oder den ärztlichen Bereitschaftsdienst an."
+  },
+  {
+   "who": "an",
+   "text": "Perfekt, vielen Dank."
+  },
+  {
+   "who": "ki",
+   "text": "Gern, Frau Beispiel. Auf Wiederhören."
+  }
+ ],
+ "id": "praxis"
+}

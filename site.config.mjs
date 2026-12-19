@@ -4,7 +4,21 @@
  * ehrlich: Es werden keine Werte erfunden, betroffene Elemente weichen auf den
  * Kontaktdialog aus oder werden ausgeblendet.
  */
-export default {
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+/* Beispielgespräche: volle Skripte aus audio/scripts/*.json; Aufnahmen nur, wenn public/audio/manifest.json
+   echte Produktion ausweist (FAKE-Testtöne werden nie eingebunden). */
+const here = fileURLToPath(new URL('.', import.meta.url));
+const manifest = (() => { try { const m = JSON.parse(readFileSync(here + 'public/audio/manifest.json', 'utf8')); return String(m.modell).startsWith('FAKE') && process.env.TELVO_QA_FAKE_AUDIO !== '1' ? null : m; } catch { return null; } })();
+const scriptOf = (id) => { try { return JSON.parse(readFileSync(here + `audio/scripts/${id}.json`, 'utf8')); } catch { return null; } };
+const withAudio = (e) => {
+  const sc = scriptOf(e.id), g = manifest?.gespraeche?.[e.id];
+  const ok = g && existsSync(here + `public/audio/${g.datei}`);
+  return { ...e, script: sc ? sc.turns.map((t) => [t.who, t.text]) : null, audioUrl: ok ? `audio/${g.datei}` : null, duration: ok ? g.dauerSekunden : null };
+};
+
+const config = {
   siteUrl: null, // z. B. "https://www.telvo.de" – für Canonical & Open-Graph-Bild
   lang: 'de',
   brand: {
@@ -50,7 +64,7 @@ export default {
         ['an', 'Nicht dringend, Lindenweg 4.'],
         ['ki', 'Danke. Ich notiere Ihr Anliegen und ein Mitarbeiter ruft Sie zurück.'],
       ] },
-      { id: 'praxis', label: 'Praxis', turns: [
+      { id: 'praxis', label: 'Arztpraxis', turns: [
         ['ki', 'Praxis Dr. Beispiel, digitaler Assistent. Was kann ich für Sie tun?'],
         ['an', 'Ich brauche einen Termin für nächste Woche.'],
         ['ki', 'Gern. Geht es um eine Kontrolle oder ein akutes Anliegen?'],
@@ -171,3 +185,5 @@ export default {
     ],
   },
 };
+config.demo.examples = config.demo.examples.map(withAudio);
+export default config;

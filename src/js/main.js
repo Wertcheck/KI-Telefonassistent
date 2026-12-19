@@ -96,32 +96,68 @@ form?.addEventListener('submit', async (e) => {
   } finally { btn.disabled = false; }
 });
 
-/* Demo: echte Audiowiedergabe; Animation/Zeit nur während tatsächlicher Wiedergabe */
+/* Demo: fünf Beispielgespräche (Auswahl, Wiedergabe, Fortschritt). Kein Autoplay, nichts wird vor dem ersten Abspielen geladen. */
 const demo = $('[data-demo]');
 if (demo) {
-  const src = demo.dataset.audio;
+  const meta = JSON.parse(demo.dataset.examplesMeta || '[]');
   const status = $('[data-demo-status]', demo), state = $('[data-demo-state]', demo), time = $('[data-demo-time]', demo);
+  const dur = $('[data-demo-dur]', demo), seek = $('[data-demo-seek]', demo);
   const btns = $$('[data-demo-play]');
-  let audio;
-  const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const tabs = $$('[data-ex-tab]', demo);
+  let cur = 0, audio = null;
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const total = () => (audio && isFinite(audio.duration) ? audio.duration : meta[cur]?.duration || 0);
+  const label = (p) => (p ? 'Beispielgespräch pausieren' : 'Beispielgespräch anhören');
   const setPlaying = (p) => {
     demo.classList.toggle('is-playing', p);
-    state.textContent = p ? 'Beispielgespräch läuft' : 'Bereit';
-    btns.forEach((b) => { b.setAttribute('aria-pressed', String(p)); const l = b.querySelector('.btn__label'); if (l) l.textContent = p ? 'Beispielgespräch pausieren' : 'Beispielgespräch anhören'; if (b.classList.contains('round')) b.setAttribute('aria-label', p ? 'Beispielgespräch pausieren' : 'Beispielgespräch abspielen'); });
+    state.textContent = p ? `${meta[cur]?.label || ''} läuft` : 'Bereit';
+    btns.forEach((b) => { b.setAttribute('aria-pressed', String(p)); const l = b.querySelector('.btn__label'); if (l) l.textContent = label(p); else b.setAttribute('aria-label', label(p)); });
+  };
+  const paint = () => {
+    const t = audio ? audio.currentTime : 0, d = total();
+    time.textContent = fmt(t); dur.textContent = fmt(d);
+    if (seek) { seek.value = d ? (t / d) * 100 : 0; seek.style.setProperty('--p', `${seek.value}%`); seek.setAttribute('aria-valuetext', `${fmt(t)} von ${fmt(d)}`); }
+  };
+  const stop = () => { if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio = null; } setPlaying(false); };
+  const load = () => {
+    const src = meta[cur]?.audioUrl; if (!src) return null;
+    if (audio) return audio;
+    audio = new Audio(); audio.preload = 'none'; audio.src = src;
+    audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('loadedmetadata', paint);
+    audio.addEventListener('ended', () => { setPlaying(false); audio.currentTime = 0; paint(); status.textContent = 'Gespräch beendet.'; });
+    audio.addEventListener('pause', () => setPlaying(false));
+    audio.addEventListener('playing', () => setPlaying(true));
+    audio.addEventListener('error', () => { setPlaying(false); status.textContent = 'Die Aufnahme konnte nicht geladen werden.'; });
+    return audio;
   };
   btns.forEach((b) => b.addEventListener('click', async () => {
-    if (!src) { status.textContent = 'Das Beispielgespräch wird noch bereitgestellt. Gern zeigen wir Telvo in einer persönlichen Demo.'; toast('Das Beispielgespräch ist noch nicht verfügbar.'); if (!demo.matches(':focus-within')) demo.scrollIntoView({ behavior: 'smooth' }); return; }
-    if (!audio) {
-      audio = new Audio(src); audio.preload = 'none';
-      audio.addEventListener('timeupdate', () => (time.textContent = fmt(audio.currentTime)));
-      audio.addEventListener('ended', () => { setPlaying(false); time.textContent = '00:00'; });
-      audio.addEventListener('pause', () => setPlaying(false));
-      audio.addEventListener('playing', () => setPlaying(true));
-      audio.addEventListener('error', () => { setPlaying(false); status.textContent = 'Die Aufnahme konnte nicht geladen werden.'; });
-    }
-    if (audio.paused) { try { await audio.play(); status.textContent = ''; } catch { status.textContent = 'Wiedergabe nicht möglich. Bitte erneut versuchen.'; } } else audio.pause();
+    const a = load();
+    if (!a) { status.textContent = 'Das Beispielgespräch wird noch bereitgestellt. Gern zeigen wir Telvo in einer persönlichen Demo.'; toast('Das Beispielgespräch ist noch nicht verfügbar.'); return; }
+    if (a.paused) { try { await a.play(); status.textContent = ''; } catch { status.textContent = 'Wiedergabe nicht möglich. Bitte erneut versuchen.'; } } else a.pause();
     if (location.hash !== '#demo' && b.closest('.hero')) demo.scrollIntoView({ behavior: 'smooth' });
   }));
+  seek?.addEventListener('input', () => { const a = load(); if (!a) return; const d = total(); if (d) { a.currentTime = (seek.value / 100) * d; paint(); } });
+  /* Auswahl: vorherige Wiedergabe stoppen, zum gewählten Gespräch wechseln; Klick startet es (Nutzeraktion, kein Autoplay) */
+  const select = (i, focus, play) => {
+    if (i !== cur) { stop(); status.textContent = ''; }
+    cur = i;
+    tabs.forEach((t, k) => {
+      const on = k === i; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      const pn = document.getElementById(`ex-p-${k}`); if (pn) pn.hidden = !on;
+      if (on && focus) t.focus();
+    });
+    paint();
+    if (play && meta[i]?.audioUrl) btns[0]?.click();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(i, false, true));
+    t.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); select((i + 1) % tabs.length, true, false); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); select((i - 1 + tabs.length) % tabs.length, true, false); }
+    });
+  });
+  select(0, false, false);
 }
 
 /* Abrechnungs-Umschalter (nur gerendert, wenn Jahrespreise konfiguriert sind) */
@@ -131,21 +167,4 @@ $$('[data-billing]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-price-monthly]').forEach((p) => (p.textContent = annual && p.dataset.priceAnnual ? p.dataset.priceAnnual : p.dataset.priceMonthly));
 }));
 
-/* Demo: Beispielgespräche (Tabs, Pfeiltasten) */
-(() => {
-  const tabs = [...document.querySelectorAll('[data-ex-tab]')];
-  if (!tabs.length) return;
-  const show = (i, focus) => tabs.forEach((t, k) => {
-    const on = k === i;
-    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
-    document.getElementById(`ex-p-${k}`).hidden = !on;
-    if (on && focus) t.focus();
-  });
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => show(i));
-    t.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') show((i + 1) % tabs.length, true);
-      if (e.key === 'ArrowLeft') show((i - 1 + tabs.length) % tabs.length, true);
-    });
-  });
-})();
+

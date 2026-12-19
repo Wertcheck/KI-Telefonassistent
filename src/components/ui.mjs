@@ -88,7 +88,7 @@ export const demoCall = (cfg, { variant = 'primary', ctx = 'demo' } = {}) => {
 export const demoListen = (cfg, { variant = 'secondary' } = {}) =>
   button({
     label: 'Beispielgespräch anhören',
-    sub: cfg.demo.audioUrl ? 'Hören Sie, wie Telvo klingt' : 'Aufnahme folgt in Kürze',
+    sub: (cfg.demo.examples || []).some((e) => e.audioUrl) ? 'Hören Sie, wie Telvo klingt' : 'Aufnahme folgt in Kürze',
     variant, ic: 'play',
-    attrs: 'data-demo-play' + (cfg.demo.audioUrl ? '' : ' data-unavailable'),
+    attrs: 'data-demo-play' + ((cfg.demo.examples || []).some((e) => e.audioUrl) ? '' : ' data-unavailable'),
   });

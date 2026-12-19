@@ -1,0 +1,83 @@
+{
+ "label": "Kanzlei",
+ "firma": "Kanzlei Beispiel",
+ "caller": {
+  "voice": "cedar",
+  "stil": "Mann, ca. 40, sachlich, etwas angespannt"
+ },
+ "turns": [
+  {
+   "who": "ki",
+   "text": "Kanzlei Beispiel, guten Tag. Sie sprechen mit dem digitalen Assistenten. Worum geht es?"
+  },
+  {
+   "who": "an",
+   "text": "Guten Tag. Ich möchte mich zu einer Mieterhöhung beraten lassen. Ich habe vor drei Tagen ein Schreiben von meinem Vermieter bekommen."
+  },
+  {
+   "who": "ki",
+   "text": "Verstanden. Eine rechtliche Beratung kann ich selbst nicht geben, aber ich nehme Ihr Anliegen auf, und ein Anwalt ruft Sie zurück. Darf ich dazu ein paar Fragen stellen?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, klar."
+  },
+  {
+   "who": "ki",
+   "text": "Wie ist Ihr Name?"
+  },
+  {
+   "who": "an",
+   "text": "Markus Beispiel."
+  },
+  {
+   "who": "ki",
+   "text": "Danke, Herr Beispiel. Bis wann müssen Sie auf das Schreiben reagieren?"
+  },
+  {
+   "who": "an",
+   "text": "Die Frist läuft in etwa zwei Wochen ab. Die Miete soll um fünfzehn Prozent steigen."
+  },
+  {
+   "who": "ki",
+   "text": "Das notiere ich als dringend: Mieterhöhung, Frist in zwei Wochen. Wann können wir Sie am besten zurückrufen?"
+  },
+  {
+   "who": "an",
+   "text": "Am besten morgen zwischen neun und elf Uhr."
+  },
+  {
+   "who": "ki",
+   "text": "Morgen zwischen neun und elf Uhr. Unter welcher Nummer?"
+  },
+  {
+   "who": "an",
+   "text": "Null eins fünf zwei, acht acht acht, sieben sieben sieben."
+  },
+  {
+   "who": "ki",
+   "text": "Null eins fünf zwei, acht acht acht, sieben sieben sieben. Stimmt das?"
+  },
+  {
+   "who": "an",
+   "text": "Ja. Soll ich das Schreiben schon irgendwie schicken?"
+  },
+  {
+   "who": "ki",
+   "text": "Das müsste der Anwalt beim Rückruf entscheiden. Halten Sie das Schreiben und Ihren Mietvertrag am besten bereit."
+  },
+  {
+   "who": "ki",
+   "text": "Ihre Anfrage ist als dringend vermerkt, die Kanzlei ruft Sie morgen Vormittag an."
+  },
+  {
+   "who": "an",
+   "text": "Gut, danke."
+  },
+  {
+   "who": "ki",
+   "text": "Gern geschehen, Herr Beispiel. Auf Wiederhören."
+  }
+ ],
+ "id": "kanzlei"
+}

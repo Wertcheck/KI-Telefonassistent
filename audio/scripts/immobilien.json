@@ -1,0 +1,79 @@
+{
+ "label": "Immobilien",
+ "firma": "Beispiel Immobilien",
+ "caller": {
+  "voice": "shimmer",
+  "stil": "Frau, ca. 30, freundlich, interessiert, locker"
+ },
+ "turns": [
+  {
+   "who": "ki",
+   "text": "Beispiel Immobilien, guten Tag. Sie sprechen mit dem digitalen Assistenten. Wie kann ich helfen?"
+  },
+  {
+   "who": "an",
+   "text": "Hallo, ich habe die Wohnung in der Gartenstraße online gesehen, die Dreizimmerwohnung. Ist die noch zu haben?"
+  },
+  {
+   "who": "ki",
+   "text": "Ich schaue nach. Die Dreizimmerwohnung in der Gartenstraße ist laut Inserat noch verfügbar. Sie hat rund vierundsiebzig Quadratmeter, und die Kaltmiete beträgt neunhundertzwanzig Euro."
+  },
+  {
+   "who": "an",
+   "text": "Okay, super. Gibt es einen Balkon?"
+  },
+  {
+   "who": "ki",
+   "text": "Ja, laut Exposé gibt es einen Südbalkon. Haustiere sind nach Absprache möglich. Möchten Sie die Wohnung besichtigen?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, sehr gern."
+  },
+  {
+   "who": "ki",
+   "text": "Wann passt es Ihnen, und mit wie vielen Personen kommen Sie?"
+  },
+  {
+   "who": "an",
+   "text": "Am liebsten Samstagvormittag, wir kommen zu zweit."
+  },
+  {
+   "who": "ki",
+   "text": "Samstagvormittag, zwei Personen. Wie ist Ihr Name?"
+  },
+  {
+   "who": "an",
+   "text": "Lena Beispiel."
+  },
+  {
+   "who": "ki",
+   "text": "Danke, Frau Beispiel. Unter welcher Nummer erreicht Sie das Team zur Terminbestätigung?"
+  },
+  {
+   "who": "an",
+   "text": "Null eins sechs null, drei vier fünf, sechs sieben acht."
+  },
+  {
+   "who": "ki",
+   "text": "Null eins sechs null, drei vier fünf, sechs sieben acht. Richtig?"
+  },
+  {
+   "who": "an",
+   "text": "Genau."
+  },
+  {
+   "who": "ki",
+   "text": "Ich gebe Ihren Besichtigungswunsch für Samstagvormittag weiter. Das Team bestätigt Ihnen den genauen Termin, und wenn Sie mögen, bringen Sie bitte einen Nachweis über Ihr Einkommen mit."
+  },
+  {
+   "who": "an",
+   "text": "Mache ich. Danke schön!"
+  },
+  {
+   "who": "ki",
+   "text": "Sehr gern, Frau Beispiel. Auf Wiederhören."
+  }
+ ],
+ "id": "immobilien"
+}

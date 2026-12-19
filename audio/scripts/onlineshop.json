@@ -1,0 +1,79 @@
+{
+ "label": "Onlineshop",
+ "firma": "Beispiel-Shop",
+ "caller": {
+  "voice": "verse",
+  "stil": "Mann, ca. 28, locker, leicht ungeduldig, aber freundlich"
+ },
+ "turns": [
+  {
+   "who": "ki",
+   "text": "Beispiel-Shop, guten Tag. Sie sprechen mit dem digitalen Assistenten. Wie kann ich helfen?"
+  },
+  {
+   "who": "an",
+   "text": "Hi, ich warte seit einer Woche auf meine Bestellung. Sie sollte eigentlich schon da sein."
+  },
+  {
+   "who": "ki",
+   "text": "Das schaue ich mir gern an. Haben Sie Ihre Bestellnummer zur Hand?"
+  },
+  {
+   "who": "an",
+   "text": "Moment, ja. Die ist B, K, eins, zwei, drei, vier."
+  },
+  {
+   "who": "ki",
+   "text": "B K eins zwei drei vier. Danke. Ich sehe, dass die Sendung am Montag an den Paketdienst übergeben wurde und aktuell im Zustellfahrzeug oder auf dem Weg dorthin ist. Als voraussichtlicher Liefertag steht morgen im System."
+  },
+  {
+   "who": "an",
+   "text": "Ah okay, morgen. Und wenn ich dann nicht da bin?"
+  },
+  {
+   "who": "ki",
+   "text": "Dann hinterlegt der Paketdienst die Sendung in der Regel bei einem Nachbarn oder in einer Abholstelle und informiert Sie per Benachrichtigung. Möchten Sie, dass sich der Kundenservice zusätzlich bei Ihnen meldet?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, falls es morgen nicht klappt, wäre das gut."
+  },
+  {
+   "who": "ki",
+   "text": "Gern. Wie ist Ihr Name?"
+  },
+  {
+   "who": "an",
+   "text": "Jonas Beispiel."
+  },
+  {
+   "who": "ki",
+   "text": "Danke, Herr Beispiel. Und unter welcher E-Mail-Adresse darf sich der Kundenservice melden?"
+  },
+  {
+   "who": "an",
+   "text": "jonas, Punkt, beispiel, at, beispiel, Punkt, de."
+  },
+  {
+   "who": "ki",
+   "text": "jonas Punkt beispiel at beispiel Punkt de. Richtig?"
+  },
+  {
+   "who": "an",
+   "text": "Ja, passt."
+  },
+  {
+   "who": "ki",
+   "text": "Ich habe das vermerkt: Wenn die Sendung morgen nicht ankommt, meldet sich der Kundenservice bei Ihnen. Kann ich sonst noch etwas für Sie tun?"
+  },
+  {
+   "who": "an",
+   "text": "Nein, das war es. Danke."
+  },
+  {
+   "who": "ki",
+   "text": "Sehr gern, Herr Beispiel. Auf Wiederhören."
+  }
+ ],
+ "id": "onlineshop"
+}
