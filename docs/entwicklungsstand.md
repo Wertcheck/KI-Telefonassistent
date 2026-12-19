@@ -68,3 +68,49 @@ npm run build
 - Onlineshop-Dialog setzt eine Bestell-/Versandstatus-Anbindung voraus, die Telvo heute nicht hat; Szenario daher als Beispiel ausweisen oder Dialog anpassen.
 - Preis von `gpt-4o-mini-tts` pro Minute nicht verbindlich verifiziert (Annahme, daher Obergrenze über Zeichenpreis).
 - Hero-Smartphone nutzt weiter die kurzen Skripte (`turns`), die Demo-Sektion die vollen Gespräche.
+
+---
+
+# Update Beispiel-Telefonate: GPT-Live-Pipeline (Stand 2026-12-19, nicht committet)
+
+**Kurzstatus: Alle fünf Aufnahmen sind erzeugt (echte GPT-Live-Assistentenstimme, TTS-Anrufer), technisch geprüft und im Player eingebunden. Hörprüfung durch Menschen steht aus (Manifest-Status `technisch-geprueft`).**
+
+## Was sich gegenüber dem Vorstand geändert hat
+- **Assistent = echte GPT-Live-Sitzung** (statt TTS), Anrufer = OpenAI-TTS. Protokoll aus der offiziellen Doku (voice-websockets, geprüft 2026-12-19): `wss://api.openai.com/v1/live/sessions`, `session.start`, `session.input_audio.append` (Echtzeit-Takt, auch Stille), `session.output_audio.delta`, `session.output_transcript.delta`, `session.close`/`session.closed`. Modell aus der lokalen `.env` (`OPENAI_LIVE_MODEL=gpt-live-1.1`), unverändert.
+- **Fünf neue Skripte** (v2): Anweisung/Wissen/Ablauf für den Live-Assistenten, abwechselnde Redebeiträge, je eine **Unterbrechung** (Anrufer fällt dem Assistenten ins Wort; der Client schneidet ab), Rückfragen, Ergebniskarte („Von Telvo erfasst“). Entfernt: erfundene Fähigkeiten (Sendungsstatus-Abfrage im Shop, „kein Notfall“-Einschätzung in der Praxis).
+- **Code**: `scripts/audio/{pcm,live,tts,mock}.mjs` (Bausteine), `scripts/audio-build.mjs` (Ablauf, Kosten, Mischung, ffmpeg-MP3, Manifest mit Wellenform und Zeitmarken), Test `server/test/audio-pipeline.test.mjs` (14 Tests, kein Netz).
+- **Player**: Wellenform aus Manifest (Klick springt), Mitlesen mit Hervorhebung der aktuellen Zeile, Ergebniskarte je Branche, Kennzeichnung „Inszeniertes Beispielgespräch mit KI-Stimmen“. Transkript = tatsächlich gesprochener Text des Live-Takes. Echte Takes erscheinen erst nach Hörprüfung (`review: "freigegeben"` im Manifest; Vorschau mit `TELVO_PREVIEW_AUDIO=1`).
+
+## Produktion (nur mit Freigabe)
+```
+npm run audio:check                                   # Trockenlauf: Skripte prüfen, Kosten schätzen
+TELVO_ALLOW_REAL_AUDIO=1 node scripts/audio-build.mjs --real --only praxis --turns 5   # Smoke-Test, ca. 0,03 $
+TELVO_ALLOW_REAL_AUDIO=1 node scripts/audio-build.mjs --real --takes 2                  # alle fünf, je 2 Takes
+```
+ffmpeg wird nur zum MP3-Enkodieren gebraucht (in WSL installiert, unter Windows nicht vorhanden).
+
+## Offene Punkte
+- Ungeklärt bis zum Smoke-Test: ob `gpt-live-1.1` per WebSocket funktioniert (Doku-Beispiele nutzen 1.2), ob der Assistent von selbst begrüßt, Stimme (`marin` ist Default, in der Stimmentabelle der Doku nicht gelistet; deutsch markiert: `nuri`, `juni`, `flitz`), und wie schnell er auf Unterbrechungen reagiert.
+- Hörprüfung, Rechtsprüfung der Kennzeichnung (E-9) stehen aus.
+
+## Ergebnis der Produktion (2026-12-19)
+| Branche | Take (gültig/versucht) | Dauer | Score | Lautheit | Anmerkung |
+|---|---|---|---|---|---|
+| Praxis | 1 von 2 (beide gültig) | 168,9 s | 100 | −16,4 LUFS | Unterbrechung ok |
+| Kanzlei | 2 von 2 (Take 1 verworfen) | 131,1 s | 77 | −16,5 LUFS | Unterbrechung entfällt (Assistent war früher fertig); Namensfrage kommt zweimal |
+| Immobilien | 2 von 2 (beide gültig) | 124,7 s | 100 | −16,4 LUFS | Unterbrechung ok |
+| Handwerk | Nachproduktion (Take 1 in `prod4`) | 125,9 s | 85 | −16,5 LUFS | Rufnummer exakt wiederholt (ersetzt den Take mit angehängtem „acht neun“); kleine Schwäche: Adressbestätigung „richtig?“, Anrufer nennt danach unaufgefordert die Nummer; keine Unterbrechung |
+| Online-Shop | 1 von 2 (beide gültig) | 132,5 s | 85 | −16,4 LUFS | Unterbrechung entfällt |
+
+Alle: MP3 96 kbit/s mono 44,1 kHz, Anfangsstille 0,5 s, True Peak −1,4…−2,1 dBFS, Wellenform (96 Balken) aus dem fertigen MP3, Zeitmarken stimmen mit Energie überein (46 Prüfungen je Aufnahme). Dateien: `public/audio/<id>.mp3` + `manifest.json`; Rohdaten/Takes: `audio/.cache/prod`, `prod2`, `prod3` (nicht versioniert).
+
+**Kosten (Obergrenze laut Sitzungsdaten, verbindlich ist die OpenAI-Abrechnung):** ca. 1,9 USD gesamt (inkl. Nachproduktion Handwerk 0,11 USD und Smoke-Tests ≈ 0,1 USD; TTS < 0,05 USD) bei freigegebenen 4,5 USD / 5 €. Rund die Hälfte der Takes wurde verworfen (Zeitüberschreitungen, fehlende Transkripte).
+
+**Gelernt:** GPT-Live kann „Delegationen“ (Nachschlagen) auslösen und wartet dann; Pipeline beantwortet sie jetzt per `session.commentary.append` mit ehrlicher Absage. Begrüßungslatenz schwankt (2–20 s). Der Assistent hält den Ablauf nur ungefähr ein; Unterbrechungen sind nicht reproduzierbar (Validator wertet sie ab statt zu verwerfen).
+
+**Offen:** Hörprüfung; Rechtsprüfung der KI-Kennzeichnung (E-9); Mobilgeräte nur emuliert getestet; ffmpeg nur in WSL.
+
+Validator prüft jetzt zusätzlich, dass wiederholte Ziffernfolgen (Rufnummern) exakt der Nennung des Anrufers entsprechen (Take-Verwerfung). Anweisung an den Assistenten ergänzt: Nummern Ziffer für Ziffer exakt wiederholen.
+
+## Integration und Player-Härtung (2026-12-19)
+Player (`src/js/main.js`) ergänzt: Lade-/Fehlerzustand mit Wiederholung, Schutz vor veralteten Audio-Ereignissen (stale Events), Abbruch ohne falsche Fehlermeldung beim Umschalten, Zeilenklick springt zur Zeitmarke, aktiver Tab pausiert nicht mehr beim erneuten Klick, Home/End in den Tabs, Pause-Symbol am Hauptbutton (ohne `aria-pressed`, das Label wechselt), Media-Session-Metadaten, gröbere Regler-Schrittweite (Tastatur). Unabhängige Prüfung durch Review-Agent; Befunde 1, 2, 4, 5, 7 behoben, Befund 3 (Zeilenklick nur Maus/Touch) dokumentiert in `docs/audio-qualitaetsmaengel.md`. QA: Browser-Wiedergabetest 194/194 (echte Wiedergabe aller fünf MP3, Dekodierung im Browser, Seek, Ende, Fehler/Wiederholung, Umschalten), Rennen-Test 24/24, Seitentest 145/145. Aufnahmen und Manifest unverändert (SHA-256 geprüft).
