@@ -1,7 +1,7 @@
 # Aktueller Stand
 
-Stand: 2026-12-19 · Branch `claude/telvo-website-redesign-ws2pls` · HEAD `77990c8` · Working Tree: uncommittet `docs/plattform-architektur.md` (modifiziert) und `docs/assistant-handoff/` (neu).
-Der Code (Website, `server/`) entspricht dem Stand von `e5c5ddf`/`77990c8`; keine Codeänderungen seitdem.
+Stand: 2026-12-19 · Branch `claude/telvo-website-redesign-ws2pls` · HEAD `b453708` (`b453708788577d6de6485c6138775bd57b616b5b`, gepusht, identisch mit `origin`) · Working Tree bei der Prüfung sauber; Änderungen aus der Handoff-Bereinigung sind lokal zu prüfen (siehe `README.md`).
+Der Code (Website, `server/`) entspricht dem Stand von `e5c5ddf`; seitdem wurden nur Dateien unter `docs/` geändert (`77990c8`, `b453708`).
 
 ## 1. Projektziel und Umfang
 
@@ -44,7 +44,7 @@ Telvo ist ein KI-Telefonassistent für kleine und mittlere Unternehmen (Branchen
 
 ## 4. Telefonie und GPT-Live
 - Kein Adapter, kein Aufruf, kein Test gegen OpenAI oder einen Telefonieanbieter. Kein Anbieterkonto, keine Rufnummer.
-- Die Zielarchitektur (Direkt-SIP + Sideband-WebSocket, `gpt-live-1.1`, EU-Projekt) ist in `docs/plattform-architektur.md` (Revision 2, uncommittet) auf Basis der offiziellen OpenAI-Dokumentation (Prüfdatum 2026-12-19) beschrieben. Das ist **Plan**, keine Implementierung.
+- Die Zielarchitektur (Direkt-SIP + Sideband-WebSocket, `gpt-live-1.1`, EU-Projekt) ist in `docs/plattform-architektur.md` (Revision 2, enthalten in `b453708`) auf Basis der offiziellen OpenAI-Dokumentation (Prüfdatum 2026-12-19) beschrieben. Das ist **Plan**, keine Implementierung.
 - Hinweis: `docs/telefonie-architektur.md` und `docs/sprachdemo-und-backend.md` stammen aus einer früheren Phase, in der die offiziellen Doku-Hosts nicht abrufbar waren. Aussagen dort zu OpenAI/SIP sind durch `docs/plattform-architektur.md` Revision 2 überholt.
 
 ## 5. Datenhaltung und Mandanten

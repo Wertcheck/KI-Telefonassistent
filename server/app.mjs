@@ -13,7 +13,7 @@ import { buildDemoAssistant } from './demo.mjs';
 const Phone = globalThis.TelvoPhone;
 const HOUR = 3600e3, DAY = 24 * HOUR;
 
-export function createApp({ config, provider, logger = createLogger(), now = Date.now, store, limiter }) {
+export function createApp({ config, provider, logger = createLogger(), now = Date.now, store, limiter, voice = null }) {
   store ||= createStore({ now, retentionMs: config.retentionHours * HOUR, secret: config.hashSecret });
   limiter ||= createLimiter({ now });
   const L = config.limits;
@@ -145,7 +145,14 @@ export function createApp({ config, provider, logger = createLogger(), now = Dat
         res.writeHead(204, { ...corsHeaders(req), 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,idempotency-key,authorization,x-status-token', 'access-control-max-age': '600' });
         return res.end();
       }
-      if (p === '/healthz') return send(req, res, 200, { ok: true, mode: config.mock ? 'simulation' : 'live' });
+      if (p === '/healthz') return send(req, res, 200, { ok: true, mode: config.mock ? 'simulation' : 'live',
+        voice: voice ? 'bereit' : (config.voice?.configured ? 'nicht gestartet' : 'nicht konfiguriert'), voiceMissing: voice ? undefined : config.voice?.missing });
+      if (p === '/api/v1/voice/webhooks/openai' && req.method === 'POST') {
+        if (!voice) return err(req, res, 503, 'voice_nicht_konfiguriert', 'Sprachdienst ist nicht konfiguriert.');
+        let raw; try { raw = await readBody(req, config.voice.limits.bodyBytes); } catch (e) { return err(req, res, e.code === 413 ? 413 : 400, 'body', 'Anfrage zu groß.'); }
+        const out = await voice.handleWebhook({ rawBody: raw, headers: req.headers });
+        return send(req, res, out.status, out.body);
+      }
       if (p === '/api/v1/callback-requests' && req.method === 'POST') return await create(req, res);
       let m = p.match(/^\/api\/v1\/callback-requests\/(cb_[a-f0-9]{20})$/);
       if (m && req.method === 'GET') { const r = authRec(req, res, m[1]); return r && send(req, res, 200, view(r)); }

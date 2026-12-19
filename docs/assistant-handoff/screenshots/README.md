@@ -1,6 +1,6 @@
 # Screenshot-Index
 
-Alle Bilder sind echte Aufnahmen der laufenden Anwendung (Build aus `dist/` über `scripts/serve.mjs`), erstellt mit Playwright/Chromium 158.0.8127.88 am **2026-12-19**, Commit **`77990c8`** (Working Tree: nur Dokumentation geändert, UI identisch). `/api/**` war blockiert (Rückruf-Dienst nicht erreichbar). QA-Status „Sicht“ = Bild vom Autor angesehen; „erzeugt“ = nur erzeugt, nicht einzeln geprüft. Keine Bilder wurden nachbearbeitet. Keine Secrets, Rufnummern oder personenbezogenen Daten (im Dialog wurde nur die Testeingabe `123` verwendet).
+Alle Bilder sind echte Aufnahmen der laufenden Anwendung (Build aus `dist/` über `scripts/serve.mjs`), erstellt mit Playwright/Chromium 158.0.8127.88 am **2026-12-19**, Stand **`77990c8`** (damals uncommittete Dokumentationsänderungen, UI identisch); die Bilder sind in Commit **`b453708`** eingecheckt, dessen UI-Code mit `77990c8` übereinstimmt. `/api/**` war blockiert (Rückruf-Dienst nicht erreichbar). QA-Status „Sicht“ = Bild vom Autor angesehen; „erzeugt“ = nur erzeugt, nicht einzeln geprüft. Keine Bilder wurden nachbearbeitet. Keine Secrets, Rufnummern oder personenbezogenen Daten (im Dialog wurde nur die Testeingabe `123` verwendet).
 
 Skript und Verfahren: eigenes Wegwerf-Playwright-Skript (nicht im Repository), Viewport-Ausschnitte ohne Full-Page, `deviceScaleFactor` 1, mobile Viewports mit Touch-Emulation.
 

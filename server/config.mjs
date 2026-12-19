@@ -60,6 +60,31 @@ export function loadConfig(env = process.env) {
       timeoutMs: int(env.SIPGATE_TIMEOUT_MS, 8000, 1000, 30000),
     },
   };
+  cfg.env = ['local', 'test', 'staging', 'production'].includes(env.TELVO_ENV) ? env.TELVO_ENV : (production ? 'production' : 'local');
+  if (cfg.env === 'production' && !production) throw new Error('TELVO_ENV=production verlangt NODE_ENV=production.');
+  /** Datenbank (PostgreSQL, Laufzeitrolle telvo_app). Ohne Angabe läuft nur der Rückruf-Dienst im Speicher; Voice bleibt aus. */
+  cfg.db = { url: env.TELVO_DATABASE_URL || '', configured: Boolean(env.TELVO_DATABASE_URL), statementTimeoutMs: int(env.TELVO_DB_STATEMENT_TIMEOUT_MS, 5000, 100, 60000), poolMax: int(env.TELVO_DB_POOL_MAX, 10, 1, 100) };
+  /** GPT-Live. Der Schlüssel kommt nur aus der Umgebung/Secret-Store, wird nie geloggt und nie an das Frontend gegeben.
+      Fehlt er, startet der Dienst trotzdem; Voice meldet dann „nicht konfiguriert“ mit Grund (kein Absturz). */
+  const missing = [];
+  if (!env.OPENAI_API_KEY) missing.push('OPENAI_API_KEY');
+  if (!env.OPENAI_WEBHOOK_SECRET) missing.push('OPENAI_WEBHOOK_SECRET');
+  if (!cfg.db.configured) missing.push('TELVO_DATABASE_URL');
+  cfg.voice = {
+    configured: missing.length === 0, missing,
+    apiKey: env.OPENAI_API_KEY || '', webhookSecret: env.OPENAI_WEBHOOK_SECRET || '',
+    model: env.OPENAI_LIVE_MODEL || 'gpt-live-1.1',
+    baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com',
+    allowReal: env.TELVO_ALLOW_REAL_LIVE === '1',        // Sperre: ohne gesonderte Freigabe kein Aufruf gegen echte OpenAI-Hosts
+    voice: env.TELVO_LIVE_VOICE || 'marin',
+    reconnect: { baseMs: 200, maxMs: 5000, attempts: 5 },
+    limits: {
+      perDidPerMinute: int(env.TELVO_VOICE_DID_PER_MIN, 6, 1), globalPerMinute: int(env.TELVO_VOICE_GLOBAL_PER_MIN, 30, 1),
+      globalConcurrent: int(env.TELVO_VOICE_GLOBAL_CONCURRENT, 10, 1), tenantConcurrent: int(env.TELVO_VOICE_TENANT_CONCURRENT, 3, 1),
+      callMaxSeconds: int(env.TELVO_VOICE_CALL_MAX_SECONDS, 600, 30, 7200), tenantDailySeconds: int(env.TELVO_VOICE_TENANT_DAILY_SECONDS, 7200, 60),
+      toolTimeoutMs: int(env.TELVO_VOICE_TOOL_TIMEOUT_MS, 5000, 500, 30000), bodyBytes: 65536,
+    },
+  };
   if (env.TELVO_BOTCHECK) throw new Error('TELVO_BOTCHECK ist noch nicht umgesetzt (Bot-Schutz fehlt).');
   return cfg;
 }

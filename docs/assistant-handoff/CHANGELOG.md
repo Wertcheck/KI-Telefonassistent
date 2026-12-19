@@ -1,6 +1,6 @@
 # Changelog
 
-Chronologisch, älteste zuerst. Commit-Daten aus `git log`. Der letzte Eintrag ist der unmittelbar zuvor abgeschlossene Auftrag (noch nicht committet).
+Chronologisch, älteste zuerst. Commit-Daten aus `git log`. Letzte Einträge: Architekturplan Revision 2 und Handoff-Ordner, beide in `b453708` committet und gepusht.
 
 ## 2026-10-30
 - `cddd7fb` Vollständiger Redesign-Aufbau der Website (12 Sektionen, Designsystem, QA).
@@ -22,7 +22,9 @@ Chronologisch, älteste zuerst. Commit-Daten aus `git log`. Der letzte Eintrag i
 ## 2026-12-19
 - `77990c8` Dokumentation: `docs/plattform-architektur.md` (Phase 1: Bestandsaufnahme, Quellenlage, Zielarchitektur, Umsetzungsplan; damals ohne Primärquellen).
 
-### Letzter Auftrag: Architekturplan Revision 2 (uncommittet)
+- `b453708` Dokumentation: Architekturplan Revision 2 und `docs/assistant-handoff/` mit Screenshots (35 Dateien, +944/−159; nur unter `docs/`). Auf `origin/claude/telvo-website-redesign-ws2pls` gepusht.
+
+### Inhalt von `b453708` (1/2): Architekturplan Revision 2
 - **Betroffene Datei:** nur `docs/plattform-architektur.md` (+515/−159 Zeilen laut `git diff --stat`).
 - **Kein Code, keine API-Aufrufe, keine Telefonate, keine Buchungen, keine Installationen, keine Commits.**
 - Inhalt: CTO-Entscheidungen 1–12 übernommen; PostgreSQL-Datenmodell, RLS, Rollen, Pooling-Regeln und 8 Pflichttests; GPT-Live-/SIP-Ablauf (eingehend, ausgehend, Sideband, Fehler/Timeouts/Limits); Direkt-SIP gegenüber Medien-Brücke; Hosting-Anforderungen ohne Anbieterwahl; Geheimnisse; Fake-Server-Teststrategie; Audio-Pipeline (Variante B) mit Reproduzierbarkeit; Datenschutz; Quellentabelle (20 Quellen, Prüfdatum 2026-12-19); Phasenplan 0–11 mit Abhängigkeiten; Kostenmodell und -risiken; 11 offene CTO-Entscheidungen (E-1 … E-11).
@@ -30,5 +32,8 @@ Chronologisch, älteste zuerst. Commit-Daten aus `git log`. Der letzte Eintrag i
 - Auswirkung auf Bestehendes: keine. `docs/telefonie-architektur.md` ist in OpenAI/SIP-Aussagen überholt (nicht verändert).
 - Recherche-Nebenwirkung außerhalb des Repositories: Netzfreigabe der Cloud-Umgebung um Lese-Hosts erweitert.
 
-### Dieser Auftrag (Handoff)
-- Neu: `docs/assistant-handoff/` mit allen Dateien und echten Screenshots. Keine Produktdateien verändert.
+### Inhalt von `b453708` (2/2): Assistant-Handoff
+- Neu: `docs/assistant-handoff/` mit allen Dateien und 16 neuen sowie kopierten echten Screenshots. Keine Produktdateien verändert.
+
+### Folgeauftrag: Bereinigung der Handoff-Statusangaben (lokal, nicht committet)
+- Betroffen: nur `docs/assistant-handoff/`. HEAD-/SHA-/Working-Tree-Angaben auf `b453708` korrigiert; keine Screenshots verändert; keine Produktdateien, Builds, API-Aufrufe oder Commits.

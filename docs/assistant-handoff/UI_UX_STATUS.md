@@ -1,6 +1,6 @@
 # UI/UX-Status
 
-Stand 2026-12-19, Commit `77990c8` (UI-Code unverändert seit `e5c5ddf`). Screenshots: [`screenshots/README.md`](screenshots/README.md). Der Ordner `artifacts/qa/telvo/` im Repository enthält weitere ältere QA-Bilder.
+Stand 2026-12-19, Referenz-Commit `b453708` (UI-Code unverändert seit `e5c5ddf`; Screenshots am Stand `77990c8` aufgenommen und in `b453708` eingecheckt). Screenshots: [`screenshots/README.md`](screenshots/README.md). Der Ordner `artifacts/qa/telvo/` im Repository enthält weitere ältere QA-Bilder.
 
 ## Seiten und Navigation
 | Route | Inhalt | Screenshot |

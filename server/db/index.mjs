@@ -1,0 +1,40 @@
+/* PostgreSQL-Zugriff (Treiber `pg`, CTO-Entscheidung 2). Mandantenkontext ausschließlich über withTenant():
+   BEGIN → set_config('app.tenant_id', <uuid>, true = transaktionslokal) → Arbeit → COMMIT/ROLLBACK.
+   Der Kontext verfällt mit der Transaktion und kann nicht auf die nächste Nutzung der Pool-Verbindung durchsickern. */
+import pg from 'pg';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const isUuid = (v) => typeof v === 'string' && UUID.test(v);
+
+/** @param {object} o pg-Pool-Optionen (connectionString oder host/port/user/…) plus statementTimeoutMs, idleInTxMs */
+export function createDb({ statementTimeoutMs = 5000, idleInTxMs = 10000, max = 10, ...poolOptions } = {}) {
+  const pool = new pg.Pool({ max, statement_timeout: statementTimeoutMs, idle_in_transaction_session_timeout: idleInTxMs, ...poolOptions });
+  pool.on('error', () => {});                 // Fehler idle-Verbindungen dürfen den Prozess nicht beenden
+
+  async function run(setup, fn) {
+    const client = await pool.connect();
+    let broken = false;
+    try {
+      await client.query('BEGIN');
+      if (setup) await client.query(setup.text, setup.values);
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch { broken = true; }
+      throw e;
+    } finally { client.release(broken); }      // defekte Verbindung wird verworfen, nicht zurück in den Pool gegeben
+  }
+
+  return {
+    pool,
+    /** Einziger Weg zu mandantenbezogenen Daten. tenantId muss vertrauenswürdig serverseitig bestimmt sein. */
+    withTenant(tenantId, fn) {
+      if (!isUuid(tenantId)) return Promise.reject(new Error('Ungültige Mandanten-ID.'));
+      return run({ text: "SELECT set_config('app.tenant_id', $1, true)", values: [tenantId] }, fn);
+    },
+    /** Ohne Mandantenkontext. Nur für die SECURITY-DEFINER-Funktionen (create_tenant, resolve_route, register_webhook_delivery). */
+    system(fn) { return run(null, fn); },
+    async close() { await pool.end(); },
+  };
+}

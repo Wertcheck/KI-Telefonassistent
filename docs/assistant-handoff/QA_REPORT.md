@@ -1,7 +1,7 @@
 # QA-Bericht
 
 Zwei Teile: **A** = in diesem Auftrag am 2026-12-19 tatsächlich ausgeführt, **B** = frühere Läufe (nicht erneut ausgeführt, nur übernommen und als solche gekennzeichnet).
-Stand der Prüfobjekte (A): Commit `77990c8` + uncommittete Dokumentationsänderungen (kein Codeunterschied).
+Stand der Prüfobjekte (A): Lauf am Commit `77990c8` mit damals uncommitteten Dokumentationsänderungen (kein Codeunterschied zu `b453708`, das diese Änderungen enthält; zwischen `e5c5ddf` und `b453708` wurde nur `docs/` geändert).
 
 ## A. Ausgeführt am 2026-12-19
 
@@ -33,9 +33,17 @@ Diese Ergebnisse sind **nicht neu verifiziert**. Für verbindliche Aussagen am a
 ## C. Handoff-Prüfung (dieser Auftrag, 2026-12-19)
 - Relative Bild- und Dateiverweise aller Markdown-Dateien im Übergabeordner per Skript gegen vorhandene Dateien geprüft: **0 fehlende Verweise**.
 - Suche nach Schlüsselmustern (`sk-…`, `Bearer …`, `API_KEY=`, E-Mail-Adressen, deutsche Rufnummern) im Übergabeordner: **keine Treffer** (außer dem Prüftext selbst).
-- Git-Status am Ende: geändert nur `docs/plattform-architektur.md` (aus dem Vorauftrag, unverändert gelassen); neu nur `docs/assistant-handoff/`.
+- Git-Status damals: geändert nur `docs/plattform-architektur.md` (aus dem Vorauftrag), neu nur `docs/assistant-handoff/`; beides wurde anschließend in `b453708` committet und gepusht.
+- Bereinigungsauftrag (nach `b453708`): Bildverweise und Statusangaben erneut geprüft, siehe Abschnitt E.
 
 ## D. Nie ausgeführt (Lücken)
 - Test gegen echten Telefonieanbieter oder OpenAI (Absicht: Freigabe fehlt).
 - Screenreader-Test, axe, Lighthouse, echte Geräte, Cross-Browser (nur Chromium).
 - Last-/Sicherheitstests, PostgreSQL-/RLS-Tests (nicht implementiert).
+
+## E. Bereinigung der Handoff-Angaben (nach `b453708`)
+- Geprüft: lokaler HEAD und `origin/claude/telvo-website-redesign-ws2pls` sind identisch (`b453708788577d6de6485c6138775bd57b616b5b`), Working Tree war vor der Bereinigung sauber.
+- Geprüft: Zwischen `77990c8` und `b453708` wurden ausschließlich Dateien unter `docs/` geändert (`git diff --name-only`, keine Nicht-`docs/`-Datei). Daher gilt die Screenshot-Zuordnung zu `77990c8` weiter für den UI-Code von `b453708`.
+- Keine Builds, Tests, Screenshots oder externen Aufrufe in diesem Auftrag. Frühere Ergebnisse (A, B) bleiben unverändert und mit ihrem ursprünglichen Stand gekennzeichnet.
+- Abruf über GitHub (Stand 2026-12-19, nach Push von `b453708`): `mobile/start-390x844-hero.png` per `curl` von `raw.githubusercontent.com/Wertcheck/KI-Telefonassistent/<SHA>/docs/assistant-handoff/screenshots/mobile/start-390x844-hero.png` → HTTP 200, `image/png`, 204 940 Bytes (identisch zur lokalen Datei); die GitHub-Blob-Seite lieferte ebenfalls HTTP 200. Zusätzlich wurden **alle 26** Bilddateien (`baseline`, `before-after`, `current`, `desktop`, `mobile`, `interactions`) über `raw.githubusercontent.com` am Commit `b453708` abgerufen: jeweils HTTP 200 und Bytegröße identisch zur lokalen Datei (0 Abweichungen). Inhaltlich (Pixel) wurden die abgerufenen Dateien nicht verglichen.
+- Technische Einschränkung: Das Repository wurde ohne Anmeldung abgerufen (kein Token übergeben). Ob externe Werkzeuge (z. B. textorientierte Web-Fetcher oder Assistenten ohne Bildzugriff) die binären PNG/JPEG-Dateien auswerten können, wurde **nicht geprüft**. Für Werkzeuge, die nur Text lesen, sind Datei- und Zustandsbeschreibungen in `screenshots/README.md` und `UI_UX_STATUS.md` die Ersatzquelle; sie ersetzen die Bilder nicht.

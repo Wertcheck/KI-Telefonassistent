@@ -6,13 +6,14 @@ Alles hier beschreibt nur **tatsächlich Vorhandenes und Nachgewiesenes**. Gepla
 | Feld | Wert |
 |---|---|
 | Dokumentierter Stand (Datum) | 2026-12-19 |
+| Referenz-Commit | `b453708` (voll: `b453708788577d6de6485c6138775bd57b616b5b`) – „Docs: Architekturplan Revision 2 (CTO-Entscheidungen, geprüfte Quellen) und Assistant-Handoff mit Screenshots“, auf `origin` gepusht |
 | Branch | `claude/telvo-website-redesign-ws2pls` (zugleich Pages-Deploy-Branch) |
-| HEAD-Commit | `77990c8` – „Docs: Plattform-Architektur (Phase 1) …“ |
-| Working Tree | **nicht sauber:** `docs/plattform-architektur.md` ist uncommittet geändert (Architekturplan Revision 2, Ergebnis des letzten Auftrags) und `docs/assistant-handoff/` ist neu und uncommittet |
+| HEAD-Commit | `b453708` (lokaler HEAD und `origin/claude/telvo-website-redesign-ws2pls` waren bei der Prüfung identisch). Vorgänger: `77990c8` |
+| Working Tree | Bei Beginn der Bereinigung sauber. **Lokal zu prüfen:** Die Bereinigung der Statusangaben selbst (dieser Auftrag) liegt uncommittet in `docs/assistant-handoff/`, bis sie committet wird; GitHub zeigt den Working Tree nicht an |
 | Website | https://wertcheck.github.io/KI-Telefonassistent/ (Einrichtung: `/einrichtung.html`) |
 | Repository | `Wertcheck/KI-Telefonassistent` – einziges Arbeitsrepository. Lexono und Jimmobilien sind nur lesende Referenz |
 
-Der HEAD-Commit enthält denselben Website- und Servercode wie der Stand der Screenshots (zwischen `e5c5ddf` und `77990c8` wurde nur Dokumentation geändert).
+Der Referenz-Commit enthält denselben Website- und Servercode wie der Stand der Screenshots: Zwischen `e5c5ddf` und `b453708` wurden nur Dateien unter `docs/` geändert (per `git diff --name-only` geprüft). Die Screenshots wurden am Stand `77990c8` aufgenommen und mit `b453708` eingecheckt.
 
 ## Dateien
 
@@ -20,13 +21,16 @@ Der HEAD-Commit enthält denselben Website- und Servercode wie der Stand der Scr
 |---|---|
 | [`CURRENT_STATUS.md`](CURRENT_STATUS.md) | Was es gibt, was teilweise, was nicht. Technischer Aufbau, Umgebung, Einschränkungen |
 | [`ARCHITECTURE_DECISIONS.md`](ARCHITECTURE_DECISIONS.md) | Bestätigte, vorläufige und offene Entscheidungen mit Begründung |
-| [`CHANGELOG.md`](CHANGELOG.md) | Chronologisch, inkl. letztem Auftrag (Architekturplan Revision 2) |
+| [`CHANGELOG.md`](CHANGELOG.md) | Chronologisch, inkl. Architekturplan Revision 2 (`b453708`) |
 | [`QA_REPORT.md`](QA_REPORT.md) | Tatsächlich ausgeführte Prüfungen mit Befehl, Ergebnis und Grenzen |
 | [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) | Offene Fragen, nach kritisch / wichtig / später |
 | [`UI_UX_STATUS.md`](UI_UX_STATUS.md) | Aktueller Zustand der Oberfläche, Design-Tokens, bekannte Probleme, Screenshot-Verweise |
 | [`screenshots/`](screenshots/README.md) | Echte Screenshots mit Metadaten (`baseline/`, `current/`, `before-after/`, `desktop/`, `mobile/`, `interactions/`) |
 
 Weiterführende Fachdokumente im Repository: `docs/plattform-architektur.md` (Zielarchitektur, Quellen, Kosten, Phasen), `docs/telefonie-architektur.md`, `docs/workflow-engine.md`, `docs/integration-whatsapp-email.md`, `docs/sprachdemo-und-backend.md`, `docs/motion.md`, `docs/qa-10k-matrix.md`.
+
+## Screenshots über GitHub
+Bilder liegen unter `docs/assistant-handoff/screenshots/` und sind per Markdown eingebunden. Direktabruf z. B. über `https://raw.githubusercontent.com/Wertcheck/KI-Telefonassistent/<commit>/docs/assistant-handoff/screenshots/<ordner>/<datei>` (am 2026-12-19 alle 26 Dateien: HTTP 200, Größe wie lokal). Einschränkungen und Umfang der Prüfung: `QA_REPORT.md`, Abschnitt E. Werkzeuge ohne Bildzugriff sind auf die Textbeschreibungen angewiesen.
 
 ## Lesereihenfolge für ChatGPT
 

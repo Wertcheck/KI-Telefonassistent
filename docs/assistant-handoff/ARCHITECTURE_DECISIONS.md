@@ -1,7 +1,7 @@
 # Architekturentscheidungen
 
 Stand 2026-12-19. Status: **bestätigt** (CTO-Entscheidung oder im Code umgesetzt), **vorläufig** (Empfehlung im Plan, noch nicht freigegeben), **offen**.
-Ausführliche Begründung, Quellen und Kosten: `docs/plattform-architektur.md` (Revision 2, uncommittet, Prüfdatum 2026-12-19).
+Ausführliche Begründung, Quellen und Kosten: `docs/plattform-architektur.md` (Revision 2, enthalten in Commit `b453708`, Prüfdatum 2026-12-19).
 
 ## A. Bestätigt (CTO-Entscheidungen, aus dem letzten Auftrag)
 
