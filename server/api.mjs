@@ -1,0 +1,172 @@
+/* REST-API /api/v1 (Konto, Sitzung, Assistenten, Konfiguration, Tarif). Vertrag: docs/openapi.json.
+   Authentifizierung: Cookie `telvo_session` (Web, HttpOnly, SameSite=Lax, CSRF-Schutz über Origin-Prüfung) oder `Authorization: Bearer` (App/Clients, kein CSRF).
+   Der Mandant wird NIE aus dem Body bestimmt, sondern aus den Mitgliedschaften der Sitzung (optional Header X-Tenant-Id, der gegen die Mitgliedschaften geprüft wird). */
+import { ApiError } from './modules/identity.mjs';
+import { normEmail } from './core/security.mjs';
+
+const COOKIE = 'telvo_session';
+const ROLES = {
+  read: ['owner', 'admin', 'editor', 'viewer', 'billing'],
+  edit: ['owner', 'admin', 'editor'],
+  manage: ['owner', 'admin'],
+  billing: ['owner', 'billing'],
+};
+const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})';
+
+export function createApi({ config, identity, assistants, billing, notify, audit, limiter, logger, openapi }) {
+  const secureCookie = config.production || config.cookieSecure;
+  const cookieHeader = (token, maxAgeSec) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
+  const parseCookies = (h) => Object.fromEntries(String(h || '').split(';').map((s) => s.trim().split(/=(.*)/s).slice(0, 2)).filter((a) => a[0]));
+  const clientIp = (req) => {
+    const hops = config.trustProxyHops;
+    if (hops > 0) { const xs = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean); if (xs.length) return xs[Math.max(0, xs.length - hops)]; }
+    return req.socket.remoteAddress || 'unknown';
+  };
+  const send = (req, res, code, body, extra = {}) => {
+    const o = req.headers.origin, allowed = o && config.origins.includes(o);
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      vary: 'Origin', ...(allowed ? { 'access-control-allow-origin': o, 'access-control-allow-credentials': 'true' } : {}), ...extra });
+    res.end(body === undefined ? '' : JSON.stringify(body));
+  };
+  const readJson = (req, max = 262144) => new Promise((resolve, reject) => {
+    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return reject(new ApiError(415, 'content_type', 'Nur JSON erlaubt.'));
+    const chunks = []; let n = 0, dead = false;
+    req.on('data', (c) => { n += c.length; if (n > max) { if (!dead) { dead = true; reject(new ApiError(413, 'zu_gross', 'Anfrage zu groß.')); } req.resume(); } else if (!dead) chunks.push(c); });
+    req.on('end', () => { if (dead) return; try { const t = Buffer.concat(chunks).toString('utf8'); const v = t ? JSON.parse(t) : {}; if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; resolve(v); } catch { reject(new ApiError(400, 'json', 'Ungültiges JSON.')); } });
+    req.on('error', reject);
+  });
+  const scale = config.accountLimitScale || 1;
+  const rate = (key, limit, windowMs) => { const r = limiter.hit(String(key).slice(0, 160), limit * scale, windowMs); if (!r.ok) throw new ApiError(429, 'zu_viele_anfragen', 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.', { retryAfterSec: r.retryAfterSec }); };
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+  async function authenticate(req) {
+    const h = req.headers.authorization || '';
+    const bearer = /^Bearer\s+(\S+)$/i.exec(h)?.[1];
+    const token = bearer || parseCookies(req.headers.cookie)[COOKIE];
+    if (!token) throw new ApiError(401, 'nicht_angemeldet', 'Bitte melden Sie sich an.');
+    const s = await identity.sessionFromToken(token);
+    if (!s) throw new ApiError(401, 'nicht_angemeldet', 'Die Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.');
+    s.viaCookie = !bearer;
+    return s;
+  }
+  /** CSRF: Bei Cookie-Sitzungen müssen zustandsändernde Anfragen eine erlaubte Origin tragen. */
+  function csrf(req, s) {
+    if (!s.viaCookie || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
+    const o = req.headers.origin;
+    if (!o || !config.origins.includes(o)) throw new ApiError(403, 'origin', 'Anfrage von dieser Herkunft nicht erlaubt.');
+  }
+  function tenantOf(req, s, roles) {
+    const wanted = req.headers['x-tenant-id'];
+    const m = wanted ? s.memberships.find((x) => x.tenantId === wanted) : s.memberships[0];
+    if (!m) throw new ApiError(wanted ? 403 : 409, wanted ? 'kein_zugriff' : 'kein_mandant', wanted ? 'Kein Zugriff auf diesen Mandanten.' : 'Kein Mandant vorhanden.');
+    if (!roles.includes(m.role)) throw new ApiError(403, 'rolle', 'Dafür fehlt Ihnen die Berechtigung.');
+    return m;
+  }
+  const setSession = (res, login) => cookieHeader(login.session.token, 14 * 86400);
+
+  /** Gibt true zurück, wenn die Anfrage behandelt wurde. */
+  return async function handle(req, res, url) {
+    const p = url.pathname, method = req.method;
+    if (!p.startsWith('/api/v1/')) return false;
+    const r = p.slice('/api/v1'.length);
+    try {
+      // ── öffentlich ──
+      if (r === '/openapi.json' && method === 'GET') { send(req, res, 200, openapi); return true; }
+      if (r === '/plans' && method === 'GET') { send(req, res, 200, { plans: await billing.plans(), payment: billing.capabilities() }); return true; }
+      const ip = clientIp(req);
+      // Nur lokale Entwicklung (TELVO_DEV_OUTBOX=1, env local/test): Mail-Ausgang einsehen, da kein Mailversand angebunden ist. In Produktion nicht verfügbar.
+      if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20 }) }); return true; }
+      if (r === '/auth/register' && method === 'POST') {
+        rate('reg:' + ip, 5, 3600e3); const b = await readJson(req);
+        rate('regmail:' + normEmail(b.email), 3, 3600e3);
+        await identity.register({ email: str(b.email, 254), password: str(b.password, 300), name: str(b.name, 200), company: str(b.company, 200), acceptTerms: b.acceptTerms, marketingConsent: b.marketingConsent === true, draft: b.draft && typeof b.draft === 'object' ? b.draft : null, ip, ua: req.headers['user-agent'] });
+        send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true;
+      }
+      if (r === '/auth/login' && method === 'POST') {
+        rate('login:' + ip, 20, 15 * 60e3); const b = await readJson(req); rate('loginmail:' + normEmail(b.email) + '|' + ip, 10, 15 * 60e3);
+        const out = await identity.login({ email: str(b.email, 254), password: str(b.password, 300), totp: str(b.totp, 8), recovery: str(b.recoveryCode, 40), ip, ua: req.headers['user-agent'] });
+        const body = { user: out.user, memberships: out.memberships, mfaRestricted: out.mfaRestricted, expiresAt: out.session.expiresAt };
+        if (b.client === 'app') body.token = out.session.token;   // App erhält den Token im Body; Web nur als HttpOnly-Cookie
+        send(req, res, 200, body, { 'set-cookie': setSession(res, out) }); return true;
+      }
+      if (r === '/auth/verify-email' && method === 'POST') { rate('vf:' + ip, 20, 3600e3); const b = await readJson(req); await identity.verifyEmail(str(b.token, 200)); send(req, res, 200, { ok: true }); return true; }
+      if (r === '/auth/resend-verification' && method === 'POST') { rate('rs:' + ip, 5, 3600e3); const b = await readJson(req); rate('rsmail:' + normEmail(b.email), 3, 3600e3); await identity.resendVerification(str(b.email, 254)); send(req, res, 202, { ok: true }); return true; }
+      if (r === '/auth/forgot-password' && method === 'POST') { rate('fp:' + ip, 5, 3600e3); const b = await readJson(req); rate('fpmail:' + normEmail(b.email), 3, 3600e3); await identity.forgotPassword(str(b.email, 254)); send(req, res, 202, { ok: true, message: 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' }); return true; }
+      if (r === '/auth/reset-password' && method === 'POST') { rate('rp:' + ip, 10, 3600e3); const b = await readJson(req); await identity.resetPassword(str(b.token, 200), str(b.password, 300)); send(req, res, 200, { ok: true }); return true; }
+      if (r === '/newsletter/subscribe' && method === 'POST') {
+        rate('nl:' + ip, 5, 3600e3); const b = await readJson(req);
+        if (b.consent !== true) throw new ApiError(422, 'validierung', 'Bitte stimmen Sie dem Erhalt von Produktinformationen ausdrücklich zu.', { fields: { consent: 'erforderlich' } });
+        const email = normEmail(b.email); if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) throw new ApiError(422, 'validierung', 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
+        rate('nlmail:' + email, 3, 3600e3); await notify.requestMarketingConsent(email, { source: 'newsletter', textVersion: '2026-1' });
+        send(req, res, 202, { ok: true, message: 'Bitte bestätigen Sie Ihre Anmeldung über den Link in der E-Mail.' }); return true;
+      }
+      if (r === '/newsletter/confirm' && method === 'POST') { rate('nlc:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.confirmMarketing(str(b.token, 200)))) throw new ApiError(400, 'token_ungueltig', 'Der Link ist ungültig oder abgelaufen.'); send(req, res, 200, { ok: true }); return true; }
+      if (r === '/newsletter/unsubscribe' && method === 'POST') { rate('nlu:' + ip, 20, 3600e3); const b = await readJson(req); await notify.unsubscribe(str(b.token, 200)); send(req, res, 200, { ok: true }); return true; }
+
+      // ── angemeldet ──
+      const s = await authenticate(req);
+      csrf(req, s);
+      rate('u:' + s.user.id, 600, 60e3);
+      const restrictedOk = r === '/me' || r.startsWith('/me/mfa') || r === '/auth/logout';
+      if (s.mfaRestricted && !restrictedOk) throw new ApiError(403, 'mfa_einrichtung_erforderlich', 'Für Ihre Rolle ist die Zwei-Faktor-Anmeldung verpflichtend. Bitte richten Sie sie zuerst ein.');
+
+      if (r === '/auth/logout' && method === 'POST') { await identity.logout(s.session.id); send(req, res, 200, { ok: true }, { 'set-cookie': cookieHeader('', 0) }); return true; }
+      if (r === '/me' && method === 'GET') { send(req, res, 200, { user: s.user, memberships: s.memberships, mfaRestricted: s.mfaRestricted, session: { kind: s.session.kind, expiresAt: s.session.expiresAt } }); return true; }
+      if (r === '/me' && method === 'PATCH') { const b = await readJson(req); await identity.updateProfile(s.user.id, { name: str(b.name, 200) }); send(req, res, 200, { ok: true }); return true; }
+      if (r === '/me/password' && method === 'POST') { rate('pw:' + s.user.id, 10, 3600e3); const b = await readJson(req); await identity.changePassword(s.user.id, s.session.id, str(b.currentPassword, 300), str(b.newPassword, 300)); send(req, res, 200, { ok: true }); return true; }
+      if (r === '/me/mfa/setup' && method === 'POST') { send(req, res, 200, await identity.mfaSetup(s.user.id)); return true; }
+      if (r === '/me/mfa/enable' && method === 'POST') { rate('mfa:' + s.user.id, 10, 900e3); const b = await readJson(req); send(req, res, 200, await identity.mfaEnable(s.user.id, s.session.id, str(b.code, 8))); return true; }
+      if (r === '/me/mfa/disable' && method === 'POST') { rate('mfa:' + s.user.id, 10, 900e3); const b = await readJson(req); send(req, res, 200, await identity.mfaDisable(s.user.id, str(b.password, 300), str(b.code, 8))); return true; }
+      if (r === '/me/sessions' && method === 'GET') { send(req, res, 200, { sessions: await identity.listSessions(s.user.id, s.session.id) }); return true; }
+      let m = r.match(new RegExp(`^/me/sessions/${ID}$`));
+      if (m && method === 'DELETE') { if (!(await identity.revokeSession(s.user.id, m[1]))) throw new ApiError(404, 'nicht_gefunden', 'Sitzung nicht gefunden.'); send(req, res, 200, { ok: true }); return true; }
+
+      // Mandantenbezogen
+      if (r === '/assistants' && method === 'GET') { const t = tenantOf(req, s, ROLES.read); send(req, res, 200, { assistants: await assistants.list(t.tenantId) }); return true; }
+      if (r === '/assistants' && method === 'POST') { const t = tenantOf(req, s, ROLES.manage); const b = await readJson(req); send(req, res, 201, await assistants.create(t.tenantId, s.user.id, { name: str(b.name, 120) })); return true; }
+      if (r === '/config/validate' && method === 'POST') { tenantOf(req, s, ROLES.read); const b = await readJson(req); send(req, res, 200, assistants.validate(b.model)); return true; }
+      m = r.match(new RegExp(`^/assistants/${ID}(/[a-z-]+)?(?:/(\\d+))?$`));
+      if (m) {
+        const id = m[1], sub = m[2] || '', num = m[3];
+        if (num && !(Number(num) >= 1 && Number(num) <= 2147483647)) throw new ApiError(422, 'validierung', 'Ungültige Version.');
+        const t = (roles) => tenantOf(req, s, roles).tenantId;
+        if (!sub && method === 'GET') { send(req, res, 200, await assistants.get(t(ROLES.read), id)); return true; }
+        if (!sub && method === 'PATCH') { const b = await readJson(req); send(req, res, 200, await assistants.rename(t(ROLES.edit), id, str(b.name, 120))); return true; }
+        if (sub === '/draft' && method === 'PUT') {
+          const b = await readJson(req); const im = req.headers['if-match'];
+          const rev = im === undefined ? undefined : Number(String(im).replace(/"/g, ''));
+          if (im !== undefined && !Number.isInteger(rev)) throw new ApiError(400, 'if_match', 'If-Match muss die Revisionsnummer enthalten.');
+          const out = await assistants.saveDraft(t(ROLES.edit), id, s.user.id, b.model, rev);
+          send(req, res, 200, out, { etag: `"${out.draft.rev}"` }); return true;
+        }
+        if (sub === '/preview' && method === 'GET') { send(req, res, 200, await assistants.preview(t(ROLES.read), id)); return true; }
+        if (sub === '/publish' && method === 'POST') { const b = await readJson(req); send(req, res, 200, await assistants.publish(t(ROLES.manage), id, s.user.id, { note: str(b.note, 300) })); return true; }
+        if (sub === '/versions' && !num && method === 'GET') { send(req, res, 200, { versions: await assistants.versions(t(ROLES.read), id) }); return true; }
+        if (sub === '/versions' && num && method === 'GET') { send(req, res, 200, { version: Number(num), model: await assistants.versionModel(t(ROLES.read), id, num) }); return true; }
+        if (sub === '/rollback' && method === 'POST') { const b = await readJson(req); const v = Number(b.version); if (!Number.isInteger(v) || v < 1 || v > 2147483647) throw new ApiError(422, 'validierung', 'Version fehlt.'); send(req, res, 200, await assistants.rollback(t(ROLES.manage), id, s.user.id, v)); return true; }
+        if ((sub === '/pause' || sub === '/resume') && method === 'POST') { send(req, res, 200, await assistants.setPaused(t(ROLES.manage), id, s.user.id, sub === '/pause')); return true; }
+        if (sub === '/readiness' && method === 'GET') { send(req, res, 200, await assistants.readiness(t(ROLES.read), id, { emailVerified: s.user.emailVerified })); return true; }
+        if (sub === '/activation' && method === 'POST') {
+          const out = await assistants.requestActivation(t(ROLES.manage), id, s.user.id, { emailVerified: s.user.emailVerified });
+          await notify.send({ template: 'activation_requested', to: s.user.email, userId: s.user.id, tenantId: t(ROLES.read), data: { assistant: out.assistantName } });
+          send(req, res, 202, { status: out.status }); return true;
+        }
+      }
+      if (r === '/billing/subscription' && method === 'GET') { const t = tenantOf(req, s, ROLES.read); send(req, res, 200, { subscription: await billing.current(t.tenantId), payment: billing.capabilities() }); return true; }
+      if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email)); return true; }
+      if (r === '/billing/subscription/cancel' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); send(req, res, 200, await billing.cancel(t.tenantId, s.user.id, s.user.email)); return true; }
+      if (r === '/audit' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { entries: await audit.list(t.tenantId, Math.min(200, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 50))) }); return true; }
+      throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
+    } catch (e) {
+      if (e?.code === '23505') { send(req, res, 409, { error: 'konflikt', message: 'Die Anfrage kollidierte mit einer gleichzeitigen Änderung. Bitte erneut versuchen.' }); return true; }
+      if (e?.code === '22003' || e?.code === '2201W') { send(req, res, 422, { error: 'validierung', message: 'Ungültiger Zahlenwert.' }); return true; }
+      if (e instanceof ApiError) {
+        const extra = e.extra?.retryAfterSec ? { 'retry-after': String(e.extra.retryAfterSec) } : {};
+        send(req, res, e.status, { error: e.code, message: e.message, ...(e.extra ? { details: e.extra } : {}) }, extra); return true;
+      }
+      logger.error('api.unhandled', { message: e.message, path: r });
+      if (!res.headersSent) send(req, res, 500, { error: 'intern', message: 'Interner Fehler.' });
+      return true;
+    }
+  };
+}

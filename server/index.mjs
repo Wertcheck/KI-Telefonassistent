@@ -13,18 +13,24 @@ if (config.provider === 'sipgate') {
   provider = createSipgateProvider(s);
 } else provider = createMockProvider();
 
-let voice = null, db = null;
-if (config.voice.configured) {
+let voice = null, db = null, api = null;
+if (config.db.configured) {
   const { createDb } = await import('./db/index.mjs');
+  const { platformRepo } = await import('./db/repos.mjs');
+  db = createDb({ connectionString: config.db.url, max: config.db.poolMax, statementTimeoutMs: config.db.statementTimeoutMs });
+  const { createAccounts } = await import('./accounts.mjs');
+  api = createAccounts({ config, db, logger }).handle;
+  logger.info('konto_api.bereit', { zahlung: config.paymentDriver, mail: config.mailDriver });
+} else logger.info('konto_api.nicht_konfiguriert', { fehlt: 'TELVO_DATABASE_URL' });
+if (config.voice.configured) {
   const { platformRepo } = await import('./db/repos.mjs');
   const { createLiveClient } = await import('./voice/openai-live.mjs');
   const { createVoiceService } = await import('./voice/service.mjs');
-  db = createDb({ connectionString: config.db.url, max: config.db.poolMax, statementTimeoutMs: config.db.statementTimeoutMs });
   const client = createLiveClient({ apiKey: config.voice.apiKey, baseUrl: config.voice.baseUrl, allowReal: config.voice.allowReal, model: config.voice.model });
   voice = createVoiceService({ config, db, platform: platformRepo(db), client, logger });
   logger.info('voice.bereit', { model: config.voice.model, real: client.real });
 } else logger.info('voice.nicht_konfiguriert', { fehlt: config.voice.missing.join(',') });
 
-const app = createApp({ config, provider, logger, voice });
+const app = createApp({ config, provider, logger, voice, api });
 app.server.listen(config.port, () => logger.info('server.start', { port: config.port, provider: provider.name, mode: config.mock ? 'simulation' : 'live' }));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { app.close(); if (voice) await voice.shutdown(); if (db) await db.close(); process.exit(0); });

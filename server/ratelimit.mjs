@@ -1,5 +1,5 @@
 /* Gleitendes Zeitfenster pro Schlüssel (im Speicher). Für mehrere Instanzen durch einen gemeinsamen Speicher (z. B. Redis) ersetzen. */
-export function createLimiter({ now = Date.now, maxKeys = 20000 } = {}) {
+export function createLimiter({ now = Date.now, maxKeys = 20000, evict = false } = {}) {
   const hits = new Map();   // key -> Zeitstempel[]
   const wins = new Map();   // key -> eigenes Fenster (jeder Schlüssel wird nur mit SEINEM Fenster bereinigt)
   const prune = (arr, windowMs, t) => { while (arr.length && arr[0] <= t - windowMs) arr.shift(); return arr; };
@@ -10,6 +10,7 @@ export function createLimiter({ now = Date.now, maxKeys = 20000 } = {}) {
       let arr = hits.get(key);
       if (!arr) {
         if (hits.size >= maxKeys) this.sweep();
+        if (hits.size >= maxKeys && evict) { const k = hits.keys().next().value; hits.delete(k); wins.delete(k); }   // Konto-API: älteste Schlüssel verdrängen statt alle neuen abzulehnen
         if (hits.size >= maxKeys) return { ok: false, retryAfterSec: Math.ceil(windowMs / 1000) };   // Speicher schützen: lieber ablehnen
         arr = []; hits.set(key, arr);
       }

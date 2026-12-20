@@ -13,7 +13,7 @@ import { buildDemoAssistant } from './demo.mjs';
 const Phone = globalThis.TelvoPhone;
 const HOUR = 3600e3, DAY = 24 * HOUR;
 
-export function createApp({ config, provider, logger = createLogger(), now = Date.now, store, limiter, voice = null }) {
+export function createApp({ config, provider, logger = createLogger(), now = Date.now, store, limiter, voice = null, api = null }) {
   store ||= createStore({ now, retentionMs: config.retentionHours * HOUR, secret: config.hashSecret });
   limiter ||= createLimiter({ now });
   const L = config.limits;
@@ -142,11 +142,12 @@ export function createApp({ config, provider, logger = createLogger(), now = Dat
     try {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { ...corsHeaders(req), 'access-control-allow-methods': 'GET,POST,DELETE', 'access-control-allow-headers': 'content-type,idempotency-key,authorization,x-status-token', 'access-control-max-age': '600' });
+        res.writeHead(204, { ...corsHeaders(req), 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,idempotency-key,authorization,x-status-token,if-match,x-tenant-id', 'access-control-max-age': '600' });
         return res.end();
       }
       if (p === '/healthz') return send(req, res, 200, { ok: true, mode: config.mock ? 'simulation' : 'live',
-        voice: voice ? 'bereit' : (config.voice?.configured ? 'nicht gestartet' : 'nicht konfiguriert'), voiceMissing: voice ? undefined : config.voice?.missing });
+        voice: voice ? 'bereit' : (config.voice?.configured ? 'nicht gestartet' : 'nicht konfiguriert'), voiceMissing: voice || config.production ? undefined : config.voice?.missing });
+      if (api && await api(req, res, url)) return;
       if (p === '/api/v1/voice/webhooks/openai' && req.method === 'POST') {
         if (!voice) return err(req, res, 503, 'voice_nicht_konfiguriert', 'Sprachdienst ist nicht konfiguriert.');
         let raw; try { raw = await readBody(req, config.voice.limits.bodyBytes); } catch (e) { return err(req, res, e.code === 413 ? 413 : 400, 'body', 'Anfrage zu groß.'); }

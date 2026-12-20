@@ -33,6 +33,11 @@ export function createDb({ statementTimeoutMs = 5000, idleInTxMs = 10000, max = 
       if (!isUuid(tenantId)) return Promise.reject(new Error('Ungültige Mandanten-ID.'));
       return run({ text: "SELECT set_config('app.tenant_id', $1, true)", values: [tenantId] }, fn);
     },
+    /** Benutzerkontext (app.user_id, transaktionslokal) – z. B. für die eigene Mandantenliste und register_account(). Optional zusätzlich ein Mandant. */
+    withUser(userId, fn, tenantId = null) {
+      if (!isUuid(userId) || (tenantId !== null && !isUuid(tenantId))) return Promise.reject(new Error('Ungültige ID.'));
+      return run({ text: "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", values: [userId, tenantId || ''] }, fn);
+    },
     /** Ohne Mandantenkontext. Nur für die SECURITY-DEFINER-Funktionen (create_tenant, resolve_route, register_webhook_delivery). */
     system(fn) { return run(null, fn); },
     async close() { await pool.end(); },

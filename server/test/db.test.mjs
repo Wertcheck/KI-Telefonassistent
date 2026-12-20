@@ -21,11 +21,14 @@ test('Vorbereitung: zwei Mandanten', { skip }, async () => {
   await b.routes.add({ did: '+4930222222', provider: 'test' });
 });
 
+/** Bewusst mandantenlose Tabellen (Konten, Sitzungen, Tokens, Mail-Ausgang, Marketing-Einwilligung, Tarifkatalog). Neue Tabellen gehören NICHT hierher, ohne dass dies begründet und geprüft wurde. */
+const GLOBAL_TABLES = ['users', 'sessions', 'email_tokens', 'email_outbox', 'marketing_consents', 'plans'];
+
 test('Migration ist idempotent und prüft die Prüfsumme', { skip }, async () => {
   assert.deepEqual(await migrate({ ...T.base, user: 'telvo_owner' }), []);
   const o = await T.owner();
   const v = (await o.query('SELECT version FROM schema_migrations')).rows.map((r) => r.version); await o.end();
-  assert.deepEqual(v, ['0001_core.sql']);
+  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql']);
 });
 
 test('Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS aktiv', { skip }, async () => {
@@ -34,7 +37,7 @@ test('Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS
   assert.deepEqual(r, { rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false });
   const own = (await o.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tableowner = 'telvo_app'")).rows[0].n;
   assert.equal(own, 0);
-  const rls = (await o.query("SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname <> 'schema_migrations' AND NOT (relrowsecurity AND relforcerowsecurity)")).rows;
+  const rls = (await o.query("SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname <> 'schema_migrations' AND relname <> ALL($1) AND NOT (relrowsecurity AND relforcerowsecurity)", [GLOBAL_TABLES])).rows;
   await o.end();
   assert.deepEqual(rls, [], 'Tabellen ohne ENABLE+FORCE ROW LEVEL SECURITY');
 });

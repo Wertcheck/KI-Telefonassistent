@@ -1,5 +1,6 @@
 /* Konfiguration ausschließlich aus Umgebungsvariablen (Server). Geheimnisse stehen nie im Repository und nie im Frontend. */
 import { randomBytes } from 'node:crypto';
+import { dataKey } from './core/security.mjs';
 
 const int = (v, d, min = 0, max = Infinity) => {
   if (v === undefined || v === '') return d;
@@ -85,6 +86,20 @@ export function loadConfig(env = process.env) {
       toolTimeoutMs: int(env.TELVO_VOICE_TOOL_TIMEOUT_MS, 5000, 500, 30000), bodyBytes: 65536,
     },
   };
+  /** Konto-/Portal-API. Zahlungstreiber: none (Standard) oder mock (nur Test, nie in Produktion). Mailtreiber: outbox (nur Datenbank-Ausgang, kein Versand). */
+  cfg.paymentDriver = env.TELVO_PAYMENT_DRIVER || 'none';
+  if (!['none', 'mock'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“ oder „mock“ sein (kein echter Zahlungsanbieter angebunden).');
+  if (production && cfg.paymentDriver === 'mock') throw new Error('Zahlungstreiber „mock“ ist in Produktion nicht erlaubt.');
+  cfg.mailDriver = env.TELVO_MAIL_DRIVER || 'outbox';
+  if (cfg.mailDriver !== 'outbox') throw new Error('TELVO_MAIL_DRIVER: nur „outbox“ ist implementiert (kein E-Mail-Dienst angebunden).');
+  cfg.portalBase = env.TELVO_PORTAL_BASE_URL || 'http://localhost:4173/portal/';
+  cfg.cookieSecure = env.TELVO_COOKIE_SECURE === '1';
+  cfg.dataKey = dataKey(env);
+  cfg.accountLimitScale = int(env.TELVO_ACCOUNT_LIMIT_SCALE, 1, 1, 1000);
+  if (cfg.accountLimitScale !== 1 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test erlaubt.');   // nur für Tests erhöhen
+  cfg.devOutbox = env.TELVO_DEV_OUTBOX === '1';
+  if (cfg.devOutbox && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OUTBOX ist nur in local/test erlaubt.');
+  cfg.accounts = { enabled: cfg.db.configured };
   if (env.TELVO_BOTCHECK) throw new Error('TELVO_BOTCHECK ist noch nicht umgesetzt (Bot-Schutz fehlt).');
   return cfg;
 }
