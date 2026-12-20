@@ -36,3 +36,9 @@ Alle Angaben zum Anbieter stehen ausschließlich in `site.config.mjs` unter `ope
 4. `node scripts/build.mjs` und `node scripts/release-check.mjs` (muss ohne Blocker laufen).
 5. Bestandskunden informieren bzw. Vertragsübernahme abwickeln.
 6. Backend/Portal: Betreiberdaten in E-Mail-Fußzeilen und Rechnungsvorlagen angleichen (nicht Teil dieses Website-Blocks).
+
+## Backend-Seite (Einzelunternehmen → UG)
+- Konfiguration: `TELVO_OPERATOR_FORM` (`einzelunternehmen`|`ug`), `TELVO_OPERATOR_NAME/ADDRESS/EMAIL`, `TELVO_OPERATOR_REF` (z. B. `einzelunternehmen-2026` → `ug-2027`).
+- Jede Registrierung (`users.terms_operator_ref`), jedes Abo (`subscriptions.operator_ref`) und jede Rechnung (`invoices.operator_ref`) speichert den Betreiber zum Zeitpunkt – Altverträge bleiben dem damaligen Betreiber zugeordnet, neue laufen auf den neuen. Kein Schema- oder Codewechsel nötig.
+- Vertragsübergang bestehender Kunden (Mitteilung/Zustimmung, AVV-Wechsel, Zahlungsanbieter-Konto) ist **rechtlich zu klären** und nicht automatisiert.
+- Werbe-Mails werden ohne vollständige Betreiberangaben nicht versendet.

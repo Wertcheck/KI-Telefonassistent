@@ -2480,6 +2480,144 @@
           }
         }
       }
+    },
+    "/account/deletion": {
+      "get": {
+        "summary": "Status des Löschantrags",
+        "description": "Rolle: owner",
+        "tags": [
+          "account"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status"
+          }
+        }
+      },
+      "post": {
+        "summary": "Löschung des Mandanten beantragen (14 Tage Karenz)",
+        "description": "Rolle: owner; verlangt das Passwort. Die endgültige Löschung führt der Betreiber nach Ablauf der Karenz mit der getrennten Betreiberrolle aus.",
+        "tags": [
+          "account"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Beantragt"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Löschantrag widerrufen",
+        "description": "Rolle: owner; nur innerhalb der Karenz",
+        "tags": [
+          "account"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Widerrufen"
+          }
+        }
+      }
+    },
+    "/billing/invoices": {
+      "get": {
+        "summary": "Rechnungen anzeigen",
+        "description": "Rollen: owner, admin, billing. Quelle: signierte Zahlungsanbieter-Ereignisse (vorbereitet).",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste"
+          }
+        }
+      }
+    },
+    "/webhooks/payments": {
+      "post": {
+        "summary": "Zahlungsanbieter-Webhook (nur Treiber „checkout“, vorbereitet)",
+        "description": "Header X-Telvo-Signature: t=<unix>,v1=<HMAC-SHA256(t.body)>; Toleranz 300 s; idempotent über Ereignis-ID; unbekannte Referenz → 200 ohne Wirkung. Ohne Treiber „checkout“: 404.",
+        "tags": [
+          "billing"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Verarbeitet"
+          },
+          "400": {
+            "description": "Signatur ungültig"
+          },
+          "422": {
+            "description": "Ereignis ungültig"
+          }
+        }
+      }
+    },
+    "/botcheck": {
+      "get": {
+        "summary": "Bot-Schutz-Token für öffentliche Formulare",
+        "description": "Gibt mode (leer = aus), token, minDelayMs und ggf. siteKey zurück. Das Token wird als „bt“ (plus leeres Honeypot-Feld „website“, ggf. „captcha“) in Registrierung, Passwort-Reset, Erneut-senden und Newsletter mitgesendet.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Token"
+          }
+        }
+      }
     }
   },
   "components": {
