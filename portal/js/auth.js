@@ -1,10 +1,11 @@
 /* Auth-Seiten: Registrierung, E-Mail prüfen, Bestätigung, Login (inkl. MFA), Passwort vergessen/zurücksetzen, Newsletter, MFA-Einrichtung. */
-import { h, add, clear, state, api, get, post, ApiError, banner, errorBox, textField, groupField, button, busy, toast, logoMark, pwMessage, copyText, loading } from './core.js';
+import { h, add, clear, state, api, get, post, ApiError, banner, errorBox, textField, groupField, button, busy, toast, logoMark, pwMessage, copyText, loading, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
 
 const DRAFT_KEY = 'telvo-einrichtung-v2';   // Schlüssel des Einrichtungsassistenten (src/js/onboarding.js)
 export const go = (hash) => { location.hash = hash; };
 let pendingEmail = '';   // nur im Arbeitsspeicher
 
+const inviteHint = () => pendingInvite() && banner('info', h('p', { text: 'Sie wurden zu einem Team eingeladen. Melden Sie sich mit der eingeladenen E-Mail-Adresse an oder legen Sie ein Konto mit dieser Adresse an (und bestätigen Sie sie). Danach nehmen wir die Einladung an.' }));
 function layout(title, lead, ...kids) {
   return h('main', { class: 'auth', id: 'main', tabindex: '-1' },
     h('a', { class: 'auth__logo', href: '../', 'aria-label': 'Telvo – zur Website' }, logoMark(), h('span', { text: 'Telvo' })),
@@ -64,6 +65,7 @@ export function register() {
     pendingEmail = email.input.value.trim(); go('#/check-email');
   }, { extra: [strength, termsRow, mkRow] });
   return layout('Konto anlegen', 'Telvo Kundenportal: Richten Sie Ihren Telefonassistenten ein und verwalten Sie ihn.',
+    inviteHint(),
     draft && (u.name || u.ansprechpartner || u.email) && banner('info', h('p', { text: `Ihre Angaben aus dem Einrichtungsassistenten${u.name ? ` (${u.name})` : ''} werden übernommen. Sie können sie nach der Anmeldung ändern.` })),
     f, h('p', { class: 'alt' }, 'Bereits ein Konto? ', h('a', { href: '#/login', text: 'Anmelden' })));
 }
@@ -125,7 +127,7 @@ export function login(onDone) {
     state.me = { user: r.user, memberships: r.memberships, mfaRestricted: r.mfaRestricted };
     onDone(r);
   }, { extra: mfaBox });
-  return layout('Anmelden', null, f, h('p', { class: 'alt' }, h('a', { href: '#/forgot', text: 'Passwort vergessen?' })), h('p', { class: 'alt' }, 'Noch kein Konto? ', h('a', { href: '#/register', text: 'Konto anlegen' })));
+  return layout('Anmelden', null, inviteHint(), f, h('p', { class: 'alt' }, h('a', { href: '#/forgot', text: 'Passwort vergessen?' })), h('p', { class: 'alt' }, 'Noch kein Konto? ', h('a', { href: '#/register', text: 'Konto anlegen' })));
 }
 
 /* ---------- Passwort vergessen / zurücksetzen ---------- */
@@ -155,13 +157,38 @@ export function reset(token) {
   return layout('Neues Passwort festlegen', 'Nach dem Speichern werden alle bestehenden Sitzungen beendet.', f);
 }
 
+/* ---------- Einladung annehmen (#/invite; Token liegt nur in sessionStorage) ---------- */
+let inviteCall = null;
+export function invite(onDone) {
+  const box = h('div', { 'aria-live': 'polite' }, loading('Einladung wird geprüft …'));
+  const page = layout('Einladung zu einem Team', null, box);
+  const token = pendingInvite();
+  const fin = (...kids) => { clear(box).append(...kids); box.querySelector('a.btn, button')?.focus(); };
+  (async () => {
+    if (!token) { fin(banner('err', h('p', { text: 'Es liegt keine Einladung vor. Bitte öffnen Sie den Link aus der Einladungs-E-Mail erneut.' })), h('a', { class: 'btn btn--secondary btn--block', href: '#/', text: 'Zur Übersicht' })); return; }
+    try {
+      const r = await (inviteCall ||= post('/me/invitations/accept', { token }, { quiet: true }).finally(() => { setTimeout(() => { inviteCall = null; }, 0); }));
+      setPendingInvite('');
+      fin(banner('ok', h('p', { text: `Sie sind dem Team beigetreten (Rolle: ${ROLE_LABEL[r.role] || r.role}).` })), button('Weiter zum Portal', { block: true, onclick: () => onDone(r) }));
+    } catch (e) {
+      const bad = e instanceof ApiError ? e : null;
+      if (bad && bad.status === 401) { fin(banner('err', h('p', { text: 'Bitte melden Sie sich an, um die Einladung anzunehmen.' })), h('a', { class: 'btn btn--primary btn--block', href: '#/login', text: 'Zur Anmeldung' })); return; }
+      if (bad && bad.status === 403 && bad.code === 'email_unbestaetigt') { fin(banner('err', h('p', { text: 'Ihre E-Mail-Adresse ist noch nicht bestätigt. Bitte bestätigen Sie sie über den Link in Ihrer Bestätigungs-E-Mail und öffnen Sie danach den Einladungslink erneut.' })), h('a', { class: 'btn btn--secondary btn--block', href: '#/check-email', text: 'Bestätigungs-E-Mail erneut anfordern' })); return; }
+      if (bad && bad.status === 429) { fin(errorBox(e), h('a', { class: 'btn btn--secondary btn--block', href: '#/', text: 'Zur Übersicht' })); return; }
+      if (bad && (bad.status === 400 || bad.status === 409)) setPendingInvite('');
+      fin(bad && bad.status === 409 ? banner('warn', h('p', { text: bad.message })) : errorBox(e), bad && bad.status === 400 && h('p', { class: 'muted', text: 'Prüfen Sie, ob Sie mit der Adresse angemeldet sind, an die die Einladung gesendet wurde, und ob der Link nicht älter als 7 Tage ist. Bei Bedarf bitten Sie um eine neue Einladung.' }), h('a', { class: 'btn btn--secondary btn--block', href: '#/', text: 'Zur Übersicht' }));
+    }
+  })();
+  return page;
+}
+
 /* ---------- Newsletter ---------- */
 export function newsletter(kind, token) {
   const box = h('div', { 'aria-live': 'polite' }, loading());
   (async () => {
     if (!token) { clear(box).append(banner('err', h('p', { text: 'Der Link ist unvollständig.' }))); return; }
     try { await post(`/newsletter/${kind}`, { token }, { quiet: true }); clear(box).append(banner('ok', h('p', { text: kind === 'confirm' ? 'Danke, Ihre Anmeldung zu Produktinformationen ist bestätigt. Sie können sie jederzeit widerrufen.' : 'Sie erhalten keine Produktinformationen mehr von uns.' }))); }
-    catch (e) { clear(box).append(errorBox(e)); }
+    catch (e) { clear(box).append(e instanceof ApiError && e.status === 400 ? banner('err', h('p', { text: kind === 'confirm' ? 'Der Bestätigungslink ist ungültig oder abgelaufen. Sie können sich im Portal unter „Konto“ erneut anmelden.' : 'Der Abmeldelink ist ungültig oder unvollständig. Bitte verwenden Sie den Link aus der jeweils neuesten E-Mail.' })) : errorBox(e)); }
   })();
   return layout(kind === 'confirm' ? 'Anmeldung bestätigen' : 'Abmeldung', null, box, h('p', { class: 'alt' }, h('a', { href: '#/login', text: 'Zum Portal' })));
 }

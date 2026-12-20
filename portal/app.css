@@ -30,7 +30,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .btn--danger{background:var(--error);color:#fff}
 .btn--danger:hover{background:#7f1914;color:#fff}
 .btn--ghost{background:none;color:var(--green-strong);border-color:transparent;text-decoration:underline}
-.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn:disabled{opacity:.72;cursor:not-allowed}
 .btn[aria-busy=true]{cursor:progress}
 .linkbtn{background:none;border:0;padding:.6rem .2rem;min-height:44px;font:inherit;font-weight:600;color:var(--green-strong);text-decoration:underline;cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:.6rem;margin:.4rem 0 1rem}
@@ -148,6 +148,13 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .actionbar__st{margin:0;font-size:var(--fs-small);color:var(--muted);flex:1 1 10rem}
 .actionbar__st.dirty{color:#7a4b00;font-weight:700}
 .actionbar__b{display:flex;gap:.5rem;flex-wrap:wrap;flex:1 1 16rem}.actionbar__b .btn{flex:1 1 9rem}
+
+/* Team, Mandanten-Umschalter */
+.row--tight{margin:.2rem 0 0;align-items:center}
+.tenantsel{width:auto;max-width:60%;min-height:44px;padding:.4rem .7rem;font-size:var(--fs-small)}
+.side .tenantsel{width:100%;max-width:100%;margin-bottom:.8rem}
+.vlist .field{margin:.6rem 0 0}
+.vlist .row{flex:0 0 auto}
 
 /* Laden */
 .skel{display:grid;gap:.6rem}

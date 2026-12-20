@@ -26,7 +26,7 @@ export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); ret
 const ICONS = {
   home: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6', mic: 'M9 3h6v12H9zM5 11a7 7 0 0 0 14 0M12 18v3', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   card: 'M3 6h18v12H3zM3 10h18M7 15h4', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-  check: 'm5 12.5 4.5 4.5L19 7.5', alert: 'M12 4 2.5 20h19zM12 10v4M12 17v.01', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.5v.01', out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9',
+  check: 'm5 12.5 4.5 4.5L19 7.5', alert: 'M12 4 2.5 20h19zM12 10v4M12 17v.01', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.5v.01', out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9', users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6',
 };
 export function icon(name) {
   const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false'); s.setAttribute('class', 'icon');
@@ -46,14 +46,28 @@ export const dt = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(
 export const waitText = (s) => { s = Math.max(1, Math.round(Number(s) || 0)); return s < 90 ? `${s} Sekunden` : `${Math.ceil(s / 60)} Minuten`; };
 
 /* ---------- Zustand ---------- */
-export const state = { me: null, assistants: null, dirty: false, returnTo: '' };
+export const state = { me: null, assistants: null, dirty: false, returnTo: '', tenantId: '' };
 export const hooks = { onSessionLost: () => {}, onMfaRequired: () => {} };
-export const role = () => state.me?.memberships?.[0]?.role || '';
+/* Aktiver Mandant: gewählte Mitgliedschaft (Mandanten-Umschalter), sonst die erste. Nur die Mandanten-ID liegt in sessionStorage. */
+const TKEY = 'telvo-mandant';
+export const membership = () => { const ms = state.me?.memberships || []; return ms.find((x) => x.tenantId === state.tenantId) || ms[0] || null; };
+export function selectTenant(id) { state.tenantId = id || ''; state.assistants = null; try { if (id) sessionStorage.setItem(TKEY, id); else sessionStorage.removeItem(TKEY); } catch { /* ignorieren */ } }
+/** Nach /me: gemerkte Auswahl nur übernehmen, wenn sie noch eine Mitgliedschaft ist. */
+export function syncTenant() {
+  let id = state.tenantId; if (!id) { try { id = sessionStorage.getItem(TKEY) || ''; } catch { id = ''; } }
+  const ms = state.me?.memberships || []; state.tenantId = ms.some((x) => x.tenantId === id) ? id : (ms[0]?.tenantId || '');
+}
+export const role = () => membership()?.role || '';
+/* Spiegelt die Rollenmatrix des Servers (ROLES in server/api.mjs); maßgeblich ist immer die Prüfung im Server. */
 export const can = {
   get edit() { return ['owner', 'admin', 'editor'].includes(role()); },
   get manage() { return ['owner', 'admin'].includes(role()); },
   get billing() { return ['owner', 'billing'].includes(role()); },
+  get billingRead() { return ['owner', 'admin', 'billing'].includes(role()); },
 };
+export const PENDING_INVITE = 'telvo-einladung';   // Einladungs-Token (sessionStorage) bis zur Annahme
+export const pendingInvite = () => { try { return sessionStorage.getItem(PENDING_INVITE) || ''; } catch { return ''; } };
+export const setPendingInvite = (t) => { try { if (t) sessionStorage.setItem(PENDING_INVITE, t); else sessionStorage.removeItem(PENDING_INVITE); } catch { /* ignorieren */ } };
 export const ROLE_LABEL = { owner: 'Inhaber', admin: 'Administrator', editor: 'Bearbeiter', viewer: 'Leser', billing: 'Abrechnung' };
 
 /* ---------- API ---------- */
@@ -64,7 +78,7 @@ export async function api(method, path, { body, headers, quiet } = {}) {
   let res;
   try {
     res = await fetch(API + path, { method, credentials: 'include', cache: 'no-store',
-      headers: { accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+      headers: { accept: 'application/json', ...(state.me && state.tenantId ? { 'x-tenant-id': state.tenantId } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch { throw new ApiError(0, 'netzwerk', 'Der Server ist nicht erreichbar. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.'); }
   const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { /* kein JSON */ }

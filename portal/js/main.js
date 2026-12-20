@@ -1,21 +1,23 @@
 /* Hash-Router und Anwendungsrahmen des Kundenportals. */
-import { h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, role, ROLE_LABEL } from './core.js';
+import { h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
+import { team } from './team.js';
 import * as auth from './auth.js';
 import { assistantPage } from './assistant.js';
 import * as pg from './pages.js';
 
 const app = document.getElementById('app');
 const NAV = [['#/', 'Übersicht', 'home'], ['#/assistant', 'Assistent', 'mic'], ['#/telephony', 'Telefonie', 'phone'], ['#/plan', 'Tarif', 'card'], ['#/account', 'Konto', 'user']];
-const SIDE_EXTRA = [['#/calls', 'Anrufe', 'list']];
+const sideExtra = () => [['#/calls', 'Anrufe', 'list'], ...(can.manage ? [['#/team', 'Team', 'users']] : [])];
 const PUBLIC = new Set(['login', 'register', 'check-email', 'verify', 'forgot', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
 const TOKENED = new Set(['verify', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
 let lastHash = '', rendering = 0;
 
 const parse = (hash) => { const m = /^#\/?([^?]*)(?:\?(.*))?$/.exec(hash || '') || ['', '', '']; return { path: m[1].replace(/\/$/, ''), query: new URLSearchParams(m[2] || '') }; };
 export async function refreshMe() {
-  try { state.me = await get('/me', { quiet: true }); } catch (e) { if (e instanceof ApiError && e.status === 401) state.me = null; else throw e; }
+  try { state.me = await get('/me', { quiet: true }); syncTenant(); } catch (e) { if (e instanceof ApiError && e.status === 401) state.me = null; else throw e; }
   return state.me;
 }
+const afterAuth = () => state.returnTo || (pendingInvite() ? '#/invite' : '#/');
 const navigate = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
 hooks.onSessionLost = () => {
@@ -27,12 +29,22 @@ hooks.onMfaRequired = () => { if (state.me) state.me.mfaRestricted = true; navig
 
 function shell(content, current) {
   const link = (cls) => ([href, label, ic]) => h('a', { href, class: cls, 'aria-current': href === current ? 'page' : false }, icon(ic), h('span', { text: label }));
-  const m = state.me;
+  const m = state.me, ms = membership();
+  const sw = (cls) => {
+    if (m.memberships.length < 2) return null;
+    const sel = h('select', { class: cls, 'aria-label': 'Mandant wechseln' }, m.memberships.map((x) => h('option', { value: x.tenantId, text: `${x.name} (${ROLE_LABEL[x.role] || x.role})` })));
+    sel.value = ms?.tenantId || '';
+    sel.addEventListener('change', async () => {
+      if (state.dirty && !(await confirmDialog('Mandant wechseln?', 'Ungespeicherte Änderungen gehen verloren.', 'Wechseln'))) { sel.value = ms?.tenantId || ''; return; }
+      state.dirty = false; selectTenant(sel.value); toast(`Mandant gewechselt: ${m.memberships.find((x) => x.tenantId === sel.value)?.name || ''}`); route();
+    });
+    return sel;
+  };
   return h('div', { class: 'shell' },
-    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })), h('span', { class: 'topbar__who', text: m.memberships[0]?.name || '' })),
+    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })), sw('tenantsel') || h('span', { class: 'topbar__who', text: ms?.name || '' })),
     h('nav', { class: 'side', 'aria-label': 'Hauptnavigation' }, h('a', { class: 'brand brand--side', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })),
-      h('ul', null, [...NAV, ...SIDE_EXTRA].map((n) => h('li', null, link('navlink')(n)))),
-      h('div', { class: 'side__who' }, h('p', { class: 'side__name', text: m.user.name || m.user.email }), h('p', { class: 'muted', text: `${m.memberships[0]?.name || ''} · ${ROLE_LABEL[role()] || ''}` }), h('button', { class: 'linkbtn', type: 'button', onclick: pg.logout, text: 'Abmelden' }))),
+      h('ul', null, [...NAV, ...sideExtra()].map((n) => h('li', null, link('navlink')(n)))),
+      h('div', { class: 'side__who' }, sw('tenantsel'), h('p', { class: 'side__name', text: m.user.name || m.user.email }), h('p', { class: 'muted', text: `${ms?.name || ''} · ${ROLE_LABEL[role()] || ''}` }), h('button', { class: 'linkbtn', type: 'button', onclick: pg.logout, text: 'Abmelden' }))),
     content,
     h('nav', { class: 'tabs', 'aria-label': 'Hauptnavigation' }, h('ul', null, NAV.map((n) => h('li', null, link('tab')(n))))));
 }
@@ -42,6 +54,7 @@ async function route() {
   let { path, query } = parse(location.hash);
   if (path === '') path = 'dash';
   let token = '';
+  if (path === 'invite' && query.has('token')) { setPendingInvite(query.get('token') || ''); history.replaceState(null, '', `${location.pathname}${location.search}#/invite`); }   // Einladungs-Token sofort aus der URL, nur sessionStorage
   if (TOKENED.has(path)) { token = query.get('token') || ''; if (query.has('token')) history.replaceState(null, '', `${location.pathname}${location.search}#/${path}`); }   // Token sofort aus der URL entfernen
   if (state.me === undefined || (state.me === null && !PUBLIC.has(path))) { if (state.me === undefined) await refreshMe().catch(() => { state.me = null; }); }
   if (my !== rendering) return;
@@ -52,7 +65,7 @@ async function route() {
     if (me.mfaRestricted && path !== 'mfa') return navigate('#/mfa');
   }
   switch (path) {
-    case 'login': node = auth.login(async (r) => { const to = r.mfaRestricted ? '#/mfa' : state.returnTo || '#/'; state.returnTo = ''; navigate(to); }); break;
+    case 'login': node = auth.login(async (r) => { syncTenant(); const to = r.mfaRestricted ? '#/mfa' : afterAuth(); state.returnTo = ''; navigate(to); }); break;
     case 'register': node = auth.register(); break;
     case 'check-email': node = auth.checkEmail(); break;
     case 'verify': node = auth.verify(token); break;
@@ -60,12 +73,14 @@ async function route() {
     case 'reset': node = auth.reset(token); break;
     case 'newsletter/confirm': node = auth.newsletter('confirm', token); break;
     case 'newsletter/unsubscribe': node = auth.newsletter('unsubscribe', token); break;
-    case 'mfa': node = auth.mfa(async () => { await refreshMe(); navigate('#/'); }); break;
+    case 'mfa': node = auth.mfa(async () => { await refreshMe(); navigate(afterAuth()); }); break;
+    case 'invite': node = auth.invite(async (r) => { await refreshMe(); if (r?.tenantId) selectTenant(r.tenantId); navigate('#/'); }, () => route()); break;
     case 'dash': node = shell(pg.dashboard(), (current = '#/')); break;
     case 'assistant': node = shell(assistantPage(), (current = '#/assistant')); break;
     case 'telephony': node = shell(pg.telephony(), (current = '#/telephony')); break;
     case 'plan': node = shell(pg.plan(), (current = '#/plan')); break;
     case 'account': node = shell(pg.account(refreshMe, () => route()), (current = '#/account')); break;
+    case 'team': node = shell(team(refreshMe, navigate), (current = '#/team')); break;
     case 'calls': node = shell(pg.calls(), (current = '#/calls')); break;
     default: node = shell(h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Seite nicht gefunden' }), h('p', null, h('a', { href: '#/', text: 'Zur Übersicht' }))), '');
   }

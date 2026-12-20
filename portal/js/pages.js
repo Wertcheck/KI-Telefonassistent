@@ -1,11 +1,12 @@
 /* Übersicht, Telefonie/Aktivierung, Tarif & Abo, Konto & Sicherheit, Anrufübersicht. */
-import { h, clear, state, api, get, post, ApiError, can, role, ROLE_LABEL, banner, errorBox, textField, button, busy, toast, confirmDialog, loading, dt, eur, icon, pwMessage } from './core.js';
+import { h, clear, state, api, get, post, ApiError, can, role, membership, selectTenant, ROLE_LABEL, banner, errorBox, textField, button, busy, toast, confirmDialog, loading, dt, eur, icon, pwMessage } from './core.js';
 import { loadAssistant, STATUS, statusLabel } from './assistant.js';
 import { mfa, go } from './auth.js';
 
 const page = (title, lead) => h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: title }), lead && h('p', { class: 'lead', text: lead }));
 /** Lädt asynchron in einen Container; bei Fehler „Erneut versuchen“. */
 function load(host, fn) { const run = async () => { clear(host).append(loading()); try { clear(host); await fn(host); } catch (e) { clear(host).append(errorBox(e, run)); } }; run(); return run; }
+const NO_BILLING_READ = 'Tarif- und Vertragsdaten sehen nur Inhaber, Administratoren und die Rolle „Abrechnung“.';
 
 const GATE_LINK = { konfiguration: ['#/assistant', 'Konfiguration öffnen'], rufnummer: ['#/assistant', 'Rufnummer angeben'], tarif: ['#/plan', 'Tarif wählen'] };
 function gateList(gates) {
@@ -23,7 +24,7 @@ export function dashboard() {
   load(host, async (el) => {
     const a = await loadAssistant();
     if (!a) { el.append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), h('a', { class: 'btn btn--primary', href: '#/assistant', text: 'Zum Assistenten' })); return; }
-    const [r, sub] = await Promise.all([get(`/assistants/${a.id}/readiness`), get('/billing/subscription')]);
+    const [r, sub] = await Promise.all([get(`/assistants/${a.id}/readiness`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null)]);
     const [stL, stT] = STATUS[a.status] || [a.status, ''];
     const next = r.gates.find((g) => !g.ok);
     el.append(
@@ -31,7 +32,7 @@ export function dashboard() {
         h('p', { class: 'muted', text: 'Hinweis: Die Aktivierung erfolgt durch Telvo. Ein echter Testanruf ist noch nicht verfügbar; die Textvorschau zeigt ein Beispielgespräch.' })),
       h('section', { class: 'card' }, h('h2', { text: 'Einrichtung' }), gateList(r.gates), r.ready ? h('p', null, 'Alle Voraussetzungen sind erfüllt. ', h('a', { href: '#/telephony', text: 'Zur Aktivierung' })) : null),
       h('section', { class: 'card' }, h('h2', { text: 'Nächster Schritt' }), next ? h('p', null, next.hint, ' ', GATE_LINK[next.id] ? h('a', { href: GATE_LINK[next.id][0], text: GATE_LINK[next.id][1] }) : null) : h('p', null, a.status === 'bereit' ? 'Fragen Sie die Aktivierung an.' : 'Aktuell ist nichts weiter zu tun.', ' ', a.status === 'bereit' ? h('a', { href: '#/telephony', text: 'Zur Telefonie' }) : null)),
-      h('section', { class: 'card' }, h('h2', { text: 'Tarif' }), h('p', { text: sub.subscription ? `${SUB[sub.subscription.status] || sub.subscription.status}: ${sub.subscription.planId}${sub.subscription.simulated ? ' (Testmodus, keine echte Zahlung)' : ''}` : 'Noch kein Tarif gewählt.' }), h('a', { href: '#/plan', text: 'Tarif & Abo' })),
+      h('section', { class: 'card' }, h('h2', { text: 'Tarif' }), !sub ? h('p', { class: 'muted', text: NO_BILLING_READ }) : h('p', { text: sub.subscription ? `${SUB[sub.subscription.status] || sub.subscription.status}: ${sub.subscription.planId}${sub.subscription.simulated ? ' (Testmodus, keine echte Zahlung)' : ''}` : 'Noch kein Tarif gewählt.' }), h('a', { href: '#/plan', text: 'Tarif & Abo' })),
       h('section', { class: 'card' }, h('h2', { text: 'Anrufe' }), h('p', { class: 'muted', text: 'Die Anrufübersicht ist noch nicht verfügbar.' }), h('a', { href: '#/calls', text: 'Mehr dazu' })));
   });
   return root;
@@ -52,20 +53,30 @@ export function telephony() {
         nr ? h('dl', { class: 'kv' }, h('dt', { text: 'Variante' }), h('dd', { text: NUM[nr.variante] || nr.variante }), nr.variante === 'weiterleitung' && [h('dt', { text: 'Ihre bestehende Nummer' }), h('dd', { text: nr.bestehendeNummer || '–' })]) : h('p', { class: 'muted', text: 'Noch keine Angaben.' }),
         h('p', { class: 'muted', text: 'Telvo richtet Rufnummer und Weiterleitung nach Ihrer Anfrage ein. Es wird keine Nummer automatisch geschaltet.' }), h('a', { href: '#/assistant', text: 'Rufnummer-Angaben ändern' })),
       h('section', { class: 'card' }, h('h2', { text: 'Voraussetzungen' }), gateList(r.gates), h('ul', { class: 'info' }, r.info.map((t) => h('li', { text: t })))),
-      h('section', { class: 'card' }, h('h2', { text: 'Aktivierung' }), activation(a, r, run)));
+      h('section', { class: 'card' }, h('h2', { id: 'act-h', tabindex: '-1', text: 'Aktivierung' }), activation(a, r, run)));
   });
   return root;
 }
 function activation(a, r, rerun) {
   const box = h('div', { class: 'stack' });
+  /** Aktion mit Rückmeldung: bei Erfolg und bei 409 (Zustand hat sich geändert) neu laden und den Fokus auf die Überschrift setzen. */
+  const act = (path, okText) => async () => {
+    try { await post(`/assistants/${a.id}/${path}`); toast(okText); await rerun(); }
+    catch (e) { toast(e instanceof ApiError && e.status === 409 ? `${e.message} Die Ansicht wurde aktualisiert.` : e.message, 'err'); if (e instanceof ApiError && e.status === 409) await rerun(); }
+    document.getElementById('act-h')?.focus();
+  };
   if (a.status === 'aktivierung_angefragt') box.append(banner('info', h('p', { text: 'Ihre Anfrage ist bei Telvo eingegangen. Wir melden uns per E-Mail, sobald der Assistent eingerichtet ist.' })));
   else if (a.status === 'aktiv' || a.status === 'pausiert') {
     const pause = a.status === 'aktiv';
-    box.append(h('p', { text: pause ? 'Der Assistent ist aktiv. Sie können ihn vorübergehend pausieren.' : 'Der Assistent ist pausiert.' }),
-      can.manage ? button(pause ? 'Assistent pausieren' : 'Assistent fortsetzen', { variant: 'secondary', onclick: async () => { if (pause && !(await confirmDialog('Assistent pausieren?', 'Während der Pause nimmt der Assistent keine Anrufe an.', 'Pausieren'))) return; try { await post(`/assistants/${a.id}/${pause ? 'pause' : 'resume'}`); toast(pause ? 'Assistent pausiert.' : 'Assistent fortgesetzt.'); rerun(); } catch (e) { toast(e.message, 'err'); } } }) : h('p', { class: 'muted', text: 'Dafür fehlt Ihnen die Berechtigung.' }));
+    const b = can.manage ? button(pause ? 'Assistent pausieren' : 'Assistent fortsetzen', { variant: pause ? 'secondary' : 'primary' }) : null;
+    if (b) b.addEventListener('click', async () => {
+      if (pause && !(await confirmDialog('Assistent pausieren?', 'Während der Pause nimmt der Assistent keine Anrufe an. Sie können ihn jederzeit wieder fortsetzen.', 'Pausieren'))) { b.focus(); return; }
+      await busy(b, act(pause ? 'pause' : 'resume', pause ? 'Assistent pausiert.' : 'Assistent fortgesetzt.'))();
+    });
+    box.append(banner(pause ? 'ok' : 'warn', h('p', { text: pause ? 'Der Assistent ist aktiv. Sie können ihn vorübergehend pausieren.' : 'Der Assistent ist pausiert und nimmt derzeit keine Anrufe an.' })), b || h('p', { class: 'muted', text: 'Pausieren und Fortsetzen können nur Inhaber und Administratoren.' }));
   } else {
     const b = button('Aktivierung bei Telvo anfragen', { disabled: !r.ready || !can.manage });
-    b.addEventListener('click', busy(b, async () => { try { await post(`/assistants/${a.id}/activation`); toast('Aktivierung angefragt.'); rerun(); } catch (e) { toast(e.message, 'err'); } }));
+    b.addEventListener('click', busy(b, act('activation', 'Aktivierung angefragt.')));
     box.append(h('p', { text: r.ready ? 'Alle Voraussetzungen sind erfüllt. Mit Ihrer Anfrage bittet Sie Telvo um die Einrichtung. Es wird noch kein Anruf angenommen, bis Telvo aktiviert hat.' : 'Die Aktivierung kann angefragt werden, sobald alle Voraussetzungen erfüllt sind.' }), b, !can.manage && h('p', { class: 'muted', text: 'Dafür sind Inhaber- oder Administratorrechte nötig.' }));
   }
   return box;
@@ -75,8 +86,8 @@ function activation(a, r, rerun) {
 export function plan() {
   const root = page('Tarif und Abo'); const host = h('div', null); root.append(host);
   const run = load(host, async (el) => {
-    const [pl, sub] = await Promise.all([get('/plans'), get('/billing/subscription')]);
-    const s = sub.subscription, pay = pl.payment || sub.payment || {};
+    const [pl, sub] = await Promise.all([get('/plans'), can.billingRead ? get('/billing/subscription') : Promise.resolve(null)]);
+    const s = sub?.subscription, pay = pl.payment || sub?.payment || {};
     el.append(pay.driver === 'none' ? banner('warn', h('p', null, h('strong', { text: 'Zahlungsabwicklung ist noch nicht aktiviert. ' }), 'Ihre Wahl wird nur vorgemerkt, es wird nichts abgerechnet und noch kein Vertrag geschlossen. Telvo meldet sich zur Bestätigung.'))
       : pay.driver === 'mock' ? banner('warn', h('p', null, h('strong', { text: 'Testmodus – keine echte Zahlung. ' }), 'Eine Auswahl wird nur simuliert.')) : banner('info', h('p', { text: pay.note || '' })));
     if (s) {
@@ -88,7 +99,8 @@ export function plan() {
           if (!(await confirmDialog(s.status === 'ausgewaehlt' ? 'Vormerkung zurückziehen?' : 'Abo kündigen?', s.status === 'ausgewaehlt' ? 'Ihre vorgemerkte Tarifwahl wird beendet.' : 'Der Tarif läuft bis zum Ende des aktuellen Abrechnungszeitraums. Sie können vorher wieder einen Tarif wählen.', 'Ja, kündigen', true))) return;
           try { await post('/billing/subscription/cancel'); toast('Kündigung vorgemerkt.'); run(); } catch (e) { toast(e.message, 'err'); } } })));
     }
-    if (!can.billing) el.append(banner('info', h('p', { text: 'Tarife können nur Inhaber und die Rolle „Abrechnung“ ändern.' })));
+    if (!sub) el.append(banner('info', h('p', { text: `${NO_BILLING_READ} Hier sehen Sie nur die verfügbaren Tarife.` })));
+    else if (!can.billing) el.append(banner('info', h('p', { text: 'Tarife können nur Inhaber und die Rolle „Abrechnung“ ändern.' })));
     el.append(h('div', { class: 'plans' }, pl.plans.map((p) => {
       const isCur = s && s.planId === p.id && s.status !== 'beendet';
       const b = p.selectable ? button(isCur ? (s.status === 'gekuendigt' ? 'Fortsetzen' : 'Aktueller Tarif') : 'Diesen Tarif wählen', { variant: isCur && s.status !== 'gekuendigt' ? 'secondary' : 'primary', block: true, disabled: !can.billing || (isCur && s.status !== 'gekuendigt') }) : h('a', { class: 'btn btn--secondary btn--block', href: '../index.html#kontakt', text: 'Auf Anfrage – Kontakt aufnehmen' });
@@ -103,15 +115,16 @@ export function plan() {
 }
 
 /* ---------- Konto & Sicherheit ---------- */
-const AUDIT = { anmeldung: 'Anmeldung', 'konto.registriert': 'Konto angelegt', 'mfa.aktiviert': 'Zwei-Faktor-Anmeldung aktiviert', 'konfiguration.veroeffentlicht': 'Konfiguration veröffentlicht', 'konfiguration.rollback': 'Version wiederhergestellt', 'assistent.pausiert': 'Assistent pausiert', 'assistent.fortgesetzt': 'Assistent fortgesetzt', 'aktivierung.angefragt': 'Aktivierung angefragt', 'abo.neu': 'Tarif gewählt', 'abo.gewechselt': 'Tarif gewechselt', 'abo.gekuendigt': 'Abo gekündigt', 'abo.downgrade_vorgemerkt': 'Tarifwechsel vorgemerkt', 'abo.fortgesetzt': 'Abo fortgesetzt' };
-export async function logout() { try { await post('/auth/logout', {}, { quiet: true }); } catch { /* Sitzung ggf. schon beendet */ } state.me = null; state.dirty = false; go('#/login'); }
+const AUDIT = { anmeldung: 'Anmeldung', 'konto.registriert': 'Konto angelegt', 'mfa.aktiviert': 'Zwei-Faktor-Anmeldung aktiviert', 'konfiguration.veroeffentlicht': 'Konfiguration veröffentlicht', 'konfiguration.rollback': 'Version wiederhergestellt', 'assistent.pausiert': 'Assistent pausiert', 'assistent.fortgesetzt': 'Assistent fortgesetzt', 'aktivierung.angefragt': 'Aktivierung angefragt', 'abo.neu': 'Tarif gewählt', 'abo.gewechselt': 'Tarif gewechselt', 'abo.gekuendigt': 'Abo gekündigt', 'abo.downgrade_vorgemerkt': 'Tarifwechsel vorgemerkt', 'abo.fortgesetzt': 'Abo fortgesetzt', 'team.eingeladen': 'Person eingeladen', 'team.einladung_widerrufen': 'Einladung widerrufen', 'team.beigetreten': 'Team beigetreten', 'team.rolle_geaendert': 'Rolle geändert', 'team.entfernt': 'Mitglied entfernt' };
+export async function logout() { selectTenant(''); try { await post('/auth/logout', {}, { quiet: true }); } catch { /* Sitzung ggf. schon beendet */ } state.me = null; state.dirty = false; go('#/login'); }
 export function account(refreshMe, rerender) {
   const root = page('Konto und Sicherheit'); const m = state.me, u = m.user;
   /* Profil */
   const name = textField({ label: 'Name', value: u.name || '', max: 200, autocomplete: 'name' });
   const nb = button('Name speichern', { variant: 'secondary', sm: true });
   nb.addEventListener('click', busy(nb, async () => { if (!name.input.value.trim()) { name.setError('Bitte geben Sie einen Namen an.'); return; } name.setError(''); try { await api('PATCH', '/me', { body: { name: name.input.value.trim() } }); await refreshMe(); toast('Name gespeichert.'); } catch (e) { name.setError(e.message); } }));
-  root.append(h('section', { class: 'card' }, h('h2', { text: 'Profil' }), h('dl', { class: 'kv' }, h('dt', { text: 'E-Mail-Adresse' }), h('dd', { text: u.email }), h('dt', { text: 'Rolle' }), h('dd', { text: ROLE_LABEL[role()] || role() }), h('dt', { text: 'Firma' }), h('dd', { text: m.memberships[0]?.name || '–' }), h('dt', { text: 'E-Mail bestätigt' }), h('dd', { text: u.emailVerified ? 'Ja' : 'Nein' })), name.el, nb));
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Profil' }), h('dl', { class: 'kv' }, h('dt', { text: 'E-Mail-Adresse' }), h('dd', { text: u.email }), h('dt', { text: 'Rolle' }), h('dd', { text: ROLE_LABEL[role()] || role() }), h('dt', { text: 'Firma' }), h('dd', { text: membership()?.name || '–' }), h('dt', { text: 'E-Mail bestätigt' }), h('dd', { text: u.emailVerified ? 'Ja' : 'Nein' })), name.el, nb));
+  if (can.manage) root.append(h('section', { class: 'card' }, h('h2', { text: 'Team' }), h('p', { text: 'Teammitglieder einladen, Rollen ändern und Zugänge entfernen.' }), h('a', { class: 'btn btn--secondary', href: '#/team', text: 'Team verwalten' })));
   /* Passwort */
   const cur = textField({ label: 'Aktuelles Passwort', type: 'password', autocomplete: 'current-password' });
   const nw = textField({ label: 'Neues Passwort', type: 'password', autocomplete: 'new-password', hint: 'Mindestens 10 Zeichen. Danach werden Ihre anderen Sitzungen beendet.' });
@@ -141,6 +154,23 @@ export function account(refreshMe, rerender) {
     }
   };
   renderMfa();
+  /* Produktinformationen (Double-Opt-In, unabhängig von Vertrags-E-Mails) */
+  const nlMail = textField({ label: 'E-Mail-Adresse für Produktinformationen', type: 'email', value: u.email, autocomplete: 'email', name: 'nl-email' });
+  const nlBox = h('input', { type: 'checkbox', id: 'nl-consent' }); const nlErr = h('p', { class: 'field__err', id: 'nl-consent-err', 'aria-live': 'polite' }); nlBox.setAttribute('aria-describedby', 'nl-consent-err');
+  const nlOut = h('div', { 'aria-live': 'polite' }); const nlBtn = button('Anmeldung anfordern', { variant: 'secondary', sm: true });
+  nlBtn.addEventListener('click', busy(nlBtn, async () => {
+    clear(nlOut); nlErr.textContent = '';
+    const v = nlMail.input.value.trim(); let bad = false;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) { nlMail.setError('Bitte geben Sie eine gültige E-Mail-Adresse an.'); bad = true; } else nlMail.setError('');
+    if (!nlBox.checked) { nlErr.textContent = 'Bitte stimmen Sie dem Erhalt von Produktinformationen ausdrücklich zu.'; bad = true; }
+    if (bad) { (nlMail.input.getAttribute('aria-invalid') === 'true' ? nlMail.input : nlBox).focus(); return; }
+    try { const r = await post('/newsletter/subscribe', { email: v, consent: true }); nlBox.checked = false; nlOut.append(banner('ok', h('p', { text: r.message || 'Bitte bestätigen Sie Ihre Anmeldung über den Link in der E-Mail.' }), h('p', { class: 'muted', text: 'Erst nach Ihrer Bestätigung erhalten Sie Produktinformationen.' }))); }
+    catch (e) { if (e instanceof ApiError && e.status === 422 && e.details?.fields?.consent) nlErr.textContent = e.message; else nlOut.append(errorBox(e)); }
+  }));
+  root.append(h('section', { class: 'card' }, h('h2', { text: 'Produktinformationen per E-Mail' }),
+    h('p', { text: 'Optional. Diese Einwilligung ist unabhängig von Ihrem Vertrag: Vertrags-, Sicherheits- und Systemnachrichten erhalten Sie in jedem Fall.' }), nlMail.el,
+    h('div', { class: 'field' }, h('label', { class: 'choice', for: 'nl-consent' }, nlBox, h('span', { text: 'Ich möchte Produktinformationen von Telvo per E-Mail erhalten und kann das jederzeit widerrufen.' })), nlErr),
+    nlBtn, nlOut, h('p', { class: 'muted', text: 'Sie erhalten zuerst eine Bestätigungs-E-Mail (Double-Opt-In). Abmelden können Sie sich jederzeit über den Abmeldelink am Ende jeder dieser E-Mails, ohne Anmeldung im Portal.' })));
   /* Sitzungen */
   const sh = h('div', null, loading()); root.append(h('section', { class: 'card' }, h('h2', { text: 'Aktive Sitzungen' }), sh));
   async function loadSessions() {
