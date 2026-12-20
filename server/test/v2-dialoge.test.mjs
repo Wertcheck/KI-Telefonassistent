@@ -131,6 +131,6 @@ test('V2-Läufe schützen V1: Cache-/Ausgabe-Trennung, Hash im Take, keine Verö
   const run = (...a) => spawnSync(process.execPath, [join(ROOT, 'scripts', 'audio-build.mjs'), '--scripts', 'v2', '--fake', ...a], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, TELVO_PUBLISH_V2: '' } });
   let r = run('--cache', 'prod', '--only', 'praxis', '--turns', '3'); assert.notEqual(r.status, 0); assert.match(r.stderr, /V2-Cache/);
   r = run('--cache', 'real', '--only', 'praxis', '--turns', '3'); assert.notEqual(r.status, 0); assert.match(r.stderr, /V2-Cache/);
-  for (const o of ['public/audio', './public/audio/', 'PUBLIC\\AUDIO']) { r = run('--out', o, '--only', 'praxis', '--turns', '3'); assert.notEqual(r.status, 0, o); assert.match(r.stderr, /public\/audio/); }
+  for (const o of ['public/audio', './public/audio/', ...(process.platform === 'win32' ? ['PUBLIC\\AUDIO'] : [])]) { r = run('--out', o, '--only', 'praxis', '--turns', '3'); assert.notEqual(r.status, 0, o); assert.match(r.stderr, /public\/audio/); }
   assert.ok(existsSync(join(V2, 'SHA256SUMS.txt')));
 });
