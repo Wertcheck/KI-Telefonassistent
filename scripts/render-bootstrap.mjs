@@ -58,7 +58,8 @@ export async function setupRoles(env, log = () => {}) {
     for (const [role, attrs] of ROLES) {
       const lit = admin.escapeLiteral(pw(env, role));
       await admin.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE ${role} ${attrs}; END IF; END $$`);
-      await admin.query(`ALTER ROLE ${role} ${attrs} PASSWORD ${lit} NOCREATEDB NOCREATEROLE`);
+      // nur das Passwort setzen: Attribute (NOCREATEDB/NOCREATEROLE …) darf der Nicht-Superuser von Render nicht ändern (PG16+: "permission denied to alter role"); beim Anlegen sind sie bereits per Voreinstellung aus
+      await admin.query(`ALTER ROLE ${role} PASSWORD ${lit}`);
     }
     // Der Render-Benutzer muss Mitglied von telvo_owner sein, um Datenbank/Schema zu übergeben (idempotent, Fehler „bereits Mitglied“ gibt es nicht).
     await admin.query('GRANT telvo_owner TO CURRENT_USER').catch((e) => log('hinweis: GRANT telvo_owner: ' + e.message));
