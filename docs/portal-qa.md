@@ -121,3 +121,6 @@ Niedrig
 
 ### Nicht getestet
 Firefox/Safari, echte Geräte, Screenreader, echtes Mail-/Zahlungs-/Telefonieverhalten, Rollen Administrator/Abrechnung im Browser, Rolle-/Mandantenwechsel-Dialog, Passwort-ändern/MFA-Deaktivierung in Runde 4 (unverändert, durch Regression 134 abgedeckt), `scripts/contrast.mjs`/`qa.mjs`/`qa-ci.mjs`/`qa-hero.mjs` (Playwright fehlt).
+
+### Abschlussverifikation nach Migration 0011 (a52e53c)
+Gegen frisch angelegte Dev-DB (Migrationen 0001–0011, signierter Mandantenkontext aktiv): `qa-portal-regression.mjs` 536/536 (4 Viewports × 134), `qa-portal-onboarding.mjs` live 209/0 und sandbox 204/0, `qa-portal-runde4.mjs` 78/0 – **nur mit `QA_PSQL`** (z. B. `QA_PSQL='wsl|-u|root|psql|-h|/tmp/telvo-pgtest|-p|5499|-U|postgres|-d|telvo_dev|-tAc'`); ohne die Variable wird der Zustand „fehlgeschlagen“ nicht erzwungen und die Rollen-Prüfung der Einrichtungsseite scheitert (2 Fehler, kein Produktfehler). Website: `qa-cdp.mjs` Produktion und Vorschau (`dist vorschau`) je „Keine Probleme“, `qa-wizard-cdp.mjs` 104/0, `qa-links.mjs` 305 Links ohne Fund, `test-model.mjs` 8/8. Nicht lauffähig (Playwright fehlt): `qa.mjs`, `qa-ci.mjs`, `qa-hero.mjs`, `contrast.mjs`.
