@@ -9,6 +9,9 @@ ALTER TABLE plans ADD COLUMN yearly_discount_pct int NOT NULL DEFAULT 15 CHECK (
                   ADD COLUMN price_confirmed boolean NOT NULL DEFAULT false;
 ALTER TABLE subscriptions ADD COLUMN billing_interval text NOT NULL DEFAULT 'monthly' CHECK (billing_interval IN ('monthly', 'yearly'));
 GRANT UPDATE (billing_interval) ON subscriptions TO telvo_app;
+-- Vertragsnachweis, den NUR der Betreiber setzt (operator_confirm_subscription bzw. spätere Zahlungsabgleiche mit dem Anbieter). Die Anwendungsrolle kann ihn weder setzen noch ändern;
+-- damit genügt eine per SQL gefälschte Abo-Zeile nicht für die Live-Schaltung.
+ALTER TABLE subscriptions ADD COLUMN operator_verified_at timestamptz;
 
 -- ── Rufnummern-Pool (vom Betreiber gepflegt; die Kunden-API hat keinen Direktzugriff) ──
 CREATE TABLE number_pool (
@@ -141,6 +144,7 @@ BEGIN
       WHEN 'failed'            THEN NEW.stage IN ('submitted', 'canceled')
       ELSE false END;
     IF NOT ok THEN RAISE EXCEPTION 'Ungültiger Auftragswechsel % -> %', OLD.stage, NEW.stage USING ERRCODE = 'TV001'; END IF;
+    IF NEW.stage IN ('activating', 'sandbox_complete') AND current_user <> 'telvo_owner' THEN RAISE EXCEPTION 'Freigabe nur über approve_provisioning()' USING ERRCODE = 'TV001'; END IF;
     IF NEW.stage = 'active' AND current_user <> 'telvo_owner' THEN RAISE EXCEPTION 'Aktivierung nur durch den Betreiber' USING ERRCODE = 'TV001'; END IF;
     IF NEW.stage IN ('activating', 'sandbox_complete') AND (NEW.approved_at IS NULL OR NEW.approved_by IS NULL) THEN RAISE EXCEPTION 'Ohne Kundenfreigabe nicht möglich' USING ERRCODE = 'TV001'; END IF;
     IF NEW.stage = 'activating' AND NEW.mode IS DISTINCT FROM 'live' THEN RAISE EXCEPTION 'Aktivierung nur im Live-Modus' USING ERRCODE = 'TV001'; END IF;
@@ -148,6 +152,8 @@ BEGIN
     IF NEW.stage = 'awaiting_approval' THEN NEW.approved_at := NULL; NEW.approved_by := NULL; END IF;   -- jede erneute Prüfung verlangt eine neue Freigabe
     IF NEW.stage IN ('active', 'sandbox_complete', 'canceled') THEN NEW.finished_at := now(); END IF;
   END IF;
+  IF current_user <> 'telvo_owner' AND (NEW.approved_at IS DISTINCT FROM OLD.approved_at OR NEW.approved_by IS DISTINCT FROM OLD.approved_by) AND NOT (NEW.approved_at IS NULL AND NEW.approved_by IS NULL) THEN RAISE EXCEPTION 'Freigabe nur über approve_provisioning()' USING ERRCODE = 'TV001'; END IF;
+  IF current_user <> 'telvo_owner' AND NEW.mode IS DISTINCT FROM OLD.mode AND OLD.stage NOT IN ('submitted', 'validating', 'provisioning', 'testing', 'blocked') THEN RAISE EXCEPTION 'Modus ist nach der Prüfung unveränderlich' USING ERRCODE = 'TV001'; END IF;
   IF (NEW.approved_at IS DISTINCT FROM OLD.approved_at OR NEW.approved_by IS DISTINCT FROM OLD.approved_by) AND OLD.approved_at IS NOT NULL AND NEW.stage = OLD.stage THEN
     RAISE EXCEPTION 'Freigabe ist unveränderlich' USING ERRCODE = 'TV001'; END IF;
   NEW.updated_at := now();
@@ -162,6 +168,7 @@ CREATE TRIGGER provisioning_jobs_guard BEFORE INSERT OR UPDATE ON provisioning_j
 CREATE FUNCTION claim_provisioning_job() RETURNS TABLE (job_id uuid, tenant_id uuid, stage text) LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE j provisioning_jobs;
 BEGIN
+  IF session_user = 'telvo_app' AND app_tenant() IS NOT NULL THEN RETURN; END IF;   -- nur der Worker (ohne Mandantenkontext); aus einem Kundenkontext werden keine fremden Aufträge sichtbar
   SELECT * INTO j FROM provisioning_jobs p WHERE p.stage IN ('submitted', 'validating', 'provisioning', 'testing', 'blocked')
      AND p.next_run_at <= now() AND (p.locked_until IS NULL OR p.locked_until < now()) ORDER BY p.next_run_at LIMIT 1 FOR UPDATE SKIP LOCKED;
   IF NOT FOUND THEN RETURN; END IF;
@@ -174,6 +181,7 @@ CREATE FUNCTION claim_pool_number() RETURNS TABLE (did_e164 text, provider text)
 DECLARE r number_pool;
 BEGIN
   IF app_tenant() IS NULL THEN RAISE EXCEPTION 'Kein Mandantenkontext' USING ERRCODE = 'TV001'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM provisioning_jobs WHERE tenant_id = app_tenant() AND stage IN ('validating', 'provisioning', 'testing', 'blocked', 'awaiting_approval', 'activating')) THEN RETURN; END IF;   -- Reservierung nur für einen laufenden Auftrag
   SELECT * INTO r FROM number_pool WHERE tenant_id = app_tenant() ORDER BY created_at LIMIT 1;
   IF NOT FOUND THEN
     SELECT * INTO r FROM number_pool WHERE status = 'frei' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
@@ -187,6 +195,7 @@ END $$;
 CREATE FUNCTION cancel_provisioning(p_tenant uuid, p_job uuid, p_actor text, p_note text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE j provisioning_jobs;
 BEGIN
+  IF session_user = 'telvo_app' AND p_tenant IS DISTINCT FROM app_tenant() THEN RAISE EXCEPTION 'Auftrag nicht gefunden' USING ERRCODE = 'TV002'; END IF;   -- die Anwendungsrolle darf nur im eigenen Mandantenkontext abbrechen
   PERFORM set_config('app.tenant_id', p_tenant::text, true);
   SELECT * INTO j FROM provisioning_jobs WHERE id = p_job AND tenant_id = p_tenant FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Auftrag nicht gefunden' USING ERRCODE = 'TV002'; END IF;
@@ -215,7 +224,7 @@ END $$;
 CREATE FUNCTION consume_handover(p_hash text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE m jsonb;
 BEGIN
-  UPDATE onboarding_handovers SET consumed_at = now() WHERE token_hash = p_hash AND consumed_at IS NULL AND expires_at > now() RETURNING model INTO m;
+  UPDATE onboarding_handovers h SET consumed_at = now(), model = '{}' FROM (SELECT token_hash, model FROM onboarding_handovers WHERE token_hash = p_hash AND consumed_at IS NULL AND expires_at > now() FOR UPDATE) o WHERE h.token_hash = o.token_hash RETURNING o.model INTO m;
   RETURN m;
 END $$;
 REVOKE ALL ON FUNCTION create_handover(text, jsonb), consume_handover(text) FROM PUBLIC;
@@ -282,7 +291,8 @@ BEGIN
   IF j.approved_at IS NULL OR j.approved_by IS NULL THEN RAISE EXCEPTION 'Kundenfreigabe fehlt' USING ERRCODE = 'TV001'; END IF;
   IF NOT EXISTS (SELECT 1 FROM provisioning_tests WHERE job_id = p_job AND ok) THEN RAISE EXCEPTION 'Kein bestandener Test' USING ERRCODE = 'TV001'; END IF;
   SELECT * INTO s FROM subscriptions WHERE tenant_id = j.tenant_id;
-  IF NOT FOUND OR s.status <> 'aktiv' OR s.simulated OR s.provider NOT IN ('checkout', 'manuell') THEN RAISE EXCEPTION 'Kein aktiver, nicht simulierter Vertrag' USING ERRCODE = 'TV001'; END IF;
+  IF NOT FOUND OR s.status <> 'aktiv' OR s.simulated OR s.provider NOT IN ('checkout', 'manuell') THEN RAISE EXCEPTION 'Kein aktiver, nicht simulierter Vertrag' USING ERRCODE = 'TV003'; END IF;
+  IF s.operator_verified_at IS NULL THEN RAISE EXCEPTION 'Vertrag vom Betreiber noch nicht bestätigt' USING ERRCODE = 'TV003'; END IF;
   SELECT * INTO np FROM number_pool WHERE tenant_id = j.tenant_id AND status IN ('reserviert', 'zugewiesen') ORDER BY created_at LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Keine reservierte Rufnummer' USING ERRCODE = 'TV001'; END IF;
   SELECT * INTO a FROM assistants WHERE id = j.assistant_id FOR UPDATE;
@@ -291,6 +301,7 @@ BEGIN
   IF m IS NULL OR a.active_version IS DISTINCT FROM j.config_version THEN RAISE EXCEPTION 'Veröffentlichte Version stimmt nicht mit dem Auftrag überein' USING ERRCODE = 'TV001'; END IF;
   UPDATE number_pool SET status = 'zugewiesen' WHERE did_e164 = np.did_e164;
   INSERT INTO phone_routes (tenant_id, did_e164, provider, status) VALUES (j.tenant_id, np.did_e164, np.provider, 'aktiv') ON CONFLICT (did_e164) DO UPDATE SET status = 'aktiv' WHERE phone_routes.tenant_id = j.tenant_id;
+  IF NOT EXISTS (SELECT 1 FROM phone_routes WHERE did_e164 = np.did_e164 AND tenant_id = j.tenant_id AND status = 'aktiv') THEN RAISE EXCEPTION 'Rufnummer ist bereits anderweitig belegt' USING ERRCODE = 'TV001'; END IF;
   INSERT INTO tenant_config (tenant_id, version, model) SELECT j.tenant_id, coalesce(max(version), 0) + 1, m FROM tenant_config;
   UPDATE assistants SET status = 'aktiv', updated_at = now() WHERE id = j.assistant_id;
   UPDATE activation_requests SET status = 'aktiviert' WHERE assistant_id = j.assistant_id AND status IN ('angefragt', 'in_bearbeitung');
@@ -308,6 +319,13 @@ BEGIN
   SELECT * INTO j FROM provisioning_jobs WHERE id = p_job FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
   PERFORM set_config('app.tenant_id', j.tenant_id::text, true);
+  IF p_code = 'wartet_auf_vertrag' THEN
+    UPDATE provisioning_jobs SET error_code = 'wartet_auf_vertrag', error_message = left(p_message, 500), locked_until = NULL, next_run_at = now() + interval '1 minute' WHERE id = p_job;
+    IF NOT EXISTS (SELECT 1 FROM provisioning_events WHERE job_id = p_job AND code = 'wartet_auf_vertrag' AND at > now() - interval '1 hour') THEN
+      INSERT INTO provisioning_events (tenant_id, job_id, stage, level, code, message) VALUES (j.tenant_id, p_job, 'activating', 'info', 'wartet_auf_vertrag', left(p_message, 500));
+    END IF;
+    RETURN;
+  END IF;
   UPDATE provisioning_jobs SET attempts = attempts + 1, error_code = left(p_code, 60), error_message = left(p_message, 500), locked_until = NULL,
     next_run_at = now() + (interval '1 minute' * power(2, least(attempts, 6))::int),
     stage = CASE WHEN attempts + 1 >= 5 AND stage = 'activating' THEN 'failed' ELSE stage END WHERE id = p_job;
@@ -347,4 +365,43 @@ BEGIN
   DELETE FROM tenants WHERE id = p_tenant;
   DELETE FROM users WHERE id = ANY (v_users);
   INSERT INTO operator_log (actor, action, detail) VALUES (p_actor, 'mandant.geloescht', jsonb_build_object('tenant', p_tenant, 'beantragt', v_req, 'konten', coalesce(array_length(v_users, 1), 0)));
+END $$;
+
+-- Kundenfreigabe: einziger Weg zu „activating“/„sandbox_complete“ für die Anwendungsrolle (prüft Mandant, Rolle, Zustand, Version, Test).
+CREATE FUNCTION approve_provisioning(p_job uuid, p_user uuid) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE j provisioning_jobs; a assistants; nxt text;
+BEGIN
+  IF app_tenant() IS NULL THEN RAISE EXCEPTION 'Kein Mandantenkontext' USING ERRCODE = 'TV001'; END IF;
+  SELECT * INTO j FROM provisioning_jobs WHERE id = p_job AND tenant_id = app_tenant() FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Auftrag nicht gefunden' USING ERRCODE = 'TV002'; END IF;
+  IF j.stage <> 'awaiting_approval' THEN RAISE EXCEPTION 'Keine Einrichtung zur Freigabe' USING ERRCODE = 'TV001'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM memberships WHERE tenant_id = j.tenant_id AND user_id = p_user AND role IN ('owner', 'admin')) THEN RAISE EXCEPTION 'Keine Berechtigung zur Freigabe' USING ERRCODE = 'TV001'; END IF;
+  SELECT * INTO a FROM assistants WHERE id = j.assistant_id FOR UPDATE;
+  IF a.active_version IS DISTINCT FROM j.config_version THEN RAISE EXCEPTION 'Konfiguration veraltet' USING ERRCODE = 'TV004'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM provisioning_tests WHERE job_id = p_job AND ok) THEN RAISE EXCEPTION 'Kein bestandener Test' USING ERRCODE = 'TV005'; END IF;
+  nxt := CASE WHEN j.mode = 'live' THEN 'activating' ELSE 'sandbox_complete' END;
+  UPDATE provisioning_jobs SET approved_at = now(), approved_by = p_user, stage = nxt, next_run_at = now(), locked_until = NULL WHERE id = p_job;
+  IF nxt = 'sandbox_complete' THEN   -- Testbetrieb endet ehrlich: nichts wird aktiv, der Assistent ist wieder „bereit“
+    UPDATE assistants SET status = 'bereit', updated_at = now() WHERE id = j.assistant_id AND status = 'aktivierung_angefragt';
+    UPDATE activation_requests SET status = 'abgelehnt' WHERE assistant_id = j.assistant_id AND status IN ('angefragt', 'in_bearbeitung');
+    UPDATE number_pool SET status = 'frei', tenant_id = NULL WHERE tenant_id = j.tenant_id AND status = 'reserviert';
+  END IF;
+  RETURN nxt;
+END $$;
+REVOKE ALL ON FUNCTION approve_provisioning(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION approve_provisioning(uuid, uuid) TO telvo_app;
+
+CREATE OR REPLACE FUNCTION operator_confirm_subscription(p_tenant uuid, p_actor text) RETURNS TABLE (plan_id text, status text) LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE s subscriptions;
+BEGIN
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  SELECT * INTO s FROM subscriptions WHERE tenant_id = p_tenant FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Kein Abonnement' USING ERRCODE = 'TV002'; END IF;
+  IF s.status = 'ausgewaehlt' THEN
+    UPDATE subscriptions SET status = 'aktiv', provider = 'manuell', simulated = false, period_start = now(), period_end = now() + interval '1 month', operator_verified_at = now() WHERE id = s.id;
+  ELSIF s.status = 'aktiv' AND NOT s.simulated AND s.provider IN ('checkout', 'manuell') AND s.operator_verified_at IS NULL THEN   -- Zahlung per Anbieter eingegangen: Betreiber bestätigt nach Abgleich
+    UPDATE subscriptions SET operator_verified_at = now() WHERE id = s.id;
+  ELSE RAISE EXCEPTION 'Abonnement kann nicht bestätigt werden (Status %)', s.status USING ERRCODE = 'TV001'; END IF;
+  INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (p_tenant, p_actor, 'abo.vertrag_bestaetigt', jsonb_build_object('plan', s.plan_id));
+  RETURN QUERY SELECT s.plan_id, 'aktiv'::text;
 END $$;

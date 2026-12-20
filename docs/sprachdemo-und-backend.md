@@ -37,7 +37,7 @@ Offizielle OpenAI-Seiten waren in dieser Sitzung **nicht lesbar** (Host nicht fr
 
 Gemeinsames Datenmodell: `src/js/telvo-model.js`, Schema **v2** (`schemaVersion`).
 
-- `POST /api/v1/onboarding` – Einrichtungspaket (multipart: `paket` ZIP, `konfiguration` JSON). Entspricht dem vorhandenen `onboarding.transport: 'endpoint'`. Server muss Typ, Größe, Anzahl und Dateiinhalt prüfen und Dateien isoliert pro Mandant speichern.
+- Das frühere ZIP-Einrichtungspaket (`POST /api/v1/onboarding`) entfällt; Übergabe und Einrichtung laufen über das Portal (siehe `docs/onboarding-prozess.md`).
 - `POST /api/v1/advisor/sessions` – Beratungssitzung anlegen (Modell v2 als Ausgangsstand).
 - `POST /api/v1/advisor/sessions/{id}/messages` – Nutzereingabe; Antwort: Rückfrage **und/oder** `patch`.
 - `patch` = Liste von `{ path, wert, grund }`, nur Pfade aus `PATCH_PATHS`. Das Frontend zeigt sie mit `reviewPatch`, wendet sie erst nach Bestätigung mit `applyPatch` an. **Kritische Pfade** (Eskalation, Aufzeichnung, Rufnummer) brauchen eine einzelne ausdrückliche Bestätigung.

@@ -50,3 +50,19 @@ Schutzmechanismen: ein offener Auftrag je Assistent (Unique-Index) → keine dop
 | Dokumente, Wissensbasis, Aufträge, Verlauf, Tests | bis zur Mandantenlöschung (14 Tage Karenz, dann vollständig inkl. Konten und Mails) |
 | Einwilligungsnachweise (`marketing_consents`) | bleiben bei Mandantenlöschung bestehen – **Dauer rechtlich zu klären** |
 | Betreiberprotokoll (Löschnachweis) | dauerhaft, enthält nur IDs |
+
+## Ergebnis der unabhängigen Prüfung (read-only QA-Agent) und Umgang
+| Fund | Schwere | Behandlung |
+|---|---|---|
+| H1 Selbstaktivierung per SQL (Abo-Zeile, Freigabe und Modus waren für `telvo_app` beschreibbar) | hoch | **Behoben:** Freigabe nur über `approve_provisioning()` (prüft Mandant, Rolle Inhaber/Admin, Zustand, Version, Test); Trigger verbietet `telvo_app` die Stufen `activating`/`sandbox_complete`, Änderungen an `approved_*` und am Modus nach der Prüfung; `operator_activate_job` verlangt zusätzlich `subscriptions.operator_verified_at` – ein Nachweis, den **nur der Betreiber** setzen kann (nach Abgleich mit dem Zahlungsanbieter). Test „Angriff per SQL“. |
+| H2 Fremde Aufträge ermitteln/abbrechen | hoch | **Behoben:** `cancel_provisioning` nur im eigenen Mandantenkontext, `claim_provisioning_job` liefert aus einem Kundenkontext nichts. |
+| M1 Sandbox-Abschluss = Sackgasse | mittel | Behoben: Assistent wieder „bereit“, Anfrage abgelehnt, Neustart möglich. |
+| M2 Testdetails „[object Object]“ | mittel | Behoben (lesbarer Text). |
+| M3 Freigabe ohne Vertrag → Auftrag scheitert | mittel | Behoben: Auftrag **wartet** sichtbar („Wartet auf den Vertrag“), zählt nicht als Fehlversuch. |
+| M4 Pool-Reservierung ohne Auftrag; Route-Squatting | mittel | Behoben: Reservierung nur mit laufendem Auftrag; Aktivierung bricht hart ab, wenn die Nummer anderweitig belegt ist. |
+| M5 Rollback lässt Auftrag stehen | mittel | Behoben (Auftrag wird abgebrochen). |
+| M6 Intervallwechsel nach Zahlung | mittel | Behoben: 409; Periodenende bei Jahrestarif = 1 Jahr. **Offen:** Webhook prüft Betrag/Intervall nicht (erst mit echtem Anbieter prüfbar). |
+| M7 Dokument-Limits parallel umgehbar | mittel | Behoben (Zeilensperre, Test mit 24 parallelen Uploads → 10). |
+| N1/N3/N10 | niedrig | Handover-Modell wird beim Einlösen gelöscht; Dateinamen ohne Bidi-/Trennzeichen; veraltete ZIP-Doku entfernt. |
+| N2, N4–N9 | niedrig | **Bewusst offen:** globale Handover-Obergrenze (Bot-Schutz/IP-Limit mildern), Inhaltsprüfung nur per Magic Bytes (kein Parsen), `users` lesbar (bestehendes Login-Design), Test = Selbsttest/Simulation (echter Testanruf nicht freigegeben), Dev-Endpunkte nur bei `TELVO_ENV` local/test, Bot-Zähler je Prozess. |
+**Vertrauensmodell:** Die automatische Aktivierung ist nur so vertrauenswürdig wie der Betreiber-Nachweis des Vertrags. Bis ein Zahlungsabgleich mit dem Anbieter besteht (benötigt Anbieterzugang), bestätigt der Betreiber den Vertrag je Kunde mit `scripts/operator.mjs confirm-subscription`.

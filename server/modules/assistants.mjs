@@ -132,6 +132,10 @@ export function createAssistants({ db, audit }) {
           [id, next, JSON.stringify(src.model), `Rollback auf Version ${src.version}`, userId]);
         await c.query(`UPDATE assistant_configs SET version = $2 WHERE assistant_id = $1 AND state = 'draft'`, [id, next + 1]);
         await c.query('UPDATE assistants SET active_version = $2, updated_at = now() WHERE id = $1', [id, next]);
+        if (a.status === 'aktivierung_angefragt') {   // wie bei der Veröffentlichung: der laufende Auftrag gehört zur alten Version
+          await c.query(`SELECT cancel_provisioning(app_tenant(), id, $2, 'Konfiguration zurückgesetzt – bitte Einrichtung erneut starten.') FROM provisioning_jobs WHERE assistant_id = $1 AND stage NOT IN ('active','sandbox_complete','canceled')`, [id, `user:${userId}`]);
+          await c.query(`UPDATE assistants SET status = 'bereit' WHERE id = $1 AND status = 'aktivierung_angefragt'`, [id]);
+        }
         if (a.status === 'aktiv' || a.status === 'pausiert') await syncVoice(c, src.model);
         await c.query(`INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'konfiguration.rollback', $2)`, [`user:${userId}`, JSON.stringify({ assistant: id, von: a.active_version, auf: src.version, neu: next })]);
         return { version: next };

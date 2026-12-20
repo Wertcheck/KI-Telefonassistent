@@ -36,7 +36,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
     mode: j.mode, simulated: j.mode !== 'live', attempts: j.attempts, error: j.error_code ? { code: j.error_code, message: j.error_message } : null,
     telephony: j.telephony && Object.keys(j.telephony).length ? { provider: j.telephony.provider, sandbox: Boolean(j.telephony.sandbox), variant: j.telephony.variant, didE164: j.telephony.didE164 || null, forwardingTarget: j.telephony.forwardingTarget || null, note: j.telephony.note || '' } : null,
     approvedAt: j.approved_at, createdAt: j.created_at, updatedAt: j.updated_at, finishedAt: j.finished_at,
-    tests: tests.map((t) => ({ id: t.id, kind: t.kind, ok: t.ok, simulated: t.simulated, summary: t.summary, createdAt: t.created_at })),
+    tests: tests.map((t) => ({ id: t.id, kind: t.kind, ok: t.ok, simulated: t.simulated, summary: t.summary, text: testText(t.summary), createdAt: t.created_at })),
   });
   const openJob = async (c, assistantId, lock = false) => (await c.query(`SELECT * FROM provisioning_jobs WHERE assistant_id = $1 AND stage = ANY($2)${lock ? ' FOR UPDATE' : ''}`, [assistantId, OPEN])).rows[0];
   const mustAssistant = async (c, id, lock = false) => { const a = (await c.query(`SELECT * FROM assistants WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id])).rows[0]; if (!a) throw new ApiError(404, 'nicht_gefunden', 'Assistent nicht gefunden.'); return a; };
@@ -44,6 +44,8 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
   const mail = async (j, template, data = {}) => { try { const to = await requesterMail(j.requested_by); if (to) await notify.send({ template, to, userId: j.requested_by, tenantId: j.tenant_id, data }); } catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); } };
 
   /** Selbsttest: prüft, was ohne echten Anruf prüfbar ist. Kennzeichnet sich als Simulation (kein echter Anruf). */
+  /** Lesbare Zusammenfassung eines Testergebnisses (jsonb → Text). */
+  const testText = (s) => { if (!s || typeof s !== 'object') return typeof s === 'string' ? s : ''; const ch = Array.isArray(s.checks) ? s.checks : []; return [s.note, ch.length ? `${ch.filter((x) => x.ok).length} von ${ch.length} Prüfungen bestanden${ch.some((x) => !x.ok) ? ': ' + ch.filter((x) => !x.ok).map((x) => x.detail).join(' ') : '.'}` : ''].filter(Boolean).join(' '); };
   function selfTest(model, tenantName, snapshot, tele) {
     const checks = []; const add = (id, ok, detail) => checks.push({ id, ok: Boolean(ok), detail });
     const v = validateModel(model); add('konfiguration', v.ok, v.ok ? 'Alle Pflichtangaben sind vollständig.' : `${Object.keys(v.errors).length} Angaben fehlen.`);
@@ -166,8 +168,9 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
         const row = await T(j.tenant_id, async (c) => (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [j.job_id])).rows[0]);
         await mail(row, 'assistant_activated', { assistant: await assistantName(j.tenant_id, j.assistant_id) });
       } catch (e) {
-        const msg = e.code === 'TV001' ? e.message : 'Technischer Fehler bei der Aktivierung.';
-        await operatorDb.system((c) => c.query('SELECT operator_job_fail($1, $2, $3, $4)', [j.job_id, e.code === 'TV001' ? 'voraussetzung' : 'aktivierung', msg, 'worker:provisioner'])).catch(() => {});
+        const wait = e.code === 'TV003';   // Vertrag fehlt / noch nicht bestätigt: kein Fehlschlag, der Auftrag wartet sichtbar
+        const msg = wait ? `Wartet auf den Vertrag: ${e.message}.` : e.code === 'TV001' ? e.message : 'Technischer Fehler bei der Aktivierung.';
+        await operatorDb.system((c) => c.query('SELECT operator_job_fail($1, $2, $3, $4)', [j.job_id, wait ? 'wartet_auf_vertrag' : e.code === 'TV001' ? 'voraussetzung' : 'aktivierung', msg, 'worker:provisioner'])).catch(() => {});
       }
     }
     return { processed: n };
@@ -264,7 +267,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
         if (job.config_version !== a.active_version) throw new ApiError(409, 'veraltet', 'Die Konfiguration wurde seit dem Test geändert. Bitte starten Sie die Einrichtung erneut.');
         if (!(await c.query('SELECT 1 FROM provisioning_tests WHERE job_id = $1 AND ok LIMIT 1', [job.id])).rows[0]) throw new ApiError(409, 'kein_test', 'Es gibt noch keinen bestandenen Test.');
         const live = job.mode === 'live';
-        await c.query(`UPDATE provisioning_jobs SET approved_at = now(), approved_by = $2, stage = $3, next_run_at = now(), locked_until = NULL WHERE id = $1`, [job.id, userId, live ? 'activating' : 'sandbox_complete']);
+        await c.query('SELECT approve_provisioning($1, $2)', [job.id, userId]);   // einziger Weg zur Freigabe: die Datenbank prüft Mandant, Rolle, Version und Test erneut
         await ev(c, job, 'info', 'freigegeben', live ? 'Freigabe erteilt. Die Aktivierung wird ausgeführt, sobald alle Live-Voraussetzungen erfüllt sind.' : 'Freigabe erteilt – SANDBOX: Der Assistent wird nicht aktiviert.', 'awaiting_approval');
         await c.query(`INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'einrichtung.freigegeben', $2)`, [`user:${userId}`, JSON.stringify({ assistant: assistantId, version: job.config_version, job: job.id, mode: job.mode })]);
         return { live, job: jobView((await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [job.id])).rows[0]), requestedBy: job.requested_by, name: a.name };

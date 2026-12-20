@@ -10,7 +10,7 @@ const LOCKED_STAGES = ['provisioning', 'testing', 'awaiting_approval', 'activati
 export function createDocuments({ db, audit }) {
   const T = (tid, fn) => db.withTenant(tid, fn);
   const view = (d) => ({ id: d.id, filename: d.filename, ext: d.ext, sizeBytes: d.size_bytes, status: d.status, textChars: d.text_chars, note: d.note, createdAt: d.created_at });
-  const cleanName = (n) => String(n || '').replace(/[\\/]/g, '_').replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').replace(/^\.+/, '').trim().slice(0, 150);
+  const cleanName = (n) => String(n || '').replace(/[\\/]/g, '_').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff<>:"'`|?*]/g, '').replace(/^\.+/, '').trim().slice(0, 150);
   function inspect(ext, buf) {
     if (ext === 'pdf' && buf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new ApiError(422, 'dateiinhalt', 'Die Datei ist kein gültiges PDF.');
     if (ext === 'docx' && !(buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04)) throw new ApiError(422, 'dateiinhalt', 'Die Datei ist kein gültiges DOCX.');
@@ -27,7 +27,7 @@ export function createDocuments({ db, audit }) {
       inspect(ext, buffer);
       const sha = createHash('sha256').update(buffer).digest('hex');
       return T(tenantId, async (c) => {
-        const a = (await c.query('SELECT id FROM assistants WHERE id = $1', [assistantId])).rows[0]; if (!a) throw new ApiError(404, 'nicht_gefunden', 'Assistent nicht gefunden.');
+        const a = (await c.query('SELECT id FROM assistants WHERE id = $1 FOR UPDATE', [assistantId])).rows[0]; if (!a) throw new ApiError(404, 'nicht_gefunden', 'Assistent nicht gefunden.');   // Sperre: parallele Uploads werden nacheinander gegen die Limits geprüft
         const job = (await c.query(`SELECT stage FROM provisioning_jobs WHERE assistant_id = $1 AND stage = ANY($2)`, [assistantId, LOCKED_STAGES])).rows[0];
         if (job) throw new ApiError(409, 'gesperrt', 'Während der laufenden Einrichtung können keine Dokumente geändert werden. Brechen Sie die Einrichtung ab, um Dokumente zu ändern.');
         const t = (await c.query('SELECT count(*)::int AS n, coalesce(sum(size_bytes), 0)::bigint AS s FROM assistant_documents WHERE assistant_id = $1', [assistantId])).rows[0];

@@ -29,6 +29,7 @@ export function createBilling({ db, config, notify, audit, payment }) {
       if (!plan.selectable) throw new ApiError(409, 'nur_auf_anfrage', 'Dieser Tarif wird individuell angeboten. Bitte nehmen Sie Kontakt auf.');
       const out = await T(tenantId, async (c) => {
         const s = (await c.query('SELECT * FROM subscriptions FOR UPDATE')).rows[0];
+        if (s && s.billing_interval !== interval && !['ausgewaehlt', 'zahlungsproblem', 'beendet'].includes(s.status)) throw new ApiError(409, 'intervall_fest', 'Das Zahlungsintervall eines bezahlten Tarifs kann erst zur Verlängerung geändert werden. Bitte wenden Sie sich an den Support.');
         const mock = config.paymentDriver === 'mock';
         if (!s) {
           const st = mock ? 'aktiv' : 'ausgewaehlt';
@@ -100,14 +101,14 @@ export function createBilling({ db, config, notify, audit, payment }) {
         switch (type) {
           case 'payment_succeeded':
             if (!['ausgewaehlt', 'zahlungsproblem', 'aktiv'].includes(s.status) || s.provider === 'none') return ignore();   // ohne Anbieter/Vertrag kein Zahlungsereignis
-            await set('aktiv', ", period_start=now(), period_end=now() + interval '1 month'"); return { applied: true, status: 'aktiv' };
+            await set('aktiv', ", period_start=now(), period_end=now() + CASE WHEN billing_interval = 'yearly' THEN interval '1 year' ELSE interval '1 month' END"); return { applied: true, status: 'aktiv' };
           case 'payment_failed':
             if (s.status !== 'aktiv') return ignore();
             await set('zahlungsproblem'); return { applied: true, status: 'zahlungsproblem' };
           case 'period_renewed':
             if (s.status !== 'aktiv') return ignore();
             if (s.pending_plan_id) { const p = (await c.query('SELECT version FROM plans WHERE id=$1', [s.pending_plan_id])).rows[0]; await c.query('UPDATE subscriptions SET plan_id=pending_plan_id, plan_version=$2, pending_plan_id=NULL WHERE id=$1', [s.id, p.version]); }
-            await c.query("UPDATE subscriptions SET period_start=now(), period_end=now() + interval '1 month' WHERE id=$1", [s.id]); return { applied: true, status: 'aktiv' };
+            await c.query("UPDATE subscriptions SET period_start=now(), period_end=now() + CASE WHEN billing_interval = 'yearly' THEN interval '1 year' ELSE interval '1 month' END WHERE id=$1", [s.id]); return { applied: true, status: 'aktiv' };
           case 'period_ended':
             if (s.status !== 'gekuendigt') return ignore();
             await set('beendet'); return { applied: true, status: 'beendet' };

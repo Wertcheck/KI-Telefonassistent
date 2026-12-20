@@ -278,7 +278,7 @@ test('Aktivierungs-Gate der Datenbank: jede fehlende Voraussetzung verhindert di
   // (b) simulierter Vertrag (Mock-Zahlung) genügt nicht
   await owner("UPDATE subscriptions SET status = 'aktiv', provider = 'mock', simulated = true, period_end = now() + interval '1 month' WHERE tenant_id = $1", [u.tenantId]); assert.match(await run(jobId), /Vertrag/);
   // (c) echter Vertrag, aber kein bestandener Test
-  await owner("UPDATE subscriptions SET provider = 'manuell', simulated = false WHERE tenant_id = $1", [u.tenantId]);
+  await owner("UPDATE subscriptions SET provider = 'manuell', simulated = false, operator_verified_at = now() WHERE tenant_id = $1", [u.tenantId]);
   await owner("UPDATE provisioning_tests SET ok = false WHERE job_id = $1", [jobId]).catch(() => {});
   // (d) Nummer entzogen
   await owner("UPDATE number_pool SET status = 'frei', tenant_id = NULL WHERE tenant_id = $1", [u.tenantId]); assert.match(await run(jobId), /Rufnummer|Test/);
@@ -333,4 +333,52 @@ test('Mandantenlöschung nach Karenz entfernt Mandantendaten, Dokumente, Aufträ
   assert.equal((await owner("SELECT count(*)::int AS n FROM email_outbox WHERE lower(to_email) = 'erase1@example.test'")).rows[0].n, 0, 'Mails gelöscht');
   assert.equal((await owner('SELECT count(*)::int AS n FROM number_pool WHERE tenant_id = $1', [u.tenantId])).rows[0].n, 0);
   assert.ok((await owner("SELECT 1 FROM operator_log WHERE action = 'mandant.geloescht'")).rows.length >= 1, 'Löschnachweis im Betreiberprotokoll');
+});
+
+test('Angriff per SQL (Rolle telvo_app, eigener Mandant): Selbstfreigabe, Fälschen von Vertrag/Modus, fremde Aufträge, Pool – alles abgewiesen', { skip }, async () => {
+  const S = await stack({ TELVO_TELEPHONY_DRIVER: 'sandbox' }); const a = await S.user('att1@example.test'); const v = await S.user('att2@example.test'); await S.ready(a); await S.ready(v);
+  for (const x of [a, v]) { await x.c.post(`/assistants/${x.a}/onboarding/submit`); await S.acc.provisioning.tick(); await S.acc.provisioning.tick(); await S.acc.provisioning.tick(); }
+  assert.equal((await onb(a)).job.stage, 'awaiting_approval');
+  const jobA = (await onb(a)).job.id, jobV = (await onb(v)).job.id;
+  const bad = (sql, p) => assert.rejects(asApp(a.tenantId, sql, p), `abgewiesen: ${sql.slice(0, 60)}`);
+  await bad("UPDATE provisioning_jobs SET mode = 'live' WHERE id = $1", [jobA]);                                   // Modus nach der Prüfung unveränderlich
+  await bad("UPDATE provisioning_jobs SET stage = 'activating', approved_at = now(), approved_by = $2 WHERE id = $1", [jobA, a.userId]);   // Selbstfreigabe
+  await bad("UPDATE provisioning_jobs SET stage = 'sandbox_complete', approved_at = now(), approved_by = $2 WHERE id = $1", [jobA, a.userId]);
+  await bad("UPDATE provisioning_jobs SET approved_at = now(), approved_by = $2 WHERE id = $1", [jobA, a.userId]);
+  await bad("UPDATE subscriptions SET operator_verified_at = now()");                                              // Betreibernachweis nicht setzbar
+  await bad("SELECT operator_confirm_subscription($1, 'x')", [a.tenantId]);
+  // fremder Mandant: Abbruch/Freigabe/Claim
+  await bad("SELECT cancel_provisioning($1, $2, 'x', 'x')", [v.tenantId, jobV]);
+  assert.equal((await asApp(a.tenantId, 'SELECT count(*)::int AS n FROM claim_provisioning_job()')).rows[0].n, 0, 'kein Claim aus Kundenkontext');
+  await bad("SELECT approve_provisioning($1, $2)", [jobV, a.userId]);
+  assert.equal((await onb(v)).job.stage, 'awaiting_approval', 'Opferauftrag unberührt');
+  // Pool: ohne offenen Auftrag keine Reservierung
+  const w = await S.user('att3@example.test');
+  assert.equal((await asApp(w.tenantId, 'SELECT count(*)::int AS n FROM claim_pool_number()')).rows[0].n, 0);
+  // Fälschung von Vertrag + Freigabe über legitime Funktion: Live-Aktivierung scheitert trotzdem (kein Betreibernachweis)
+  await asApp(a.tenantId, "UPDATE subscriptions SET status='aktiv', provider='checkout', simulated=false, provider_ref='x', period_start=now(), period_end=now()+interval '1 month'");
+  assert.equal((await owner("SELECT count(*)::int AS n FROM subscriptions WHERE tenant_id=$1 AND operator_verified_at IS NOT NULL", [a.tenantId])).rows[0].n, 0);
+  // legitime Freigabe im Sandbox-Modus: Assistent wird wieder „bereit“ (keine Sackgasse), nichts wird aktiv
+  assert.equal((await a.c.post(`/assistants/${a.a}/onboarding/approve`, { confirm: true, password: PW })).status, 200);
+  const st = await onb(a); assert.equal(st.job.stage, 'sandbox_complete'); assert.equal(st.assistant.status, 'bereit');
+  assert.equal((await owner("SELECT count(*)::int AS n FROM activation_requests WHERE tenant_id=$1 AND status IN ('angefragt','in_bearbeitung')", [a.tenantId])).rows[0].n, 0);
+  assert.equal((await a.c.post(`/assistants/${a.a}/onboarding/submit`)).status, 202, 'Neustart nach Testbetrieb möglich');
+});
+
+test('Live: Aktivierung verlangt Betreibernachweis des Vertrags; fehlender Vertrag lässt den Auftrag warten statt scheitern; Dokument-Limits halten bei Parallelität; Intervall fest', { skip }, async () => {
+  const S = await stack({ TELVO_TELEPHONY_DRIVER: 'test-live' }); const u = await S.user('wait1@example.test'); await S.ready(u); await pool(S, u);
+  await u.c.post(`/assistants/${u.a}/onboarding/submit`); for (let i = 0; i < 3; i++) await S.acc.provisioning.tick();
+  assert.equal((await u.c.post(`/assistants/${u.a}/onboarding/approve`, { confirm: true, password: PW })).status, 200);
+  await asApp(u.tenantId, "UPDATE subscriptions SET status='aktiv', provider='checkout', simulated=false, provider_ref='y', period_start=now(), period_end=now()+interval '1 month'");
+  for (let i = 0; i < 7; i++) { await S.acc.provisioning.activationTick(); await owner("UPDATE provisioning_jobs SET next_run_at = now(), locked_until = NULL WHERE tenant_id = $1", [u.tenantId]); }
+  let st = await onb(u); assert.equal(st.job.stage, 'activating', 'wartet, scheitert nicht'); assert.equal(st.job.attempts, 0); assert.match(st.job.error?.message || '', /Wartet auf den Vertrag/);
+  assert.equal((await u.c.post('/dev/operator/confirm-subscription')).status, 200);   // Betreiber bestätigt nach Abgleich mit dem Anbieter
+  await S.acc.provisioning.activationTick(); st = await onb(u); assert.equal(st.job.stage, 'active');
+  // Intervall eines bezahlten Tarifs ist fest
+  const sub = (await u.c.get('/billing/subscription')).body; const cur = sub.subscription?.billingInterval || sub.billingInterval;
+  const r = await u.c.post('/billing/subscription', { planId: (sub.subscription || sub).planId, interval: cur === 'yearly' ? 'monthly' : 'yearly' }); assert.equal(r.status, 409);
+  // Dokument-Limits unter Parallelität
+  const w = await S.user('docs1@example.test'); await S.ready(w);
+  const rs = await Promise.all(Array.from({ length: 24 }, (_, i) => w.c.upload(`/assistants/${w.a}/documents?name=d${i}.txt`, Buffer.from(`Inhalt ${i}`))));
+  assert.equal(rs.filter((x) => x.status === 201).length, 10); assert.equal((await owner('SELECT count(*)::int AS n FROM assistant_documents WHERE tenant_id=$1', [w.tenantId])).rows[0].n, 10);
 });

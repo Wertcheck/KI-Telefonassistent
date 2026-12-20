@@ -132,7 +132,7 @@ export function einrichtung() {
     /* Tests */
     if (job?.tests?.length) f.append(h('section', { class: 'card', 'aria-labelledby': 'onb-tests' }, h('h2', { id: 'onb-tests', text: 'Testergebnisse' }),
       h('ul', { class: 'gates' }, job.tests.map((t) => h('li', { class: t.ok ? 'is-ok' : 'is-open' }, h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon(t.ok ? 'check' : 'alert')),
-        h('div', null, h('strong', null, testName(t.kind), h('span', { class: 'sr', text: t.ok ? ' – bestanden' : ' – nicht bestanden' }), ' ', t.simulated && h('span', { class: 'pill', text: 'simuliert' })), h('p', { class: 'muted', text: t.summary || '' })))))));
+        h('div', null, h('strong', null, testName(t.kind), h('span', { class: 'sr', text: t.ok ? ' – bestanden' : ' – nicht bestanden' }), ' ', t.simulated && h('span', { class: 'pill', text: 'simuliert' })), h('p', { class: 'muted', text: t.text || '' })))))));
 
     /* Telefonie */
     const tel = job?.telephony;
@@ -161,7 +161,7 @@ export function einrichtung() {
         : h('p', { class: 'muted', text: 'Noch keine Einträge. Der Verlauf erscheint nach dem Start der Einrichtung.' })));
   }
 
-  const testName = (k) => ({ selbsttest: 'Automatischer Selbsttest', testgespraech_simuliert: 'Simuliertes Testgespräch', telefonie: 'Telefonie-Prüfung' }[k] || k);
+  const testName = (k) => ({ selbsttest: 'Automatischer Selbsttest', testgespraech_simuliert: 'Simuliertes Testgespräch', telefonie: 'Telefonie-Prüfung', testanruf_echt: 'Echter Testanruf' }[k] || k);
 
   /* Testgespräch */
   const scriptBox = h('div', { class: 'preview', 'aria-live': 'polite' });
