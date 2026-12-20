@@ -73,7 +73,7 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       let user;
       try {
         user = await db.system(async (c) => (await c.query(
-          `INSERT INTO users (email, display_name, pw_hash, terms_version, terms_accepted_at) VALUES ($1,$2,$3,$4, now()) RETURNING id`, [email, cleanName(name), pwHash, TERMS_VERSION])).rows[0]);
+          `INSERT INTO users (email, display_name, pw_hash, terms_version, terms_accepted_at, terms_operator_ref) VALUES ($1,$2,$3,$4, now(), $5) RETURNING id`, [email, cleanName(name), pwHash, TERMS_VERSION, config.operator.ref])).rows[0]);
       } catch (e) { if (e.code === '23505') return { ok: true }; throw e; }   // paralleler Doppelversand
       const model = initialModel(draft, { email, name: cleanName(name), company: cleanName(company).slice(0, 200) || '' });
       const ids = await db.withUser(user.id, async (c) => (await c.query('SELECT * FROM register_account($1,$2,$3)', [user.id, model.unternehmen.name || company || email, JSON.stringify(model)])).rows[0]);
@@ -169,6 +169,11 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       await auditUser(uid, 'passwort.zurueckgesetzt');
       await notify.send({ template: 'password_changed', to: u.email, userId: uid });
       return { ok: true };
+    },
+    /** Erneute Passwortbestätigung für sensible Aktionen (z. B. Löschantrag). Zählt als Fehlversuch bei falschem Passwort. */
+    async confirmPassword(userId, password) {
+      const u = await getUser(userId); if (!u) throw new ApiError(401, 'nicht_angemeldet', 'Bitte melden Sie sich an.');
+      if (!(await verifyPassword(String(password || ''), u.pw_hash))) { await recordFailure(u); throw new ApiError(403, 'passwort', 'Das Passwort ist nicht korrekt.'); }
     },
     async changePassword(userId, sessionId, current, next) {
       const u = await getUser(userId);

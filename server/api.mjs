@@ -14,7 +14,7 @@ const ROLES = {
 };
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})';
 
-export function createApi({ config, identity, assistants, billing, team, notify, audit, limiter, logger, openapi }) {
+export function createApi({ config, identity, assistants, billing, payment, botcheck, team, operator, notify, audit, limiter, logger, openapi }) {
   const secureCookie = config.production || config.cookieSecure;
   const cookieHeader = (token, maxAgeSec) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
   const parseCookies = (h) => Object.fromEntries(String(h || '').split(';').map((s) => s.trim().split(/=(.*)/s).slice(0, 2)).filter((a) => a[0]));
@@ -38,6 +38,9 @@ export function createApi({ config, identity, assistants, billing, team, notify,
   });
   const scale = config.accountLimitScale || 1;
   const rate = (key, limit, windowMs) => { const r = limiter.hit(String(key).slice(0, 160), limit * scale, windowMs); if (!r.ok) throw new ApiError(429, 'zu_viele_anfragen', 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.', { retryAfterSec: r.retryAfterSec }); };
+  const readRaw = (req, max) => new Promise((resolve, reject) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > max) { reject(new ApiError(413, 'zu_gross', 'Anfrage zu groß.')); req.resume(); } else ch.push(c); }); req.on('end', () => resolve(Buffer.concat(ch).toString('utf8'))); req.on('error', reject); });
+  /** Bot-Schutz: Honeypot → stille Scheinantwort (der Bot erfährt nichts); fehlendes/ungültiges Token → 400. */
+  const bot = async (b, ip) => { const v = await botcheck.check({ hp: b.website, bt: b.bt, captcha: b.captcha, ip }); if (v === 'invalid') throw new ApiError(400, 'botcheck', 'Bitte laden Sie das Formular neu und versuchen Sie es erneut.'); return v === 'honeypot'; };
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
   async function authenticate(req) {
@@ -77,8 +80,10 @@ export function createApi({ config, identity, assistants, billing, team, notify,
       const ip = clientIp(req);
       // Nur lokale Entwicklung (TELVO_DEV_OUTBOX=1, env local/test): Mail-Ausgang einsehen, da kein Mailversand angebunden ist. In Produktion nicht verfügbar.
       if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20, reveal: true }) }); return true; }
+      if (r === '/botcheck' && method === 'GET') { send(req, res, 200, botcheck.issue()); return true; }
       if (r === '/auth/register' && method === 'POST') {
         rate('reg:' + ip, 5, 3600e3); const b = await readJson(req);
+        if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true; }
         rate('regmail:' + normEmail(b.email), 3, 3600e3);
         await identity.register({ email: str(b.email, 254), password: str(b.password, 300), name: str(b.name, 200), company: str(b.company, 200), acceptTerms: b.acceptTerms, marketingConsent: b.marketingConsent === true, draft: b.draft && typeof b.draft === 'object' ? b.draft : null, ip, ua: req.headers['user-agent'] });
         send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true;
@@ -91,11 +96,11 @@ export function createApi({ config, identity, assistants, billing, team, notify,
         send(req, res, 200, body, { 'set-cookie': setSession(res, out) }); return true;
       }
       if (r === '/auth/verify-email' && method === 'POST') { rate('vf:' + ip, 20, 3600e3); const b = await readJson(req); await identity.verifyEmail(str(b.token, 200)); send(req, res, 200, { ok: true }); return true; }
-      if (r === '/auth/resend-verification' && method === 'POST') { rate('rs:' + ip, 5, 3600e3); const b = await readJson(req); rate('rsmail:' + normEmail(b.email), 3, 3600e3); await identity.resendVerification(str(b.email, 254)); send(req, res, 202, { ok: true }); return true; }
-      if (r === '/auth/forgot-password' && method === 'POST') { rate('fp:' + ip, 5, 3600e3); const b = await readJson(req); rate('fpmail:' + normEmail(b.email), 3, 3600e3); await identity.forgotPassword(str(b.email, 254)); send(req, res, 202, { ok: true, message: 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' }); return true; }
+      if (r === '/auth/resend-verification' && method === 'POST') { rate('rs:' + ip, 5, 3600e3); const b = await readJson(req); if (await bot(b, ip)) { send(req, res, 202, { ok: true }); return true; } rate('rsmail:' + normEmail(b.email), 3, 3600e3); await identity.resendVerification(str(b.email, 254)); send(req, res, 202, { ok: true }); return true; }
+      if (r === '/auth/forgot-password' && method === 'POST') { rate('fp:' + ip, 5, 3600e3); const b = await readJson(req); if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' }); return true; } rate('fpmail:' + normEmail(b.email), 3, 3600e3); await identity.forgotPassword(str(b.email, 254)); send(req, res, 202, { ok: true, message: 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' }); return true; }
       if (r === '/auth/reset-password' && method === 'POST') { rate('rp:' + ip, 10, 3600e3); const b = await readJson(req); await identity.resetPassword(str(b.token, 200), str(b.password, 300)); send(req, res, 200, { ok: true }); return true; }
       if (r === '/newsletter/subscribe' && method === 'POST') {
-        rate('nl:' + ip, 5, 3600e3); const b = await readJson(req);
+        rate('nl:' + ip, 5, 3600e3); const b = await readJson(req); if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Bitte bestätigen Sie Ihre Anmeldung über den Link in der E-Mail.' }); return true; }
         if (b.consent !== true) throw new ApiError(422, 'validierung', 'Bitte stimmen Sie dem Erhalt von Produktinformationen ausdrücklich zu.', { fields: { consent: 'erforderlich' } });
         const email = normEmail(b.email); if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) throw new ApiError(422, 'validierung', 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
         rate('nlmail:' + email, 3, 3600e3); await notify.requestMarketingConsent(email, { source: 'newsletter', textVersion: '2026-1' });
@@ -104,6 +109,19 @@ export function createApi({ config, identity, assistants, billing, team, notify,
       if (r === '/newsletter/confirm' && method === 'POST') { rate('nlc:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.confirmMarketing(str(b.token, 200)))) throw new ApiError(400, 'token_ungueltig', 'Der Link ist ungültig oder abgelaufen.'); send(req, res, 200, { ok: true }); return true; }
       if (r === '/newsletter/unsubscribe' && method === 'POST') { rate('nlu:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.unsubscribe(str(b.token, 500)))) throw new ApiError(400, 'token_ungueltig', 'Der Abmeldelink ist ungültig.'); send(req, res, 200, { ok: true }); return true; }
 
+      // Zahlungsanbieter-Webhook (signiert; nur mit konfiguriertem Treiber „checkout“). Rohtext wird vor dem Parsen geprüft; unbekannte Referenzen → 200 ohne Wirkung.
+      if (r === '/webhooks/payments' && method === 'POST') {
+        if (config.paymentDriver !== 'checkout') throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
+        rate('wh:' + ip, 300, 60e3);
+        const raw = await readRaw(req, 65536);
+        if (!payment.verify(req.headers['x-telvo-signature'], raw)) throw new ApiError(400, 'signatur', 'Signatur ungültig.');
+        let ev; try { ev = JSON.parse(raw); } catch { throw new ApiError(400, 'json', 'Ungültiges JSON.'); }
+        const tenantId = await billing.tenantByRef(String(ev?.reference || '').slice(0, 100));
+        if (!tenantId) { send(req, res, 200, { ok: true, ignored: true }); return true; }
+        const out = await billing.applyEvent(tenantId, { id: String(ev.id || '').slice(0, 200), type: String(ev.type || ''), invoice: ev.invoice });
+        send(req, res, 200, { ok: true, applied: Boolean(out.applied), duplicate: Boolean(out.duplicate) }); return true;
+      }
+      if (r === '/billing/invoices' && method === 'GET') { /* nach Authentifizierung unten */ }
       // ── angemeldet ──
       const s = await authenticate(req);
       csrf(req, s);
@@ -155,6 +173,7 @@ export function createApi({ config, identity, assistants, billing, team, notify,
       }
       if (r === '/billing/subscription' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { subscription: await billing.current(t.tenantId), payment: billing.capabilities() }); return true; }
       if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email)); return true; }
+      if (r === '/billing/invoices' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { invoices: await billing.invoices(t.tenantId) }); return true; }
       if (r === '/billing/subscription/cancel' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); send(req, res, 200, await billing.cancel(t.tenantId, s.user.id, s.user.email)); return true; }
       // Team (Mitglieder, Einladungen)
       const actorOf = (m) => ({ userId: s.user.id, role: m.role, name: s.user.name, emailVerified: s.user.emailVerified });
@@ -166,12 +185,17 @@ export function createApi({ config, identity, assistants, billing, team, notify,
       m = r.match(new RegExp(`^/team/members/${ID}$`));
       if (m && method === 'PATCH') { const t = tenantOf(req, s, ROLES.manage); const b = await readJson(req); send(req, res, 200, await team.setRole(t.tenantId, actorOf(t), m[1], str(b.role, 20))); return true; }
       if (m && method === 'DELETE') { const t = tenantOf(req, s, m[1] === s.user.id ? ROLES.read : ROLES.manage); send(req, res, 200, await team.remove(t.tenantId, actorOf(t), m[1])); return true; }
+      // Löschkonzept: nur der Inhaber; Antrag mit Passwortbestätigung, Löschung erst nach 14 Tagen Karenz durch den Betreiber
+      if (r === '/account/deletion' && method === 'GET') { const t = tenantOf(req, s, ["owner"]); send(req, res, 200, await team.deletionStatus(t.tenantId)); return true; }
+      if (r === '/account/deletion' && method === 'POST') { const t = tenantOf(req, s, ["owner"]); rate('del:' + s.user.id, 5, 3600e3); const b = await readJson(req); await identity.confirmPassword(s.user.id, str(b.password, 300)); send(req, res, 202, await team.requestDeletion(t.tenantId, actorOf(t))); return true; }
+      if (r === '/account/deletion' && method === 'DELETE') { const t = tenantOf(req, s, ["owner"]); send(req, res, 200, await team.cancelDeletion(t.tenantId, actorOf(t))); return true; }
       // Lokal/Test (TELVO_DEV_OPERATOR=1): simulierter Betreiberschritt für den EIGENEN Mandanten. In Produktion nicht vorhanden; dort erledigt Telvo das über scripts/operator.mjs.
       if (config.devOperator && r.startsWith('/dev/operator/')) {
         const t = tenantOf(req, s, ROLES.manage);
-        if (r === '/dev/operator/confirm-subscription' && method === 'POST') { send(req, res, 200, await billing.operatorConfirm(t.tenantId, 'dev-operator')); return true; }
+        if (!operator) throw new ApiError(503, 'betreiber', 'Betreiberverbindung (TELVO_OPERATOR_DATABASE_URL) nicht konfiguriert.');
+        if (r === '/dev/operator/confirm-subscription' && method === 'POST') { send(req, res, 200, await operator.confirmSubscription(t.tenantId, 'dev-operator')); return true; }
         m = r.match(new RegExp(`^/dev/operator/(activate|reject)/${ID}$`));
-        if (m && method === 'POST') { send(req, res, 200, m[1] === 'activate' ? await assistants.operatorActivate(t.tenantId, m[2], 'dev-operator') : await assistants.operatorReject(t.tenantId, m[2], 'dev', 'dev-operator')); return true; }
+        if (m && method === 'POST') { send(req, res, 200, m[1] === 'activate' ? await operator.activate(t.tenantId, m[2], 'dev-operator') : await operator.reject(t.tenantId, m[2], 'dev', 'dev-operator')); return true; }
       }
       if (r === '/audit' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { entries: await audit.list(t.tenantId, Math.min(200, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 50))) }); return true; }
       throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');

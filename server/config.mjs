@@ -88,10 +88,26 @@ export function loadConfig(env = process.env) {
   };
   /** Konto-/Portal-API. Zahlungstreiber: none (Standard) oder mock (nur Test, nie in Produktion). Mailtreiber: outbox (nur Datenbank-Ausgang, kein Versand). */
   cfg.paymentDriver = env.TELVO_PAYMENT_DRIVER || 'none';
-  if (!['none', 'mock'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“ oder „mock“ sein (kein echter Zahlungsanbieter angebunden).');
+  if (!['none', 'mock', 'checkout'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“, „mock“ oder „checkout“ sein.');
+  cfg.payment = { checkoutUrl: env.TELVO_PAYMENT_CHECKOUT_URL || '', apiKey: env.TELVO_PAYMENT_API_KEY || '', webhookSecret: env.TELVO_PAYMENT_WEBHOOK_SECRET || '', returnBase: env.TELVO_PAYMENT_RETURN_BASE || '' };
+  if (cfg.paymentDriver === 'checkout') {   // vorbereitet: nur mit Anbieter-Zugang; in Produktion zusätzlich ausdrückliche Freigabe
+    if (!/^https:\/\//.test(cfg.payment.checkoutUrl) || !cfg.payment.apiKey || cfg.payment.webhookSecret.length < 32 || !/^https?:\/\//.test(cfg.payment.returnBase)) throw new Error('TELVO_PAYMENT_DRIVER=checkout verlangt TELVO_PAYMENT_CHECKOUT_URL (https), TELVO_PAYMENT_API_KEY, TELVO_PAYMENT_WEBHOOK_SECRET (mind. 32 Zeichen) und TELVO_PAYMENT_RETURN_BASE.');
+    if (production && env.TELVO_PAYMENT_LIVE_APPROVED !== '1') throw new Error('Echter Zahlungsanbieter in Produktion nur mit TELVO_PAYMENT_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
+  }
   if (production && cfg.paymentDriver === 'mock') throw new Error('Zahlungstreiber „mock“ ist in Produktion nicht erlaubt.');
   cfg.mailDriver = env.TELVO_MAIL_DRIVER || 'outbox';
-  if (cfg.mailDriver !== 'outbox') throw new Error('TELVO_MAIL_DRIVER: nur „outbox“ ist implementiert (kein E-Mail-Dienst angebunden).');
+  if (!['outbox', 'smtp'].includes(cfg.mailDriver)) throw new Error('TELVO_MAIL_DRIVER muss „outbox“ (kein Versand) oder „smtp“ sein.');
+  /** Absender konfigurierbar (z. B. info@telvo.de / kundenservice@telvo.de). Versand nur mit Dienst-Zugang UND bestätigter Absenderdomain (SPF/DKIM/DMARC). */
+  cfg.mail = { host: env.TELVO_SMTP_HOST || '', port: int(env.TELVO_SMTP_PORT, 587, 1, 65535), secure: env.TELVO_SMTP_SECURE === '1', user: env.TELVO_SMTP_USER || '', pass: env.TELVO_SMTP_PASS || '',
+    fromInfo: env.TELVO_MAIL_FROM_INFO || '', fromSupport: env.TELVO_MAIL_FROM_SUPPORT || '', replyTo: env.TELVO_MAIL_REPLY_TO || '', domainVerified: env.TELVO_MAIL_DOMAIN_VERIFIED === '1' };
+  if (cfg.mailDriver === 'smtp') {
+    const need = ['host', 'fromInfo'].filter((k) => !cfg.mail[k]); if (need.length) throw new Error('TELVO_MAIL_DRIVER=smtp verlangt ' + need.map((k) => ({ host: 'TELVO_SMTP_HOST', fromInfo: 'TELVO_MAIL_FROM_INFO' })[k]).join(', '));
+    if (!cfg.mail.domainVerified) throw new Error('TELVO_MAIL_DRIVER=smtp verlangt TELVO_MAIL_DOMAIN_VERIFIED=1 (Absenderdomain mit SPF/DKIM/DMARC bestätigt).');
+    for (const a of [cfg.mail.fromInfo, cfg.mail.fromSupport, cfg.mail.replyTo]) if (a && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(a)) throw new Error('Ungültige Absenderadresse in der Mail-Konfiguration.');
+  }
+  /** Aktueller Betreiber (Einzelunternehmen → später UG). Zentral; nichts davon ist in der Geschäftslogik fest verdrahtet. `ref` wird an Verträgen/AGB-Zustimmungen gespeichert. */
+  cfg.operator = { ref: env.TELVO_OPERATOR_REF || 'unbestimmt', legalForm: env.TELVO_OPERATOR_FORM || '', name: env.TELVO_OPERATOR_NAME || '', address: env.TELVO_OPERATOR_ADDRESS || '', email: env.TELVO_OPERATOR_EMAIL || '' };
+  if (cfg.operator.legalForm && !['einzelunternehmen', 'ug'].includes(cfg.operator.legalForm)) throw new Error('TELVO_OPERATOR_FORM muss „einzelunternehmen“ oder „ug“ sein.');
   cfg.portalBase = env.TELVO_PORTAL_BASE_URL || 'http://localhost:4173/portal/';
   cfg.cookieSecure = env.TELVO_COOKIE_SECURE === '1';
   cfg.dataKey = dataKey(env);
@@ -99,6 +115,7 @@ export function loadConfig(env = process.env) {
   if (cfg.accountLimitScale !== 1 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test erlaubt.');   // nur für Tests erhöhen
   cfg.accountMinMs = int(env.TELVO_ACCOUNT_MIN_MS, 600, 0, 5000);   // N1: Mindestantwortzeit für Registrierung/Passwort-Reset/Erneut-senden
   if (cfg.accountMinMs !== 600 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_MIN_MS ist nur in local/test änderbar.');
+  cfg.db.operatorUrl = env.TELVO_OPERATOR_DATABASE_URL || '';   // Rolle telvo_operator, nur für scripts/operator.mjs bzw. lokale Dev-Endpunkte
   cfg.devOperator = env.TELVO_DEV_OPERATOR === '1';   // lokal/Test: simulierter Betreiberschritt (Vertrag bestätigen, Assistent aktivieren)
   if (cfg.devOperator && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OPERATOR ist nur in local/test erlaubt.');
   cfg.devOutbox = env.TELVO_DEV_OUTBOX === '1';
@@ -112,7 +129,10 @@ export function loadConfig(env = process.env) {
     const bad = sameSiteProblems(cfg.apiPublicUrl, [cfg.portalBase, ...origins]);
     if (bad.length) throw new Error('Portal/API nicht same-site oder ohne HTTPS: ' + bad.join(', '));
   }
-  if (env.TELVO_BOTCHECK) throw new Error('TELVO_BOTCHECK ist noch nicht umgesetzt (Bot-Schutz fehlt).');
+  cfg.botcheck = { mode: env.TELVO_BOTCHECK || '', secret: env.TELVO_TURNSTILE_SECRET || '', siteKey: env.TELVO_TURNSTILE_SITEKEY || '', verifyUrl: env.TELVO_TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify' };
+  if (cfg.botcheck.mode && !['basic', 'turnstile'].includes(cfg.botcheck.mode)) throw new Error('TELVO_BOTCHECK muss „basic“ oder „turnstile“ sein.');
+  if (cfg.botcheck.mode === 'turnstile' && (!cfg.botcheck.secret || !cfg.botcheck.siteKey)) throw new Error('TELVO_BOTCHECK=turnstile verlangt TELVO_TURNSTILE_SECRET und TELVO_TURNSTILE_SITEKEY.');
+  if (production && cfg.accounts.enabled && !cfg.botcheck.mode) throw new Error('In Produktion ist TELVO_BOTCHECK (basic oder turnstile) Pflicht.');
   return cfg;
 }
 

@@ -19,7 +19,8 @@ if (config.db.configured) {
   const { platformRepo } = await import('./db/repos.mjs');
   db = createDb({ connectionString: config.db.url, max: config.db.poolMax, statementTimeoutMs: config.db.statementTimeoutMs });
   const { createAccounts } = await import('./accounts.mjs');
-  api = createAccounts({ config, db, logger }).handle;
+  const operatorDb = config.devOperator && config.db.operatorUrl ? createDb({ connectionString: config.db.operatorUrl, max: 2 }) : null;   // Betreiberverbindung nur lokal/Test für die Dev-Endpunkte
+  api = createAccounts({ config, db, operatorDb, logger }).handle;
   logger.info('konto_api.bereit', { zahlung: config.paymentDriver, mail: config.mailDriver });
 } else logger.info('konto_api.nicht_konfiguriert', { fehlt: 'TELVO_DATABASE_URL' });
 if (config.voice.configured) {

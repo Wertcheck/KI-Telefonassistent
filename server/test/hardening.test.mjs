@@ -17,7 +17,7 @@ const silent = { info() {}, warn() {}, error() {} };
 let app, acc, base;
 if (T) {
   const config = loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '1000', TELVO_ACCOUNT_MIN_MS: '0', TELVO_DEV_OPERATOR: '1' });
-  acc = createAccounts({ config, db: T.db4, logger: silent });
+  acc = createAccounts({ config, db: T.db4, operatorDb: T.dbOp, logger: silent });
   app = createApp({ config, provider: createMockProvider(), logger: silent, api: acc.handle });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${app.server.address().port}/api/v1`;
@@ -140,7 +140,7 @@ test('H1: Produktion verlangt Portal und API auf derselben registrierbaren Domai
   assert.deepEqual(sameSiteProblems('https://api.telvo.de', ['https://portal.telvo.de/', 'https://telvo.de']), []);
   assert.deepEqual(sameSiteProblems('https://api.telvo.de', ['https://wertcheck.github.io', 'http://portal.telvo.de']), ['https://wertcheck.github.io', 'http://portal.telvo.de']);
   assert.deepEqual(sameSiteProblems('http://api.telvo.de', []), ['http://api.telvo.de']);
-  const env = { TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_DATABASE_URL: 'postgres://x/y', TELVO_HASH_SECRET: 'x'.repeat(40), TELVO_DATA_KEY: Buffer.alloc(32, 7).toString('base64'), TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 's' };
+  const env = { TELVO_BOTCHECK: 'basic', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_DATABASE_URL: 'postgres://x/y', TELVO_HASH_SECRET: 'x'.repeat(40), TELVO_DATA_KEY: Buffer.alloc(32, 7).toString('base64'), TELVO_BOTCHECK: 'basic', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 's' };
   assert.throws(() => loadConfig(env), /TELVO_API_PUBLIC_URL/);
   assert.throws(() => loadConfig({ ...env, TELVO_API_PUBLIC_URL: 'https://api.anders.example' }), /same-site/);
   assert.equal(loadConfig({ ...env, TELVO_API_PUBLIC_URL: 'https://api.telvo.de' }).apiPublicUrl, 'https://api.telvo.de');
@@ -156,7 +156,8 @@ test('H6: Laufzeitrolle hat keine Löschrechte auf Mandanten/Verträge und nur S
   await denied('UPDATE memberships SET user_id = gen_random_uuid()'); await denied("UPDATE audit_log SET action = 'x'"); await denied('DELETE FROM audit_log');
   await denied("UPDATE plans SET monthly_cents = 1"); await denied("UPDATE subscriptions SET tenant_id = gen_random_uuid()");
   // Mandant löschen nur zweistufig über die Funktion
-  await assert.rejects(asApp(t, 'SELECT erase_tenant()'), (e) => e.code === 'TV001');
+  await denied('SELECT operator_erase_tenant(gen_random_uuid(), $1)', ['x']); await denied('SELECT operator_confirm_subscription(gen_random_uuid(), $1)', ['x']); await denied('SELECT operator_activate_assistant(gen_random_uuid(), gen_random_uuid(), $1)', ['x']); await denied('SELECT * FROM operator_open_requests()');
+  await denied('SELECT * FROM operator_log');
   // Veröffentlichte Versionen sind unveränderlich
   const a = (await u.c.get('/assistants')).body.assistants[0];
   const d = (await u.c.get(`/assistants/${a.id}`)).body.draft;
@@ -353,11 +354,18 @@ test('Rollenmatrix: owner/admin/editor/viewer/billing serverseitig, Einladungen,
 
 
 // ── Nachbesserungen aus der unabhängigen Prüfung ────────────────────
-test('Löschkonzept: erase_tenant löscht auch Mandanten mit veröffentlichten (unveränderlichen) Versionen', { skip }, async () => {
+test('Löschkonzept: Antrag mit Passwort, 14 Tage Karenz, Löschung nur durch die Betreiberrolle, auch mit auch Mandanten mit veröffentlichten (unveränderlichen) Versionen', { skip }, async () => {
   const u = await user('erase@example.test'); const t = u.tenantId;
   const a = (await u.c.get('/assistants')).body.assistants[0].id; const d = (await u.c.get(`/assistants/${a}`)).body.draft;
   await u.c.put(`/assistants/${a}/draft`, { model: validModel() }, { 'if-match': `"${d.rev}"` }); assert.equal((await u.c.post(`/assistants/${a}/publish`, {})).status, 200);
-  await T.db4.withTenant(t, async (c) => { await c.query('UPDATE tenants SET deletion_requested_at = now()'); await c.query('SELECT erase_tenant()'); });
+  await u.c.post('/account/deletion', { password: 'falsch' }).then((r) => assert.equal(r.status, 403));
+  assert.equal((await u.c.post('/account/deletion', { password: PW })).status, 202);
+  await assert.rejects(T.dbOp.system((c) => c.query('SELECT operator_erase_tenant($1,$2)', [t, 'test'])), (e) => e.code === 'TV001', 'Karenzfrist');
+  assert.equal((await u.c.del('/account/deletion')).body.requestedAt, null, 'Widerruf');
+  assert.equal((await u.c.post('/account/deletion', { password: PW })).status, 202);
+  const oo = await owner(); await oo.query("UPDATE tenants SET deletion_requested_at = now() - interval '15 days' WHERE id = $1", [t]); await oo.end();
+  assert.equal((await T.dbOp.system((c) => c.query('SELECT * FROM operator_due_erasures()'))).rows.some((r) => r.tenant_id === t), true);
+  await T.dbOp.system((c) => c.query('SELECT operator_erase_tenant($1,$2)', [t, 'test']));
   const o = await owner(); assert.equal((await o.query('SELECT 1 FROM assistant_configs WHERE tenant_id = $1', [t])).rowCount, 0); assert.equal((await o.query('SELECT 1 FROM memberships WHERE tenant_id = $1', [t])).rowCount, 0); await o.end();
   // außerhalb der Funktion bleibt das Löschen veröffentlichter Versionen verboten
   const v = await user('erase2@example.test'); const a2 = (await v.c.get('/assistants')).body.assistants[0].id; const d2 = (await v.c.get(`/assistants/${a2}`)).body.draft;
@@ -391,4 +399,67 @@ test('H7: Abo-Einfügen nur als „ausgewaehlt“; Zahlungsereignis ohne Anbiete
   assert.equal((await acc.billing.applyEvent(v.tenantId, { id: 'evt_gleich', type: 'payment_succeeded' })).applied, false);
   assert.equal((await acc.billing.applyEvent(v.tenantId, { id: 'evt_gleich', type: 'payment_succeeded' })).duplicate, true);
   assert.notEqual((await acc.billing.applyEvent(u.tenantId, { id: 'evt_gleich2', type: 'payment_failed' })).duplicate, true);
+});
+
+test('Betreibertrennung: Kunden-Rolle kann weder Vertrag bestätigen noch Assistent freischalten; Betreiberrolle hat keinen Tabellenzugriff', { skip }, async () => {
+  const u = await user('opsep@example.test'); const t = u.tenantId; const c = u.c;
+  const a = (await c.get('/assistants')).body.assistants[0].id; const d = (await c.get(`/assistants/${a}`)).body.draft;
+  await c.put(`/assistants/${a}/draft`, { model: validModel() }, { 'if-match': `"${d.rev}"` }); await c.post(`/assistants/${a}/publish`, {});
+  await c.post('/billing/subscription', { planId: 'starter' });
+  // direkter Zugriff als Kunden-Rolle (z. B. nach Code-Lücke/SQL-Injection)
+  await assert.rejects(asApp(t, "UPDATE subscriptions SET status='aktiv', provider='manuell', period_end = now() + interval '1 month'"), (e) => e.code === 'TV001');
+  await assert.rejects(asApp(t, "UPDATE tenants SET status = 'aktiv'"), (e) => e.code === 'TV001');
+  await T.db4.withTenant(t, async (cc) => { await cc.query("UPDATE assistants SET status='bereit' WHERE status='bereit'"); });
+  await assert.rejects(asApp(t, "UPDATE assistants SET status='aktivierung_angefragt'").then(() => asApp(t, "UPDATE assistants SET status='aktiv'")), (e) => e.code === 'TV001');
+  // Betreiberrolle: nur Funktionen
+  await assert.rejects(T.dbOp.system((cc) => cc.query('SELECT * FROM subscriptions')), (e) => e.code === '42501');
+  await assert.rejects(T.dbOp.system((cc) => cc.query('SELECT * FROM users')), (e) => e.code === '42501');
+  // Betreiberfunktionen: fremde/falsche IDs und Zustände
+  assert.equal((await c.post('/dev/operator/confirm-subscription')).status, 200);
+  assert.equal((await c.post('/dev/operator/confirm-subscription')).status, 409);
+  assert.equal((await c.post(`/dev/operator/activate/${a}`)).status, 200, 'Betreiber schaltet frei (Anfrage lag vor)');
+  assert.equal((await c.post(`/dev/operator/activate/${a}`)).status, 409, 'nur einmal');
+  const other = await user('opsep2@example.test'); const oa = (await other.c.get('/assistants')).body.assistants[0].id;
+  assert.ok([404, 409].includes((await c.post(`/dev/operator/activate/${oa}`)).status), 'fremder Assistent nicht aktivierbar');
+  const open = await acc.operator.openRequests(); assert.ok(Array.isArray(open));
+});
+
+// ── Bot-Schutz ───────────────────────────────────────────────────────
+import { createBotcheck } from '../core/botcheck.mjs';
+test('Bot-Schutz (Einheit): Honeypot, Zeitfenster, Signatur, Turnstile-Prüfung; Konfigurationsregeln', async () => {
+  let t = 1_000_000; const cfg = loadConfig({ TELVO_BOTCHECK: 'basic' });
+  const b = createBotcheck({ config: cfg, now: () => t });
+  const { token } = b.issue();
+  assert.equal(await b.check({ bt: token }), 'invalid', 'zu schnell'); t += 2500;
+  assert.equal(await b.check({ bt: token }), 'ok'); assert.equal(await b.check({ bt: token, hp: 'x' }), 'honeypot');
+  assert.equal(await b.check({ bt: token.replace(/.$/, (c) => (c === '0' ? '1' : '0')) }), 'invalid', 'manipuliert'); assert.equal(await b.check({}), 'invalid');
+  t += 3 * 3600e3; assert.equal(await b.check({ bt: token }), 'invalid', 'zu alt');
+  assert.equal(await createBotcheck({ config: loadConfig({}) }).check({}), 'ok', 'aus = durchlassen (nur lokal/Test)');
+  assert.throws(() => loadConfig({ TELVO_BOTCHECK: 'turnstile' }), /TURNSTILE_SECRET/); assert.throws(() => loadConfig({ TELVO_BOTCHECK: 'x' }), /basic/);
+  const tc = loadConfig({ TELVO_BOTCHECK: 'turnstile', TELVO_TURNSTILE_SECRET: 's', TELVO_TURNSTILE_SITEKEY: 'k' }); let t2 = 5_000_000;
+  const calls = []; const ts = createBotcheck({ config: tc, now: () => t2, fetchImpl: async (u, o) => { calls.push(o.body.toString()); return { json: async () => ({ success: /response=gut/.test(o.body.toString()) }) }; } });
+  const tk = ts.issue().token; t2 += 3000;
+  assert.equal(await ts.check({ bt: tk, captcha: 'gut' }), 'ok'); assert.equal(await ts.check({ bt: tk, captcha: 'schlecht' }), 'invalid'); assert.equal(await ts.check({ bt: tk }), 'invalid');
+  assert.ok(calls.every((c) => c.includes('secret=s')));
+  const prod = { NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_HASH_SECRET: 'x'.repeat(40), TELVO_DATA_KEY: Buffer.alloc(32, 3).toString('base64'), TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', TELVO_API_PUBLIC_URL: 'https://api.telvo.de', TELVO_DATABASE_URL: 'postgres://x/y', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 's' };
+  assert.throws(() => loadConfig(prod), /TELVO_BOTCHECK/); assert.equal(loadConfig({ ...prod, TELVO_BOTCHECK: 'basic' }).botcheck.mode, 'basic');
+});
+test('Bot-Schutz (API): ohne/zu frühes Token 400, Honeypot erzeugt kein Konto aber gleiche Antwort, mit gültigem Token Erfolg', { skip }, async () => {
+  const cfg = loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '1000', TELVO_ACCOUNT_MIN_MS: '0', TELVO_BOTCHECK: 'basic' });
+  const a2 = createAccounts({ config: cfg, db: T.db4, logger: silent }); const ap = createApp({ config: cfg, provider: createMockProvider(), logger: silent, api: a2.handle });
+  await new Promise((r) => ap.server.listen(0, '127.0.0.1', r)); const b = `http://127.0.0.1:${ap.server.address().port}/api/v1`;
+  try {
+    const post = (p, body) => fetch(b + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json() }));
+    const bt = (await (await fetch(b + '/botcheck')).json()); assert.equal(bt.mode, 'basic');
+    const reg = (e, x = {}) => ({ email: e, password: PW, name: 'B', company: 'B GmbH', acceptTerms: true, ...x });
+    assert.equal((await post('/auth/register', reg('bot1@example.test'))).status, 400, 'ohne Token');
+    assert.equal((await post('/auth/register', reg('bot1@example.test', { bt: bt.token }))).status, 400, 'zu schnell');
+    await new Promise((r) => setTimeout(r, 2200));
+    const hp = await post('/auth/register', reg('bot2@example.test', { bt: bt.token, website: 'http://spam' })); assert.equal(hp.status, 202);
+    assert.equal((await a2.notify.outbox({ to: 'bot2@example.test' })).length, 0, 'Honeypot: kein Konto, keine Mail');
+    assert.equal((await post('/auth/register', reg('bot3@example.test', { bt: bt.token }))).status, 202);
+    assert.equal((await a2.notify.outbox({ to: 'bot3@example.test' })).length, 1);
+    assert.equal((await post('/auth/forgot-password', { email: 'bot3@example.test' })).status, 400); assert.equal((await post('/newsletter/subscribe', { email: 'x@example.test', consent: true })).status, 400);
+    assert.equal((await post('/newsletter/subscribe', { email: 'x@example.test', consent: true, bt: bt.token })).status, 202);
+  } finally { ap.close(); }
 });

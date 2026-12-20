@@ -1,5 +1,5 @@
 /* Hash-Router und Anwendungsrahmen des Kundenportals. */
-import { h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
+import { warmBot, h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
 import { team } from './team.js';
 import * as auth from './auth.js';
 import { assistantPage } from './assistant.js';
@@ -50,7 +50,7 @@ function shell(content, current) {
 }
 
 async function route() {
-  const my = ++rendering;
+  const my = ++rendering; warmBot();
   let { path, query } = parse(location.hash);
   if (path === '') path = 'dash';
   let token = '';

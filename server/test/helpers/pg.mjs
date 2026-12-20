@@ -21,11 +21,12 @@ export async function testDb() {
   await migrate({ ...base, user: 'telvo_owner' });
   const db = createDb({ ...base, user: 'telvo_app', max: 1 });          // max 1: erzwingt Wiederverwendung derselben Verbindung (Pooling-Test)
   const db4 = createDb({ ...base, user: 'telvo_app', max: 4 });
+  const dbOp = createDb({ ...base, user: 'telvo_operator', max: 2 });   // Betreiberrolle: nur operator_*-Funktionen
   return {
-    db, db4, base, name,
+    db, db4, dbOp, base, name,
     owner: () => { const c = new pg.Client({ ...base, user: 'telvo_owner' }); return c.connect().then(() => c); },
     async drop() {
-      await db.close(); await db4.close();
+      await db.close(); await db4.close(); await dbOp.close();
       const c = new pg.Client(admin); await c.connect(); await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await c.end();
     },
   };

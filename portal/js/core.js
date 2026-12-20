@@ -74,7 +74,17 @@ export const ROLE_LABEL = { owner: 'Inhaber', admin: 'Administrator', editor: 'B
 export class ApiError extends Error {
   constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; }
 }
+/* Bot-Schutz: Token für öffentliche Formulare wird beim Laden geholt (Server verlangt ≥ 2 s Bearbeitungszeit; ist der Schutz aus, liefert der Server mode ''). */
+const BOT_PATHS = new Set(['/auth/register', '/auth/forgot-password', '/auth/resend-verification', '/newsletter/subscribe']);
+let botP = null;
+export function warmBot() { if (!botP || Date.now() - botP.at > 3600e3) { const at = Date.now(); botP = { at, p: fetch(API + '/botcheck', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) }; } return botP; }
+async function botFields() {
+  const b = warmBot(); const j = await b.p; if (!j || !j.mode) return {};
+  const wait = b.at + (j.minDelayMs || 2000) + 150 - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  return { bt: j.token, website: '' };
+}
 export async function api(method, path, { body, headers, quiet } = {}) {
+  if (body !== undefined && BOT_PATHS.has(path)) body = { ...body, ...(await botFields()) };
   let res;
   try {
     res = await fetch(API + path, { method, credentials: 'include', cache: 'no-store',

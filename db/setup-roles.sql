@@ -12,3 +12,10 @@ ALTER ROLE telvo_owner PASSWORD :owner_pw;
 ALTER ROLE telvo_app PASSWORD :app_pw;
 -- Laufzeitrolle: nie Eigentümer, nie Superuser, nie BYPASSRLS (siehe docs/plattform-architektur.md, Abschnitt 3.1).
 ALTER ROLE telvo_app NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+
+-- Betreiberrolle (Telvo-intern, getrennte Verbindung/Geheimnis): darf ausschließlich die operator_*-Funktionen ausführen (Migration 0004).
+\if :{?operator_pw} \else \set operator_pw NULL \endif
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'telvo_operator') THEN CREATE ROLE telvo_operator LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT; END IF;
+END $$;
+ALTER ROLE telvo_operator PASSWORD :operator_pw NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;

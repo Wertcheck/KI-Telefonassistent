@@ -11,5 +11,5 @@ node -e "import('./server/db/migrate.mjs').then(m=>m.migrate({host:'$H',port:$P,
 export TELVO_ENV=local TELVO_DEV_OUTBOX=1 TELVO_DEV_OPERATOR=1 TELVO_ACCOUNT_LIMIT_SCALE=${TELVO_ACCOUNT_LIMIT_SCALE:-100}
 export TELVO_ALLOWED_ORIGINS=${TELVO_ALLOWED_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173}
 export TELVO_PORTAL_BASE_URL=${TELVO_PORTAL_BASE_URL:-http://localhost:4173/portal/}
-export TELVO_DATABASE_URL="postgres://telvo_app@/telvo_dev?host=$H&port=$P"
+export TELVO_DATABASE_URL="postgres://telvo_app@/telvo_dev?host=$H&port=$P" TELVO_OPERATOR_DATABASE_URL="postgres://telvo_operator@/telvo_dev?host=$H&port=$P"
 exec node server/index.mjs

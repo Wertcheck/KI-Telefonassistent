@@ -149,31 +149,6 @@ export function createAssistants({ db, audit }) {
     },
 
 
-    /** Betreiberschritt (kein Kundenzugriff): Telvo hat Rufnummer/Weiterleitung eingerichtet und schaltet den Assistenten frei. */
-    async operatorActivate(tenantId, id, operator = 'operator') {
-      return T(tenantId, async (c) => {
-        const a = await mustGet(c, id, true);
-        if (a.status !== 'aktivierung_angefragt') throw new ApiError(409, 'zustand', `Aktivierung nur nach Anfrage möglich (Status „${a.status}“).`);
-        const v = (await c.query('SELECT model FROM assistant_configs WHERE assistant_id = $1 AND version = $2', [id, a.active_version])).rows[0];
-        if (!v) throw new ApiError(409, 'keine_version', 'Keine veröffentlichte Version.');
-        await c.query("UPDATE assistants SET status = 'aktiv', updated_at = now() WHERE id = $1", [id]);
-        await c.query("UPDATE activation_requests SET status = 'aktiviert' WHERE assistant_id = $1 AND status IN ('angefragt','in_bearbeitung')", [id]);
-        await syncVoice(c, v.model); await syncTenantStatus(c);
-        await c.query("INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'assistent.aktiviert', $2)", [operator, JSON.stringify({ assistant: id, version: a.active_version })]);
-        return { status: 'aktiv' };
-      });
-    },
-    async operatorReject(tenantId, id, note, operator = 'operator') {
-      return T(tenantId, async (c) => {
-        const a = await mustGet(c, id, true);
-        if (a.status !== 'aktivierung_angefragt') throw new ApiError(409, 'zustand', 'Keine offene Aktivierungsanfrage.');
-        await c.query("UPDATE assistants SET status = 'bereit', updated_at = now() WHERE id = $1", [id]);
-        await c.query("UPDATE activation_requests SET status = 'abgelehnt', note = $2 WHERE assistant_id = $1 AND status IN ('angefragt','in_bearbeitung')", [id, String(note || '').slice(0, 300)]);
-        await c.query("INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'aktivierung.abgelehnt', $2)", [operator, JSON.stringify({ assistant: id })]);
-        return { status: 'bereit' };
-      });
-    },
-
     /** Aktivierungsprüfliste (Gate). `ctx`: { emailVerified }. Nichts davon wird vorgetäuscht: ein Echt-Testanruf ist noch nicht verfügbar (siehe `info`). */
     async readiness(tenantId, id, ctx) {
       return T(tenantId, async (c) => {

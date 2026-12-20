@@ -74,6 +74,18 @@ export function createTeam({ db, notify, audit }) {
       }
     },
 
+    /** Löschantrag (Löschkonzept): Der Inhaber beantragt die Löschung des Mandanten; die Löschung erfolgt frühestens nach 14 Tagen durch den Betreiber (Karenzfrist, Widerruf möglich). */
+    async deletionStatus(tenantId) { return T(tenantId, async (c) => { const r = (await c.query('SELECT deletion_requested_at FROM tenants')).rows[0]; return { requestedAt: r.deletion_requested_at, earliestErasure: r.deletion_requested_at ? new Date(new Date(r.deletion_requested_at).getTime() + 14 * 86400e3) : null, graceDays: 14 }; }); },
+    async requestDeletion(tenantId, actor) {
+      await T(tenantId, (c) => c.query('UPDATE tenants SET deletion_requested_at = coalesce(deletion_requested_at, now())'));
+      await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_beantragt', detail: {} });
+      return this.deletionStatus(tenantId);
+    },
+    async cancelDeletion(tenantId, actor) {
+      await T(tenantId, (c) => c.query('UPDATE tenants SET deletion_requested_at = NULL'));
+      await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_widerrufen', detail: {} });
+      return this.deletionStatus(tenantId);
+    },
     async setRole(tenantId, actor, userId, role) {
       if (!ROLE_NAMES.includes(role) || role === 'owner') throw new ApiError(422, 'validierung', 'Ungültige Rolle.', { fields: { role: 'ungueltig' } });
       if (!mayGrant(actor.role, role)) throw new ApiError(403, 'rolle', 'Diese Rolle dürfen Sie nicht vergeben.');

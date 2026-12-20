@@ -22,13 +22,13 @@ test('Vorbereitung: zwei Mandanten', { skip }, async () => {
 });
 
 /** Bewusst mandantenlose Tabellen (Konten, Sitzungen, Tokens, Mail-Ausgang, Marketing-Einwilligung, Tarifkatalog). Neue Tabellen gehören NICHT hierher, ohne dass dies begründet und geprüft wurde. */
-const GLOBAL_TABLES = ['users', 'sessions', 'email_tokens', 'email_outbox', 'marketing_consents', 'plans'];
+const GLOBAL_TABLES = ['operator_log', 'users', 'sessions', 'email_tokens', 'email_outbox', 'marketing_consents', 'plans'];
 
 test('Migration ist idempotent und prüft die Prüfsumme', { skip }, async () => {
   assert.deepEqual(await migrate({ ...T.base, user: 'telvo_owner' }), []);
   const o = await T.owner();
   const v = (await o.query('SELECT version FROM schema_migrations')).rows.map((r) => r.version); await o.end();
-  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql', '0003_hardening_billing_invites.sql']);
+  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql', '0003_hardening_billing_invites.sql', '0004_operator_role_erasure.sql']);
 });
 
 test('Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS aktiv', { skip }, async () => {
@@ -127,7 +127,12 @@ test('Wissenssuche (deutsch, Volltext) bleibt im Mandanten', { skip }, async () 
 
 test('Mandantenlöschung kaskadiert, ohne B zu berühren', { skip }, async () => {
   const C = await plat.createTenant('Mandant C'); const c = tenantRepo(T.db, C);
-  await c.knowledge.add({ title: 'weg', body: 'bald' }); await c.erase();
+  await c.knowledge.add({ title: 'weg', body: 'bald' });
+  await assert.rejects(T.db.withTenant(C, (x) => x.query('DELETE FROM tenants')), (e) => e.code === '42501', 'Laufzeitrolle darf nicht löschen');
+  await T.db.withTenant(C, (x) => x.query('UPDATE tenants SET deletion_requested_at = now()'));
+  await assert.rejects(T.dbOp.system((x) => x.query('SELECT operator_erase_tenant($1, $2)', [C, 'test'])), (e) => e.code === 'TV001', 'Karenzfrist');
+  const ow = await T.owner(); await ow.query("UPDATE tenants SET deletion_requested_at = now() - interval '15 days' WHERE id = $1", [C]); await ow.end();
+  await T.dbOp.system((x) => x.query('SELECT operator_erase_tenant($1, $2)', [C, 'test']));
   assert.equal(await c.tenant(), null); assert.equal((await c.knowledge.list()).length, 0);
   assert.equal((await b.knowledge.list()).length, 1);
 });
