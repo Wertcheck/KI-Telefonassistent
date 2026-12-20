@@ -10,6 +10,7 @@ import { createAccounts } from '../accounts.mjs';
 import { createProvisioning } from '../modules/provisioning.mjs';
 import { totpAt } from '../core/security.mjs';
 import { TelvoModel } from '../core/model.mjs';
+import { pdf, docx, zip } from './helpers/docs.mjs';
 
 const ORIGIN = 'http://portal.test', PW = 'Sehr-geheim-2026!';
 const T = await testDb(); const skip = T ? false : 'TELVO_TEST_PG_HOST nicht gesetzt';
@@ -76,7 +77,7 @@ test('Vollständiger Ablauf (Live-Testtreiber): Konto → Tarif → Dokumente �
   const txt = Buffer.from('Notdienst: Wir sind rund um die Uhr unter 0800 erreichbar.\nPreise: Anfahrt 49 Euro.', 'utf8');
   const up = await u.c.upload(`/assistants/${u.a}/documents?name=preise.txt`, txt); assert.equal(up.status, 201); assert.equal(up.body.status, 'eingegangen');
   assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=preise.txt`, txt)).status, 409, 'Dublette');
-  assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=katalog.pdf`, Buffer.from('%PDF-1.4 test'))).status, 201);
+  assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=katalog.pdf`, pdf([[]], { noText: true }))).status, 201, 'Scan-PDF: Upload gültig');
   assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=boese.pdf`, Buffer.from('MZ-nicht-pdf'))).status, 422, 'Inhalt passt nicht zum Typ');
   assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=x.exe`, Buffer.from('MZ'))).status, 422, 'Typ nicht erlaubt');
   assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=gross.txt`, Buffer.alloc(5 * 1048576 + 1, 97))).status, 413);
@@ -92,7 +93,7 @@ test('Vollständiger Ablauf (Live-Testtreiber): Konto → Tarif → Dokumente �
   assert.ok(st.job.tests.some((t) => t.kind === 'selbsttest' && t.ok && t.simulated), 'Selbsttest ist als Simulation gekennzeichnet');
   assert.ok(st.history.some((h) => h.code === 'test_bestanden'));
   const kn = (await asApp(u.tenantId, "SELECT title FROM knowledge_items WHERE kind LIKE 'dokument:%'")).rows; assert.ok(kn.length >= 1 && /preise\.txt/.test(kn[0].title), 'TXT-Inhalt in der Wissensbasis');
-  const docs = (await onb(u)).documents; assert.equal(docs.find((d) => d.ext === 'pdf').status, 'ohne_textauszug', 'PDF: ehrlich ohne Textauszug'); assert.equal(docs.find((d) => d.ext === 'txt').status, 'verarbeitet');
+  const docs = (await onb(u)).documents; const sc = docs.find((d) => d.ext === 'pdf'); assert.equal(sc.status, 'ohne_textauszug', 'Scan-PDF: ehrlich ohne Textauszug'); assert.match(sc.note, /Scan/); assert.equal(docs.find((d) => d.ext === 'txt').status, 'verarbeitet');
   assert.ok((await S.acc.notify.outbox({ to: 'flow1@example.test' })).some((m) => m.template === 'onboarding_ready'));
   assert.equal((await u.c.upload(`/assistants/${u.a}/documents?name=gesperrt.txt`, Buffer.from('z'))).status, 409, 'während der Prüfung gesperrt');
   // Vor der Aktivierung kein Einfluss auf Anrufe
@@ -381,4 +382,40 @@ test('Live: Aktivierung verlangt Betreibernachweis des Vertrags; fehlender Vertr
   const w = await S.user('docs1@example.test'); await S.ready(w);
   const rs = await Promise.all(Array.from({ length: 24 }, (_, i) => w.c.upload(`/assistants/${w.a}/documents?name=d${i}.txt`, Buffer.from(`Inhalt ${i}`))));
   assert.equal(rs.filter((x) => x.status === 201).length, 10); assert.equal((await owner('SELECT count(*)::int AS n FROM assistant_documents WHERE tenant_id=$1', [w.tenantId])).rows[0].n, 10);
+});
+
+test('Dokumentenverarbeitung: Upload → Textauszug → Provisionierung → Wissensbasis → Löschen; Grenzen und Mandantentrennung', { skip }, async () => {
+  const S = await stack({ TELVO_TELEPHONY_DRIVER: 'test-live' }); const u = await S.user('extract1@example.test'); const o = await S.user('extract2@example.test'); await S.ready(u);
+  const up = (name, buf, who = u) => who.c.upload(`/assistants/${who.a}/documents?name=${encodeURIComponent(name)}`, buf);
+  const w = await up('Angebot Müller.docx', docx(['Wartungsvertrag Heizung', 'Jahrespreis 189 € inkl. Anfahrt'])); assert.equal(w.status, 201); assert.equal(w.body.status, 'eingegangen'); assert.ok(w.body.textChars > 20);
+  assert.equal(JSON.stringify(w.body).includes('extracted'), false, 'Textauszug nie über die API');
+  const p = await up('katalog.pdf', pdf([['Notdienst Sanitär: 0800 123 (24 Stunden)'], ['Seite 2: Bäder und Fliesen']], { flate: true })); assert.equal(p.status, 201); assert.ok(p.body.textChars > 30);
+  const sc = await up('scan.pdf', pdf([[]], { noText: true })); assert.equal(sc.body.status, 'ohne_textauszug'); assert.match(sc.body.note, /Scan/);
+  const enc = await up('geheim.pdf', pdf([['x']], { encrypt: true })); assert.equal(enc.status, 201); assert.equal(enc.body.status, 'extraktion_fehlgeschlagen'); assert.match(enc.body.note, /passwortgeschützt/);
+  const bomb = await up('bombe.docx', docx([], { xml: '<w:t>' + 'A'.repeat(4 * 1048576) + '</w:t>' })); assert.equal(bomb.body.status, 'extraktion_fehlgeschlagen');
+  assert.equal((await up('zip.pdf', zip([{ name: 'a', data: 'b' }]))).status, 422, 'ZIP als PDF');
+  assert.equal((await up('abgeschnitten.pdf', pdf([['Hallo']]).subarray(0, 120))).status, 422);
+  assert.equal((await up('leer.docx', zip([{ name: 'x.txt', data: 'x' }]))).status, 201, 'gültiges ZIP, aber kein DOCX → Auslesung scheitert, Upload bleibt löschbar');
+  const lst = (await u.c.get(`/assistants/${u.a}/documents`)).body.documents; assert.equal(lst.find((d) => d.filename === 'leer.docx').status, 'extraktion_fehlgeschlagen');
+  assert.equal((await owner('SELECT count(*)::int AS n FROM assistant_documents WHERE tenant_id = $1 AND extracted_text IS NOT NULL', [u.tenantId])).rows[0].n, 2);
+  // Mandantentrennung (RLS): fremder Mandant sieht weder Zeilen noch Text
+  assert.equal((await asApp(o.tenantId, 'SELECT count(*)::int AS n FROM assistant_documents')).rows[0].n, 0);
+  assert.equal((await o.c.call('DELETE', `/assistants/${u.a}/documents/${w.body.id}`)).status, 404);
+  await S.acc.provisioning.tick().catch(() => {});
+  const big = Array.from({ length: 600 }, (_, i) => `Absatz ${i}: ` + 'Lorem ipsum dolor sit amet. '.repeat(8)).join('\n');
+  const bg = await up('lang.txt', Buffer.from(big)); assert.equal(bg.status, 201);
+  assert.equal((await u.c.post(`/assistants/${u.a}/onboarding/submit`)).status, 202); await pool(S, u); await S.acc.provisioning.tick();
+  const st = await onb(u); assert.equal(st.job.stage, 'awaiting_approval');
+  const kn = (await asApp(u.tenantId, "SELECT kind, title, body FROM knowledge_items WHERE kind LIKE 'dokument:%'")).rows;
+  assert.ok(kn.some((k) => /Wartungsvertrag Heizung\nJahrespreis 189 €/.test(k.body)), 'DOCX-Text in der Wissensbasis'); assert.ok(kn.some((k) => /Notdienst Sanitär/.test(k.body) && /Bäder/.test(k.body)), 'PDF-Text');
+  assert.ok(kn.every((k) => k.body.length <= 4000));
+  const perDoc = (id) => kn.filter((k) => k.kind === `dokument:${id}`).length; assert.equal(perDoc(bg.body.id), 40, 'höchstens 40 Abschnitte je Datei'); assert.ok(kn.length <= 120);
+  const d = Object.fromEntries(st.documents.map((x) => [x.filename, x])); assert.equal(d['lang.txt'].status, 'verarbeitet'); assert.match(d['lang.txt'].note, /Anfang/); assert.equal(d['Angebot Müller.docx'].status, 'verarbeitet'); assert.equal(d['scan.pdf'].status, 'ohne_textauszug'); assert.equal(d['geheim.pdf'].status, 'extraktion_fehlgeschlagen');
+  assert.equal(st.steps.find((x) => x.id === 'dokumente').state, 'done'); assert.match(st.steps.find((x) => x.id === 'dokumente').hint, /kein Text gelesen/);
+  // Löschen entfernt die Abschnitte (nach Abbruch der Einrichtung, da während der Prüfung gesperrt)
+  assert.equal((await u.c.post(`/assistants/${u.a}/onboarding/cancel`)).status, 200);
+  assert.equal((await u.c.call('DELETE', `/assistants/${u.a}/documents/${bg.body.id}`)).status, 200);
+  assert.equal((await asApp(u.tenantId, 'SELECT count(*)::int AS n FROM knowledge_items WHERE kind = $1', [`dokument:${bg.body.id}`])).rows[0].n, 0);
+  assert.equal((await u.c.call('DELETE', `/assistants/${u.a}/documents/${w.body.id}`)).status, 200);
+  assert.equal((await asApp(u.tenantId, 'SELECT count(*)::int AS n FROM knowledge_items WHERE kind = $1', [`dokument:${w.body.id}`])).rows[0].n, 0);
 });

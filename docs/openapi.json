@@ -1753,7 +1753,7 @@
     "/billing/subscription": {
       "get": {
         "summary": "Abonnement und Zahlungsfähigkeit",
-        "description": "Rollen: owner, admin, billing",
+        "description": "Rollen: owner, admin, billing. Enthält paymentState (ausstehend|aktiv|problem|gekuendigt|abweichend|beendet), graceUntil (Karenzfrist), priceCents/planVersion (Preis und Version des Abos), simulated/sandbox. Preise sind vorläufig, solange priceConfirmed=false.",
         "tags": [
           "billing"
         ],
@@ -1795,7 +1795,7 @@
       },
       "post": {
         "summary": "Tarif wählen/wechseln (ohne Zahlungsanbieter nur Vormerkung)",
-        "description": "Rollen: owner, billing",
+        "description": "Rollen: owner, billing. Intervall monthly|yearly (bei bezahltem Tarif bis zur Verlängerung gesperrt). Antwort: change (neu|gewechselt|intervall_geaendert|downgrade_vorgemerkt|fortgesetzt|unveraendert), bei Upgrade upgrade{differenceCents,charged:false} (nur berechnet, nie abgebucht), bei Treiber checkout checkoutUrl, bei Treiber sandbox sandbox{reference,amountCents}.",
         "tags": [
           "billing"
         ],
@@ -1828,6 +1828,13 @@
                 "properties": {
                   "planId": {
                     "type": "string"
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "monthly",
+                      "yearly"
+                    ]
                   }
                 },
                 "required": [
@@ -1900,8 +1907,8 @@
     },
     "/audit": {
       "get": {
-        "summary": "Audit-Protokoll des Mandanten",
-        "description": "Rollen: owner, admin",
+        "summary": "Audit-Protokoll des Mandanten (paginiert, filterbar, CSV-Export)",
+        "description": "Rollen: owner, admin. Neueste zuerst; Seitenabruf per Keyset (before = letzte ID, Antwort nextBefore). format=csv liefert den Export (max. 1000 Zeilen, CSV-Injektionsschutz, wird selbst protokolliert). Rate-Limit 60/min je Nutzer.",
         "tags": [
           "audit"
         ],
@@ -1920,6 +1927,51 @@
             "schema": {
               "type": "integer",
               "maximum": 200
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "ID des letzten gesehenen Eintrags (nextBefore der vorigen Seite).",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Aktionspräfix, z. B. anmeldung oder team.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_.]{1,60}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "csv = Export als Datei.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
             }
           },
           {
@@ -2458,7 +2510,7 @@
     "/billing/invoices": {
       "get": {
         "summary": "Rechnungen anzeigen",
-        "description": "Rollen: owner, admin, billing. Quelle: signierte Zahlungsanbieter-Ereignisse (vorbereitet).",
+        "description": "Rollen: owner, admin, billing. Quelle: signierte Zahlungsanbieter-Ereignisse; im Sandbox-Modus fortlaufende Testbelege je Mandant (simulated=true, Nummer TEST-…).",
         "tags": [
           "billing"
         ],
@@ -2479,8 +2531,8 @@
     },
     "/webhooks/payments": {
       "post": {
-        "summary": "Zahlungsanbieter-Webhook (nur Treiber „checkout“, vorbereitet)",
-        "description": "Header X-Telvo-Signature: t=<unix>,v1=<HMAC-SHA256(t.body)>; Toleranz 300 s; idempotent über Ereignis-ID; unbekannte Referenz → 200 ohne Wirkung. Ohne Treiber „checkout“: 404.",
+        "summary": "Zahlungsanbieter-Webhook (Treiber „checkout“ vorbereitet, „sandbox“ simuliert)",
+        "description": "Header X-Telvo-Signature: t=<unix>,v1=<HMAC-SHA256(t.body)>; Zeitfenster TELVO_PAYMENT_WEBHOOK_TOLERANCE_SEC (Standard 300 s), zeitkonstanter Vergleich; idempotent über Ereignis-ID; reihenfolgetolerant (occurredAt). Ereignis: {id,type,reference,amountCents,currency:EUR,planId,interval,occurredAt?,invoice?}. payment_succeeded wird gegen Betrag, Währung, Plan und Intervall geprüft; bei Abweichung 200 mit mismatch=true, Abo wird NICHT aktiviert (Betreiberhinweis, Audit). Unbekannte Referenz → 200 ohne Wirkung. Treiber none/mock: 404.",
         "tags": [
           "billing"
         ],
@@ -2909,6 +2961,12 @@
           },
           "422": {
             "description": "Ungültig"
+          },
+          "429": {
+            "description": "Kontingent des Teilnetzes (IPv4 /24, IPv6 /48) erschöpft: höchstens 20 offene Übergaben je Teilnetz; Rate-Limit je IP"
+          },
+          "503": {
+            "description": "Notbremse: Gesamtobergrenze erreicht (Betreiberhinweis wird erzeugt)"
           }
         }
       }
@@ -2931,6 +2989,329 @@
         "responses": {
           "200": {
             "description": "Nutzung"
+          }
+        }
+      }
+    },
+    "/dev/payments/scenario": {
+      "post": {
+        "summary": "NUR Treiber sandbox (nie Produktion): Zahlungs-Szenario auslösen (signiertes Ereignis über den echten Webhook-Pfad)",
+        "description": "Rollen: owner, billing. Szenarien: erfolg, fehlschlag, abbruch, betrag_abweichend, waehrung_abweichend, intervall_abweichend, plan_abweichend, verlaengerung, zahlung_fehlgeschlagen, periodenende, wiederholung. Antwort ist als SANDBOX gekennzeichnet (simulated=true).",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scenario": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "scenario"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Szenario angewendet (SANDBOX)"
+          },
+          "404": {
+            "description": "Treiber nicht sandbox"
+          },
+          "409": {
+            "description": "Keine offene Checkout-Sitzung"
+          },
+          "422": {
+            "description": "Unbekanntes Szenario"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dev/payments/scenarios": {
+      "get": {
+        "summary": "NUR Treiber sandbox: verfügbare Zahlungs-Szenarien",
+        "description": "Rollen: owner, billing",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste (SANDBOX)"
+          },
+          "404": {
+            "description": "Treiber nicht sandbox"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/telephony": {
+      "post": {
+        "summary": "Telefonie-Anbieter-Webhook (generisch, signiert; nur gegen die Sandbox getestet)",
+        "description": "Header X-Telvo-Signature: t=<unix>,v1=<HMAC-SHA256(t.body)> mit TELVO_TELEPHONY_WEBHOOK_SECRET; Zeitfenster 300 s; Replay-Schutz über Ereignis-ID (Duplikat → 200 duplicate=true). Ereignis: {id,type,did?,callId?,detail?}; Typen: call.incoming, call.ended, call.failed, routing.degraded, routing.unreachable, routing.restored, number.released. Fehler bei der Verarbeitung werden intern mit Backoff wiederholt (max. 5 Versuche, danach Dead-Letter, Sicht: scripts/operator.mjs tel-events); der Anbieter erhält 200. Aus Anrufereignissen entstehen keine Anrufe (nur der signierte Voice-Webhook startet Sitzungen). Ohne Treiber/Geheimnis: 404.",
+        "tags": [
+          "telephony"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Angenommen (status processed|ignored|failed|dead) oder Duplikat"
+          },
+          "400": {
+            "description": "Signatur/Zeitfenster/JSON ungültig"
+          },
+          "404": {
+            "description": "Webhook nicht aktiv"
+          },
+          "413": {
+            "description": "Zu groß"
+          },
+          "422": {
+            "description": "Unbekanntes oder unvollständiges Ereignis"
+          }
+        }
+      }
+    },
+    "/webhooks/mail": {
+      "post": {
+        "summary": "E-Mail-Rückläufer-Webhook (Bounce/Beschwerde, generisch, signiert)",
+        "description": "Header X-Telvo-Signature wie bei den anderen Webhooks, Geheimnis TELVO_MAIL_WEBHOOK_SECRET. Ereignis: {id,type:bounce|complaint|delivered,email,messageId?,permanent?,reason?}. Harter Bounce (permanent=true) und Beschwerde → Adresse auf die Unterdrückungsliste, Nachricht „bounced“, Werbeeinwilligung bei Beschwerde widerrufen; weicher Bounce wird nur vermerkt. Replay-Schutz über Ereignis-ID. Ohne Geheimnis: 404.",
+        "tags": [
+          "mail"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Verarbeitet oder Duplikat"
+          },
+          "400": {
+            "description": "Signatur/Zeitfenster/JSON ungültig"
+          },
+          "404": {
+            "description": "Webhook nicht aktiv"
+          },
+          "413": {
+            "description": "Zu groß"
+          },
+          "422": {
+            "description": "Ereignis ungültig"
+          }
+        }
+      }
+    },
+    "/telephony/status": {
+      "get": {
+        "summary": "Telefonie-Status des Mandanten: Nummer, Weiterleitungsanleitung, Routing, Sandbox-Kennzeichnung",
+        "description": "Rollen: alle Mitglieder. simulated=true bedeutet Sandbox/Testtreiber (nichts echt geschaltet). instructions ist providerneutral.",
+        "tags": [
+          "telephony"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status {state,label,hint,simulated,live,number,simulatedNumber,route,routing,instructions,capabilities}"
+          },
+          "401": {
+            "description": "Nicht angemeldet"
+          }
+        }
+      }
+    },
+    "/system/status": {
+      "get": {
+        "summary": "Betriebsarten der Integrationen (E-Mail, Telefonie, Zahlung, Voice) ohne Geheimnisse",
+        "description": "mail.mode=outbox bedeutet Platzhalter: Nachrichten werden NICHT versendet.",
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{integrations:[{id,level,detail}],mail:{mode,live,note}}"
+          },
+          "401": {
+            "description": "Nicht angemeldet"
+          }
+        }
+      }
+    },
+    "/dev/telephony/sandbox-mode": {
+      "post": {
+        "summary": "NUR lokal/Test (TELVO_DEV_OPERATOR=1) und Treiber sandbox/test-live: Sandbox-Fehlermodus setzen",
+        "description": "Rollen: owner, admin. Body {mode: ok|provider_timeout|number_busy|routing_unreachable}.",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gesetzt (SANDBOX)"
+          },
+          "404": {
+            "description": "Kein Sandbox-/Testtreiber"
+          },
+          "422": {
+            "description": "Unbekannter Modus"
+          }
+        }
+      }
+    },
+    "/dev/telephony/simulate-call": {
+      "post": {
+        "summary": "NUR lokal/Test: eingehenden Anruf simulieren (Route → simulierte Voice-Sitzung → Ende)",
+        "description": "Rollen: owner, admin. Schreibt keine Anrufdatensätze; Antwort {simulated:true,outcome,reason?,trace[]}.",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ablauf (SANDBOX)"
+          },
+          "404": {
+            "description": "Kein Sandbox-/Testtreiber"
           }
         }
       }

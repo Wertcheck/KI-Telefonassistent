@@ -8,7 +8,9 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from './identity.mjs';
 import { validateModel, previewScript } from '../core/model.mjs';
+import { DOC_LIMITS } from './documents.mjs';
 import { buildInstructions } from '../voice/instructions.mjs';
+import { TEMPLATES } from './notify.mjs';
 
 export const STAGE_INFO = {
   submitted: ['Eingereicht', 'Ihre Einrichtung wurde eingereicht und wird gleich geprüft.'],
@@ -27,8 +29,22 @@ const OPEN = ['submitted', 'validating', 'provisioning', 'testing', 'awaiting_ap
 const STEP_TIMEOUT_MS = 15000, MAX_ATTEMPTS = 5, BLOCK_RECHECK_SEC = 300;
 const backoffSec = (attempts) => Math.min(30 * 2 ** attempts, 900);
 
-export function createProvisioning({ db, operatorDb = null, config, telephony, notify, audit, logger = { info() {}, warn() {}, error() {} }, assistants }) {
+/** Teilt Text an Absatz-/Satzgrenzen in Abschnitte (<= size Zeichen, höchstens max Stück). */
+export function splitChunks(text, size, max) {
+  const items = []; let i = 0; const n = text.length;
+  while (i < n && items.length < max) {
+    let e = Math.min(n, i + size);
+    if (e < n) { const win = text.slice(i + Math.floor(size * 0.6), e); const k = Math.max(win.lastIndexOf('\n\n'), win.lastIndexOf('\n'), win.lastIndexOf('. ')); if (k >= 0) e = i + Math.floor(size * 0.6) + k + 1; }
+    const piece = text.slice(i, e).trim(); if (piece) items.push(piece); i = e;
+  }
+  return { items, truncated: text.slice(i).trim().length > 0 };
+}
+
+export function createProvisioning({ db, operatorDb = null, provisionerDb = null, config, telephony, notify, audit, logger = { info() {}, warn() {}, error() {} }, assistants }) {
   const T = (tid, fn) => db.withTenant(tid, fn);
+  /** Worker-Verbindung: eigene Rolle telvo_provisioner (Produktion). Ohne sie (nur Entwicklung bzw. dokumentierte Ausnahme) nutzt der Worker die App-Verbindung. */
+  const wdb = provisionerDb || db;
+  const W = (tid, fn) => wdb.withTenant(tid, fn);
   const sha = (o) => createHash('sha256').update(typeof o === 'string' ? o : JSON.stringify(o)).digest('hex');
   const ev = (c, job, level, code, message, stage = job.stage) => c.query('INSERT INTO provisioning_events (tenant_id, job_id, stage, level, code, message) VALUES (app_tenant(), $1, $2, $3, $4, $5)', [job.id, stage, level, code || null, String(message).slice(0, 500)]);
   const jobView = (j, tests = []) => !j ? null : ({
@@ -41,7 +57,17 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
   const openJob = async (c, assistantId, lock = false) => (await c.query(`SELECT * FROM provisioning_jobs WHERE assistant_id = $1 AND stage = ANY($2)${lock ? ' FOR UPDATE' : ''}`, [assistantId, OPEN])).rows[0];
   const mustAssistant = async (c, id, lock = false) => { const a = (await c.query(`SELECT * FROM assistants WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id])).rows[0]; if (!a) throw new ApiError(404, 'nicht_gefunden', 'Assistent nicht gefunden.'); return a; };
   const requesterMail = async (userId) => userId ? (await db.system(async (c) => (await c.query('SELECT email FROM users WHERE id = $1', [userId])).rows[0]))?.email : null;
-  const mail = async (j, template, data = {}) => { try { const to = await requesterMail(j.requested_by); if (to) await notify.send({ template, to, userId: j.requested_by, tenantId: j.tenant_id, data }); } catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); } };
+  /** Worker-Benachrichtigung: mit eigener Rolle über provisioner_enqueue_mail (feste Vorlagen, Empfänger = Auftraggeber im Mandantenkontext des Auftrags). */
+  const wmail = async (j, template, data = {}) => {
+    if (!provisionerDb) return mail(j, template, data);
+    try {
+      const t = TEMPLATES[template]; if (!t) return;
+      const clean = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim() : v);
+      const m = t(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, clean(v)])));
+      await W(j.tenant_id, (c) => c.query('SELECT provisioner_enqueue_mail($1, $2, $3, $4, $5)', [j.id, template, clean(m.subject), m.body, config.mailDriver]));
+    } catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); }
+  };
+  const mail = async (j, template, data = {}, extra = {}) => { try { const to = await requesterMail(j.requested_by); if (to) await notify.send({ template, to, userId: j.requested_by, tenantId: j.tenant_id, data, ...extra }); } catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); } };
 
   /** Selbsttest: prüft, was ohne echten Anruf prüfbar ist. Kennzeichnet sich als Simulation (kein echter Anruf). */
   /** Lesbare Zusammenfassung eines Testergebnisses (jsonb → Text). */
@@ -63,8 +89,8 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
     if (!cfg) return permanent(c, j, 'konfiguration_fehlt', 'Die eingereichte Konfigurationsversion existiert nicht mehr. Bitte veröffentlichen Sie Ihre Konfiguration und starten Sie die Einrichtung erneut.');
     const v = validateModel(cfg.model);
     if (!v.ok) { await ev(c, j, 'error', 'validierung', `Konfiguration unvollständig: ${Object.values(v.errors).slice(0, 5).join(' · ')}`); return permanent(c, j, 'validierung', `Ihre Konfiguration ist nicht vollständig (${Object.keys(v.errors).length} Angaben). Bitte ergänzen, veröffentlichen und erneut einreichen.`); }
-    const u = await db.system(async (cc) => (await cc.query('SELECT email_verified_at FROM users WHERE id = $1', [j.requested_by])).rows[0]);
-    if (!u?.email_verified_at) return permanent(c, j, 'email_unbestaetigt', 'Die E-Mail-Adresse ist nicht bestätigt.');
+    const u = (await c.query('SELECT email_verified FROM provisioner_requester($1)', [j.id])).rows[0];   // ohne Zugriff auf die Tabelle users
+    if (!u?.email_verified) return permanent(c, j, 'email_unbestaetigt', 'Die E-Mail-Adresse ist nicht bestätigt.');
     await c.query(`UPDATE provisioning_jobs SET stage = 'provisioning', resume_stage = NULL, attempts = 0, error_code = NULL, error_message = NULL, next_run_at = now() WHERE id = $1`, [j.id]);
     await ev(c, j, 'info', 'validiert', 'Konfiguration geprüft: vollständig.', 'validating');
   }
@@ -76,14 +102,22 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
     const cfg = (await c.query(`SELECT model FROM assistant_configs WHERE assistant_id = $1 AND version = $2`, [j.assistant_id, j.config_version])).rows[0];
     const tenantName = (await c.query('SELECT name FROM tenants')).rows[0].name;
     // 1) Dokumente → Wissensbasis (idempotent: je Dokument werden die Einträge ersetzt)
-    const docs = (await c.query('SELECT id, filename, ext, content FROM assistant_documents WHERE assistant_id = $1 ORDER BY created_at', [j.assistant_id])).rows;
-    let chunks = 0;
+    const docs = (await c.query('SELECT id, filename, ext, content, status, extracted_text, note FROM assistant_documents WHERE assistant_id = $1 ORDER BY created_at FOR UPDATE', [j.assistant_id])).rows;   // Sperre: parallel gelöschte Dokumente hinterlassen keine verwaisten Abschnitte (N6)
+    let chunks = 0, withText = 0;
     for (const d of docs) {
-      if (!['txt', 'md', 'csv'].includes(d.ext)) { await c.query(`UPDATE assistant_documents SET status = 'ohne_textauszug', note = $2 WHERE id = $1`, [d.id, 'Wird gespeichert; ein automatischer Textauszug ist für diesen Dateityp noch nicht verfügbar. Bitte wichtige Inhalte zusätzlich als FAQ oder TXT bereitstellen.']); continue; }
-      const text = d.content.toString('utf8').replace(/\u0000/g, '').replace(/\r\n/g, '\n').trim();
-      await c.query('DELETE FROM knowledge_items WHERE kind = $1', [`dokument:${d.id}`]);
-      for (let i = 0; i * 3500 < text.length && i < 40; i++) { await c.query(`INSERT INTO knowledge_items (tenant_id, kind, title, body) VALUES (app_tenant(), $1, $2, $3)`, [`dokument:${d.id}`, `${d.filename} (Teil ${i + 1})`.slice(0, 300), text.slice(i * 3500, (i + 1) * 3500)]); chunks++; }
-      await c.query(`UPDATE assistant_documents SET status = 'verarbeitet', text_chars = $2, note = NULL WHERE id = $1`, [d.id, text.length]);
+      await c.query('DELETE FROM knowledge_items WHERE kind = $1', [`dokument:${d.id}`]);   // idempotent: Einträge je Dokument ersetzen
+      const text = d.extracted_text;
+      if (!text) { // Scan, fehlgeschlagene oder fehlende Auslesung: Status und Hinweis bleiben ehrlich (vom Upload gesetzt); Altbestand ohne Auslesung wird markiert
+        if (d.status === 'eingegangen') await c.query(`UPDATE assistant_documents SET status = 'ohne_textauszug', note = $2 WHERE id = $1`, [d.id, 'Aus dieser Datei konnte kein Text übernommen werden. Bitte laden Sie sie erneut hoch oder reichen Sie den Inhalt als TXT ein.']);
+        continue;
+      }
+      const room = Math.min(DOC_LIMITS.maxChunksPerFile, DOC_LIMITS.maxChunksPerAssistant - chunks);
+      const parts = splitChunks(text, DOC_LIMITS.chunkChars, Math.max(0, room));
+      for (let i = 0; i < parts.items.length; i++) await c.query(`INSERT INTO knowledge_items (tenant_id, kind, title, body) VALUES (app_tenant(), $1, $2, $3)`, [`dokument:${d.id}`, `${d.filename} (Teil ${i + 1})`.slice(0, 300), parts.items[i]]);
+      chunks += parts.items.length;
+      const cut = parts.items.length === 0 ? 'Aus Platzgründen wurde dieses Dokument nicht in die Wissensbasis übernommen (Gesamtgrenze je Assistent erreicht).' : parts.truncated ? 'Nur der Anfang des Dokuments wurde übernommen (Längenbegrenzung der Wissensbasis).' : null;
+      if (parts.items.length) withText++;
+      await c.query(`UPDATE assistant_documents SET status = $2, text_chars = $3, note = $4 WHERE id = $1`, [d.id, parts.items.length ? 'verarbeitet' : 'ohne_textauszug', parts.items.reduce((n, x) => n + x.length, 0), cut ? `${cut}${d.note ? ' ' + d.note : ''}`.slice(0, 300) : d.note]);
     }
     // 2) Übergabe an die Voice-Schicht: Anweisungen bilden und Prüfsumme festhalten (die Konfiguration selbst wird erst bei der Aktivierung scharf geschaltet)
     const snapshot = sha({ model: cfg.model, instructions: buildInstructions({ model: cfg.model, tenantName }), docs: docs.map((d) => sha(d.content)) });
@@ -97,7 +131,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
       await ev(c, j, 'warn', e.code, e.message, 'blocked'); j.blocked = true; return;
     }
     await c.query(`UPDATE provisioning_jobs SET stage = 'testing', mode = $2, telephony = $3, voice_snapshot_sha256 = $4, attempts = 0, error_code = NULL, error_message = NULL, next_run_at = now() WHERE id = $1`, [j.id, prep.mode, JSON.stringify(prep.telephony), snapshot]);
-    await ev(c, j, 'info', 'bereitgestellt', `Wissensbasis (${chunks} Abschnitte aus ${docs.length} Dokumenten) und Telefonie vorbereitet${prep.mode === 'sandbox' ? ' – SANDBOX: nichts wird geschaltet' : ''}.`, 'provisioning');
+    await ev(c, j, 'info', 'bereitgestellt', `Wissensbasis (${chunks} Abschnitte aus ${withText} von ${docs.length} Dokumenten) und Telefonie vorbereitet${prep.mode === 'sandbox' ? ' – SANDBOX: nichts wird geschaltet' : ''}.`, 'provisioning');
   }
   async function testingStep(c, j) {
     const cfg = (await c.query(`SELECT model FROM assistant_configs WHERE assistant_id = $1 AND version = $2`, [j.assistant_id, j.config_version])).rows[0];
@@ -110,7 +144,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
   }
 
   async function runStage(j, tid) {
-    return T(tid, async (c) => {
+    return W(tid, async (c) => {
       const cur = (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1 FOR UPDATE', [j.job_id])).rows[0];
       if (!cur) return null;
       if (cur.stage === 'submitted') { await c.query(`UPDATE provisioning_jobs SET stage = 'validating', next_run_at = now() WHERE id = $1`, [cur.id]); await ev(c, cur, 'info', 'gestartet', 'Prüfung gestartet.', 'submitted'); }
@@ -128,7 +162,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
   const withTimeout = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Zeitüberschreitung'), { code: 'zeitueberschreitung' })), STEP_TIMEOUT_MS).unref())]);
   async function recordError(j, e) {
     logger.error({ msg: 'Provisionierungsschritt fehlgeschlagen', job: j.job_id, stage: j.stage, err: e.message });
-    const failedNow = await T(j.tenant_id, async (c) => {
+    const failedNow = await W(j.tenant_id, async (c) => {
       const cur = (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1 FOR UPDATE', [j.job_id])).rows[0]; if (!cur) return null;
       const attempts = cur.attempts + 1, last = attempts >= MAX_ATTEMPTS;
       await c.query(`UPDATE provisioning_jobs SET attempts = $2, error_code = $3, error_message = $4, locked_until = NULL, next_run_at = now() + $5 * interval '1 second', stage = $6 WHERE id = $1`,
@@ -136,25 +170,26 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
       await ev(c, cur, 'error', 'technischer_fehler', last ? 'Nach mehreren Versuchen nicht abgeschlossen. Bitte erneut starten; wenn der Fehler bleibt, meldet sich Telvo.' : `Technischer Fehler, neuer Versuch (${attempts}/${MAX_ATTEMPTS}).`);
       return last ? cur : null;
     }).catch((err) => { logger.error({ msg: 'Fehlerprotokoll fehlgeschlagen', err: err.message }); return null; });
-    if (failedNow) await mail(failedNow, 'onboarding_failed', { message: 'Nach mehreren Versuchen konnte ein technischer Schritt nicht abgeschlossen werden.' });
+    if (failedNow) await wmail(failedNow, 'onboarding_failed', { message: 'Nach mehreren Versuchen konnte ein technischer Schritt nicht abgeschlossen werden.' });
   }
 
   /** Ein Durchlauf des Kunden-/App-Workers: beansprucht Aufträge und führt je einen Schritt aus. */
   async function tick(max = 25) {
     let n = 0;
     for (; n < max; n++) {
-      const j = (await db.system(async (c) => (await c.query('SELECT * FROM claim_provisioning_job()')).rows[0]));
+      const j = (await wdb.system(async (c) => (await c.query('SELECT * FROM claim_provisioning_job()')).rows[0]));
       if (!j) break;
       try {
         const cur = await withTimeout(runStage(j, j.tenant_id));
-        if (cur) { const fresh = await T(j.tenant_id, async (c) => (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [j.job_id])).rows[0]);
-          if (fresh?.stage === 'awaiting_approval' && cur.stage === 'testing') await mail(fresh, 'onboarding_ready', { assistant: await assistantName(j.tenant_id, fresh.assistant_id), simulated: fresh.mode !== 'live' });
-          if (fresh?.stage === 'failed' && cur.stage !== 'failed') await mail(fresh, 'onboarding_failed', { message: fresh.error_message || '' }); }
+        if (cur) { const fresh = await W(j.tenant_id, async (c) => (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [j.job_id])).rows[0]);
+          if (fresh?.stage === 'awaiting_approval' && cur.stage === 'testing') await wmail(fresh, 'onboarding_ready', { assistant: await assistantName(j.tenant_id, fresh.assistant_id), simulated: fresh.mode !== 'live' });
+          if (fresh?.stage === 'blocked' && cur.stage !== 'blocked') await mail(fresh, 'onboarding_blocked', { assistant: await assistantName(j.tenant_id, fresh.assistant_id), message: fresh.error_message || '', portal: notify.links.portal('einrichtung') }, { idempotencyKey: `onb-blocked:${fresh.id}:${fresh.error_code || ''}` });   // höchstens eine Mail je Auftrag und Ursache
+          if (fresh?.stage === 'failed' && cur.stage !== 'failed') await wmail(fresh, 'onboarding_failed', { message: fresh.error_message || '' }); }
       } catch (e) { await recordError(j, e); }
     }
     return { processed: n };
   }
-  const assistantName = (tid, aid) => T(tid, async (c) => (await c.query('SELECT name FROM assistants WHERE id = $1', [aid])).rows[0]?.name || 'Ihr Assistent');
+  const assistantName = (tid, aid) => W(tid, async (c) => (await c.query('SELECT name FROM assistants WHERE id = $1', [aid])).rows[0]?.name || 'Ihr Assistent');
 
   /** Betreiber-Worker: schaltet freigegebene Live-Aufträge über die Datenbankfunktion scharf. Nur mit Betreiber-Verbindung. */
   async function activationTick(max = 10) {
@@ -165,8 +200,8 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
       if (!j) break;
       try {
         await operatorDb.system((c) => c.query('SELECT operator_activate_job($1, $2)', [j.job_id, 'worker:provisioner']));
-        const row = await T(j.tenant_id, async (c) => (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [j.job_id])).rows[0]);
-        await mail(row, 'assistant_activated', { assistant: await assistantName(j.tenant_id, j.assistant_id) });
+        const row = await W(j.tenant_id, async (c) => (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [j.job_id])).rows[0]);
+        await wmail(row, 'assistant_activated', { assistant: await assistantName(j.tenant_id, j.assistant_id) });
       } catch (e) {
         const wait = e.code === 'TV003';   // Vertrag fehlt / noch nicht bestätigt: kein Fehlschlag, der Auftrag wartet sichtbar
         const msg = wait ? `Wartet auf den Vertrag: ${e.message}.` : e.code === 'TV001' ? e.message : 'Technischer Fehler bei der Aktivierung.';
@@ -176,8 +211,24 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
     return { processed: n };
   }
 
+  /** Wartung (Worker): abgelaufene technische Daten (Übergabe-Token, Bot-Token, verwaiste Abschnitte) alle 5 Min. über die Worker-Rolle;
+      Aufbewahrungsfristen (operator_purge_expired) höchstens alle 6 Stunden – nur mit Betreiberverbindung. Fehler stoppen den Worker nie. */
+  const last = { house: 0, purge: 0 };
+  async function maintenanceTick(now = Date.now()) {
+    const out = {};
+    if (now - last.house >= 300e3) {
+      last.house = now;
+      try { out.housekeeping = (await wdb.system((c) => c.query('SELECT housekeeping_expired() AS r'))).rows[0].r; } catch (e) { logger.error({ msg: 'Bereinigung fehlgeschlagen', err: e.message }); }
+    }
+    if (operatorDb && now - last.purge >= 6 * 3600e3) {
+      last.purge = now;
+      try { out.purge = (await operatorDb.system((c) => c.query('SELECT operator_purge_expired($1) AS r', ['worker:provisioner']))).rows[0].r; } catch (e) { logger.error({ msg: 'Aufbewahrungsbereinigung fehlgeschlagen', err: e.message }); }
+    }
+    return out;
+  }
+
   return {
-    tick, activationTick, selfTest, jobView,
+    tick, activationTick, maintenanceTick, selfTest, jobView,
 
     /** Kunde reicht die veröffentlichte Konfiguration zur Einrichtung ein (idempotent). */
     async submit(tenantId, assistantId, userId, ctx) {
@@ -222,7 +273,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
         { id: 'email', label: 'E-Mail-Adresse bestätigen', state: g('email') ? 'done' : 'todo', hint: 'Bestätigen Sie den Link in der Registrierungs-E-Mail.', href: '#/account' },
         { id: 'tarif', label: 'Tarif wählen', state: g('tarif') ? 'done' : 'todo', hint: sub ? `Gewählt: ${sub.plan_id} (${sub.billing_interval === 'yearly' ? 'jährlich' : 'monatlich'}).` : 'Wählen Sie Ihren Tarif. Die Zahlung ist erst für die Live-Schaltung nötig.', href: '#/plan' },
         { id: 'konfiguration', label: 'Assistent konfigurieren und veröffentlichen', state: g('konfiguration') ? 'done' : 'todo', hint: base.draft ? 'Es gibt ungeveröffentlichte Änderungen.' : 'Name, Leistungen, Öffnungszeiten, Verhalten, Weiterleitung.', href: '#/assistant' },
-        { id: 'dokumente', label: 'Dokumente hochladen (optional)', state: docs.length ? 'done' : 'optional', hint: `${docs.length} Dokument${docs.length === 1 ? '' : 'e'} hochgeladen.`, href: '#/einrichtung' },
+        { id: 'dokumente', label: 'Dokumente hochladen (optional)', state: docs.length ? 'done' : 'optional', hint: `${docs.length} Dokument${docs.length === 1 ? '' : 'e'} hochgeladen${docs.some((x) => ['ohne_textauszug', 'extraktion_fehlgeschlagen'].includes(x.status)) ? `; bei ${docs.filter((x) => ['ohne_textauszug', 'extraktion_fehlgeschlagen'].includes(x.status)).length} konnte kein Text gelesen werden (Details unter Dokumente)` : ''}.`, href: '#/einrichtung' },
         { id: 'rufnummer', label: 'Rufnummer-Wunsch angeben', state: g('rufnummer') ? 'done' : 'todo', hint: 'Neue Nummer oder Weiterleitung Ihrer bestehenden Nummer.', href: '#/assistant' },
         { id: 'einreichen', label: 'Einrichtung starten', state: submitted ? 'done' : (r2(gates) ? 'current' : 'todo'), hint: 'Prüft und provisioniert Ihren Assistenten automatisch.' },
         { id: 'pruefung', label: 'Automatische Prüfung und Test', state: !job || job.stage === 'canceled' ? 'todo' : ['failed'].includes(job.stage) ? 'blocked' : job.stage === 'blocked' ? 'blocked' : stageDone('testing') ? 'done' : 'current', hint: job ? STAGE_INFO[job.stage][1] : '' },

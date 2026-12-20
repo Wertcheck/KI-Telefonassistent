@@ -4,6 +4,7 @@
    Versand: Treiber „outbox“ speichert die Nachricht in der Datenbank (status queued) – es wird NICHTS versendet. Ein echter Versandtreiber
    (SMTP/API eines freigegebenen E-Mail-Dienstes) ist nicht angeschlossen; bis dahin gilt der Status „queued“ ehrlich als „nicht versendet“. */
 import { randomToken, sha256, hmac, safeEqual, encrypt, decrypt } from '../core/security.mjs';
+import { EXTRA_TEMPLATES } from './mail-templates.mjs';
 
 const link = (base, path, params) => `${base.replace(/\/$/, '')}/#/${path}?${new URLSearchParams(params)}`;
 
@@ -16,6 +17,7 @@ export const TEMPLATES = {
   mfa_disabled: () => ({ subject: 'Sicherheitshinweis: Zwei-Faktor-Anmeldung deaktiviert', body: 'Guten Tag,\n\ndie Zwei-Faktor-Anmeldung wurde für Ihr Telvo-Konto deaktiviert. Waren Sie das nicht, ändern Sie sofort Ihr Passwort.\n\nIhr Telvo-Team' }),
   login_locked: () => ({ subject: 'Sicherheitshinweis: Anmeldung vorübergehend gesperrt', body: 'Guten Tag,\n\nnach mehreren fehlgeschlagenen Anmeldeversuchen wurde die Anmeldung für Ihr Telvo-Konto vorübergehend gesperrt. Waren Sie das nicht, ändern Sie Ihr Passwort.\n\nIhr Telvo-Team' }),
   subscription_changed: (d) => ({ subject: `Telvo: ${d.title}`, body: `Guten Tag,\n\n${d.text}\n\n${d.simulated ? 'HINWEIS: Dies ist ein Testvorgang ohne echte Zahlung.\n\n' : ''}Ihr Telvo-Team` }),
+  operator_payment_notice: (d) => ({ subject: `Telvo-Betrieb: ${d.title}${d.simulated ? ' (SANDBOX)' : ''}`, body: `Betreiberhinweis (keine Kundenmitteilung).\n\nMandant: ${d.mandant}\nEreignis: ${d.ereignis}\nAbweichung: ${d.gruende}\nErwartet (Cent): ${d.erwartet}\nErhalten (Cent): ${d.erhalten}\n\nDas Abonnement wurde NICHT aktiviert bzw. verlängert. Prüfen Sie die Zahlung beim Anbieter; Klärung: scripts/operator.mjs payment-clear <Mandant> "Vermerk".\n${d.simulated ? '\nHINWEIS: Sandbox-Vorgang ohne echte Zahlung.\n' : ''}` }),
   activation_requested: (d) => ({ subject: 'Telvo: Ihre Aktivierungsanfrage ist eingegangen', body: `Guten Tag,\n\nwir haben Ihre Anfrage zur Aktivierung von „${d.assistant}“ erhalten. Telvo richtet Rufnummer und Weiterleitung ein und meldet sich bei Ihnen. Bis dahin nimmt der Assistent noch keine Anrufe entgegen.\n\nIhr Telvo-Team` }),
   onboarding_ready: (d) => ({ subject: 'Telvo: Ihr Assistent ist bereit zur Prüfung', body: `Guten Tag,\n\nIhr Assistent „${d.assistant}“ wurde eingerichtet und automatisch getestet. Bitte prüfen Sie das Testgespräch im Kundenportal und geben Sie ihn frei.\n${d.simulated ? '\nHINWEIS: Dieser Durchlauf ist eine Simulation (Testmodus). Es wird keine Rufnummer geschaltet und nichts aktiviert.\n' : ''}\nIhr Telvo-Team` }),
   onboarding_failed: (d) => ({ subject: 'Telvo: Die Einrichtung konnte nicht abgeschlossen werden', body: `Guten Tag,\n\ndie Einrichtung Ihres Assistenten konnte nicht abgeschlossen werden.\n${d.message}\n\nSie können sie im Kundenportal erneut starten oder Ihre Angaben anpassen.\n\nIhr Telvo-Team` }),
@@ -25,6 +27,8 @@ export const TEMPLATES = {
   marketing_info: (d) => ({ subject: d.subject, body: `${d.text}\n\n—\nSie erhalten diese Nachricht, weil Sie Produktinformationen von Telvo angefordert und bestätigt haben.\nAbmelden (jederzeit, ein Klick): ${d.unsubscribe}\n` }),
   marketing_confirm: (d) => ({ subject: 'Bitte bestätigen Sie Ihre Anmeldung zu Telvo-Produktinformationen', body: `Guten Tag,\n\nSie haben um Produktinformationen von Telvo per E-Mail gebeten. Zur Bestätigung (Double-Opt-In) öffnen Sie bitte:\n${d.link}\n\nOhne Bestätigung senden wir Ihnen keine Informationen. Sie können sich jederzeit abmelden.\n\nIhr Telvo-Team` }),
 };
+
+for (const [k, v] of Object.entries(EXTRA_TEMPLATES)) if (!(k in TEMPLATES)) TEMPLATES[k] = v;   // weitere Vorlagen (mail-templates.mjs); bestehende Namen haben Vorrang
 
 /** Gültigkeit der in der Outbox verschlüsselt abgelegten Links (Stunden). Danach wird der Link gelöscht (purgeOutbox). */
 const SECRET_TTL_H = { verify_email: 24, password_reset: 1, marketing_confirm: 24 * 7, invitation: 24 * 7 };
@@ -43,23 +47,28 @@ export function createNotify({ db, config, logger }) {
 
   /** N12: Der Link (mit Token) wird NICHT im Klartext gespeichert: body_text enthält {{LINK}}, der Link liegt verschlüsselt (AES-256-GCM) mit Ablauf in secret_enc.
       Ein Versandtreiber setzt ihn erst im Moment des Versands ein. */
-  async function send({ template, to, data = {}, userId = null, tenantId = null, stream = 'transactional', listUnsubscribe = null }) {
+  async function send({ template, to, data = {}, userId = null, tenantId = null, stream = 'transactional', listUnsubscribe = null, idempotencyKey = null }) {
     const t = TEMPLATES[template]; if (!t) throw new Error(`Unbekannte Vorlage: ${template}`);
     const { link, ...rest } = data;
+    // Links in Mails führen ausschließlich auf die Portal-Basis-URL (kein Phishing-/Open-Redirect-Risiko durch Aufrufer)
+    for (const v of [link, rest.portal]) if (v && !String(v).startsWith(base.replace(/\/$/, '') + '/')) throw new Error('Link außerhalb der Portal-Basis-URL');
     const clean = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim() : v);   // keine Header-/Zeilenumbruch-Injektion über Namen
     const m = t({ ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, ['text', 'body', 'link', 'unsubscribe'].includes(k) ? v : clean(v)])), ...(link ? { link: '{{LINK}}' } : {}) });
     m.subject = clean(m.subject);
     const ttl = SECRET_TTL_H[template] || 24;
-    const id = await db.system(async (c) => (await c.query(
-      `INSERT INTO email_outbox (stream, template, to_email, subject, body_text, user_id, tenant_id, driver, secret_enc, secret_expires_at, list_unsubscribe)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $9::text IS NULL THEN NULL ELSE now() + ($10 || ' hours')::interval END, $11) RETURNING id`,
-      [stream, template, to, m.subject, m.body, userId, tenantId, config.mailDriver, link ? encrypt(link, key) : null, String(ttl), listUnsubscribe])).rows[0].id);
+    const id = await db.system(async (c) => { const ins = (await c.query(
+      `INSERT INTO email_outbox (stream, template, to_email, subject, body_text, user_id, tenant_id, driver, secret_enc, secret_expires_at, list_unsubscribe, idempotency_key)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $9::text IS NULL THEN NULL ELSE now() + ($10 || ' hours')::interval END, $11, $12)
+       ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id`,
+      [stream, template, to, m.subject, m.body, userId, tenantId, config.mailDriver, link ? encrypt(link, key) : null, String(ttl), listUnsubscribe, idempotencyKey ? String(idempotencyKey).slice(0, 200) : null])).rows[0];
+      return ins ? ins.id : (await c.query('SELECT id FROM email_outbox WHERE idempotency_key = $1', [String(idempotencyKey).slice(0, 200)])).rows[0].id;   // gleiche Ursache → vorhandene Nachricht
+    });
     logger?.info?.('mail.queued', { template, stream });   // keine Adresse, kein Link, kein Inhalt im Log
     return id;
   }
   const self = {
     send,
-    links: { verify: (token) => link(base, 'verify', { token }), reset: (token) => link(base, 'reset', { token }), invite: (token) => link(base, 'invite', { token }),
+    links: { portal: (path = '') => `${base.replace(/\/$/, '')}/${path ? '#/' + path : ''}`, verify: (token) => link(base, 'verify', { token }), reset: (token) => link(base, 'reset', { token }), invite: (token) => link(base, 'invite', { token }),
       confirmMarketing: (token) => link(base, 'newsletter/confirm', { token }), unsubscribe: (email) => link(base, 'newsletter/unsubscribe', { token: unsubToken(email) }) },
     /** Marketing-Einwilligung anfragen (Double-Opt-In). Es wird nur die Bestätigungsmail gequeued; ohne Bestätigung gilt keine Einwilligung. */
     async requestMarketingConsent(email, { source, textVersion }) {
@@ -111,6 +120,7 @@ export function createNotify({ db, config, logger }) {
       return db.system(async (c) => {
         const a = await c.query(`UPDATE email_outbox SET secret_enc = NULL WHERE secret_enc IS NOT NULL AND (secret_expires_at < now() OR status IN ('sent','suppressed','failed'))`);
         const b = await c.query(`DELETE FROM email_outbox WHERE created_at < now() - interval '30 days'`);
+        await c.query(`DELETE FROM mail_events WHERE received_at < now() - interval '90 days'`);   // Replay-Schutz-Einträge: das Zeitfenster der Signatur ist 5 Minuten
         return { secretsCleared: a.rowCount, deleted: b.rowCount };
       });
     },

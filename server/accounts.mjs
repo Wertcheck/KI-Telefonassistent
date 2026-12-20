@@ -15,10 +15,11 @@ import { createProvisioning } from './modules/provisioning.mjs';
 import { createDocuments } from './modules/documents.mjs';
 import { createTelephony } from './providers/telephony.mjs';
 import { createPayment } from './modules/payment.mjs';
+import { createTelephonyOps } from './modules/telephony-ops.mjs';
 import { createBotcheck } from './core/botcheck.mjs';
 import { createApi } from './api.mjs';
 
-export function createAccounts({ config, db, operatorDb = null, logger, limiter = createLimiter({ evict: true }) }) {
+export function createAccounts({ config, db, operatorDb = null, provisionerDb = null, logger, limiter = createLimiter({ evict: true }) }) {
   const sweeper = setInterval(() => limiter.sweep(), 10 * 60e3); sweeper.unref();
   let openapi = { openapi: '3.1.0', info: { title: 'Telvo API', version: '0' }, paths: {} };
   try { openapi = JSON.parse(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../docs/openapi.json'), 'utf8')); } catch { /* Vertrag fehlt: Platzhalter */ }
@@ -27,7 +28,7 @@ export function createAccounts({ config, db, operatorDb = null, logger, limiter 
   const identity = createIdentity({ db, config, notify, audit, logger });
   const assistants = createAssistants({ db, audit });
   const payment = createPayment({ config });
-  const botcheck = createBotcheck({ config });
+  const botcheck = createBotcheck({ config, db, logger });
   const billing = createBilling({ db, config, notify, audit, payment });
   const team = createTeam({ db, notify, audit });
   const operator = operatorDb ? createOperator({ db: operatorDb }) : null;   // eigene Verbindung mit Rolle telvo_operator; ohne sie gibt es keine Betreiberschritte
@@ -35,9 +36,12 @@ export function createAccounts({ config, db, operatorDb = null, logger, limiter 
   const mailer = createMailer({ db, config, logger });
   if (mailer.ready()) { const t = setInterval(() => mailer.dispatch().catch((e) => logger?.error?.('mail.dispatch', { message: e.message })), 15e3); t.unref(); }   // nur mit smtp + verifizierter Domain
   const telephony = createTelephony({ config });
-  const provisioning = createProvisioning({ db, operatorDb, config, telephony, notify, audit, logger, assistants });
+  const telephonyOps = createTelephonyOps({ db, config, telephony, notify, logger });
+  if (config.telephony.driver !== 'none') { const t = setInterval(() => telephonyOps.processDue().then(() => telephonyOps.maintenance()).catch((e) => logger?.error?.('telefonie.wartung', { message: e.message })), 60e3); t.unref(); }   // Ereignis-Wiederholung, Ruhezeiten, Pool-Warnung
+  const provisioning = createProvisioning({ db, operatorDb, provisionerDb, config, telephony, notify, audit, logger, assistants });
   const documents = createDocuments({ db, audit });
-  if (config.provisioningWorker) { const t = setInterval(() => provisioning.tick().then(() => provisioning.activationTick()).catch((e) => logger?.error?.('provisioning.tick', { message: e.message })), 5e3); t.unref(); }
-  const handle = createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, logger, openapi });
-  return { handle, provisioning, documents, telephony, botcheck, payment, mailer, identity, assistants, billing, team, operator, notify, audit, limiter };
+  if (config.provisioningWorker) { const t = setInterval(() => provisioning.tick().then(() => provisioning.activationTick()).then(() => provisioning.maintenanceTick()).catch((e) => logger?.error?.('provisioning.tick', { message: e.message })), 5e3); t.unref(); }
+  if (config.payment.autoVerify && operator && config.provisioningWorker) { const t = setInterval(() => operator.autoVerifyPayments({ logger }).catch((e) => logger?.error?.('payment.autoverify', { message: e.message })), 30e3); t.unref(); }   // Standard AUS (TELVO_PAYMENT_AUTOVERIFY=1)
+  const handle = createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, telephonyOps, mailer, logger, openapi });
+  return { handle, telephonyOps, provisioning, documents, telephony, botcheck, payment, mailer, identity, assistants, billing, team, operator, notify, audit, limiter };
 }

@@ -4,6 +4,7 @@ import http from 'node:http';
 import '../src/js/telvo-phone.js';
 import { CONSENT_VERSION, SCENARIOS } from './config.mjs';
 import { createLogger } from './logger.mjs';
+import { apiSecurityHeaders } from './core/headers.mjs';
 import { createLimiter } from './ratelimit.mjs';
 import { createStore, hmac } from './store.mjs';
 import { LABEL, isFinal, transition } from './state.mjs';
@@ -32,7 +33,7 @@ export function createApp({ config, provider, logger = createLogger(), now = Dat
   };
   const send = (req, res, code, body, extra = {}) => {
     const data = body === undefined ? '' : JSON.stringify(body);
-    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', ...apiSecurityHeaders(config.production),
       ...corsHeaders(req), ...extra });
     res.end(data);
   };

@@ -15,6 +15,14 @@ function gateList(gates) {
     h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon(g.ok ? 'check' : 'alert')),
     h('div', null, h('strong', null, g.label, h('span', { class: 'sr', text: g.ok ? ' – erledigt' : ' – offen' })), !g.ok && h('p', { class: 'muted', text: g.hint }), !g.ok && GATE_LINK[g.id] && h('a', { href: GATE_LINK[g.id][0], text: GATE_LINK[g.id][1] })))));
 }
+const PAYSTATE = {
+  ausstehend: ['Ausstehend', () => 'Es wurde noch keine Zahlung bestätigt.'],
+  aktiv: ['In Ordnung', () => ''],
+  problem: ['Problem', (s) => `Die letzte Zahlung war nicht erfolgreich. Bitte prüfen Sie Ihre Zahlungsmethode${s.graceUntil ? `; Ihr Tarif bleibt bis ${dt(s.graceUntil)} nutzbar` : ''}.`],
+  gekuendigt: ['Gekündigt', (s) => (s.periodEnd ? `Der Tarif läuft noch bis ${dt(s.periodEnd)}.` : '')],
+  abweichend: ['Wird geprüft', () => 'Eine Zahlung konnte noch nicht eindeutig zugeordnet werden. Bitte veranlassen Sie keine zweite Zahlung; wir melden uns.'],
+  beendet: ['Beendet', () => ''],
+};
 const SUB = { ausgewaehlt: 'Vorgemerkt (noch nicht aktiv)', aktiv: 'Aktiv', zahlungsproblem: 'Zahlungsproblem', gekuendigt: 'Gekündigt', beendet: 'Beendet' };
 const money = (p) => `${eur(p.monthlyCents)} pro Monat`;
 const setup = (p) => `${p.setupFrom ? 'ab ' : ''}${eur(p.setupCents)} einmalig`;
@@ -49,6 +57,7 @@ export function telephony() {
     const a = await loadAssistant();
     if (!a) { el.append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' }))); return; }
     const r = await get(`/assistants/${a.id}/readiness`);
+    const [ts, sys] = await Promise.all([get('/telephony/status').catch(() => null), get('/system/status').catch(() => null)]);   // Zusatzinfos; Fehler blockieren die Seite nicht
     const nr = (a.active || a.draft)?.model?.rufnummer; const NUM = { weiterleitung: 'Bestehende Nummer weiterleiten', neu: 'Neue Nummer', unklar: 'Noch unklar' };
     const [stL, stT] = STATUS[a.status] || [a.status, ''];
     el.append(
@@ -56,10 +65,26 @@ export function telephony() {
       h('section', { class: 'card' }, h('h2', { text: 'Rufnummer' }),
         nr ? h('dl', { class: 'kv' }, h('dt', { text: 'Variante' }), h('dd', { text: NUM[nr.variante] || nr.variante }), nr.variante === 'weiterleitung' && [h('dt', { text: 'Ihre bestehende Nummer' }), h('dd', { text: nr.bestehendeNummer || '–' })]) : h('p', { class: 'muted', text: 'Noch keine Angaben.' }),
         h('p', { class: 'muted', text: 'Rufnummer und Weiterleitung richtet die automatische Einrichtung für Sie ein. Den aktuellen Stand und Hinweise zur Weiterleitung sehen Sie unter „Einrichtung“.' }), h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' }), ' · ', h('a', { href: '#/assistant', text: 'Rufnummer-Angaben ändern' })),
+      telephonyCard(ts, sys),
       h('section', { class: 'card' }, h('h2', { text: 'Voraussetzungen' }), gateList(r.gates), h('ul', { class: 'info' }, r.info.map((t) => h('li', { text: t })))),
       h('section', { class: 'card' }, h('h2', { id: 'act-h', tabindex: '-1', text: 'Aktivierung und Betrieb' }), activation(a, r, run)));
   });
   return root;
+}
+/** Telefonie-Status mit Weiterleitungsanleitung; kennzeichnet Testmodus (Sandbox) und den E-Mail-Platzhaltermodus ausdrücklich. */
+function telephonyCard(ts, sys) {
+  if (!ts) return null;
+  const ROUTING_PILL = { ok: 'pill--ok', degraded: 'pill--blocked', unreachable: 'pill--bad' };
+  const ins = ts.instructions;
+  return h('section', { class: 'card', 'aria-labelledby': 'tel-status-h' }, h('h2', { id: 'tel-status-h', text: 'Telefonie-Status' }),
+    ts.simulated && banner('warn', h('p', null, h('strong', { text: 'Testmodus (Sandbox): ' }), 'Es ist keine echte Rufnummer geschaltet. Nichts davon ist live und der Assistent nimmt keine Anrufe an.')),
+    h('p', null, h('span', { class: `pill ${ts.state === 'aktiv' ? 'pill--ok' : ''}`, text: ts.label }), ' ', ts.hint),
+    h('dl', { class: 'kv' },
+      h('dt', { text: 'Rufnummer' }), h('dd', { text: ts.number || (ts.simulatedNumber ? `${ts.simulatedNumber} (simuliert, keine echte Nummer)` : 'Noch nicht zugeteilt') }),
+      ts.route && [h('dt', { text: 'Annahme von Anrufen' }), h('dd', { text: ts.route.status === 'aktiv' ? 'Aktiv' : 'Angehalten' })],
+      h('dt', { text: 'Erreichbarkeit der Telefonie' }), h('dd', null, h('span', { class: `pill ${ROUTING_PILL[ts.routing.state] || ''}`, text: ts.routing.label }), ts.routing.detail ? ` ${ts.routing.detail}` : '')),
+    ins && h('details', { class: 'stack' }, h('summary', { text: ins.title }), h('ol', null, ins.steps.map((t) => h('li', { text: t }))), h('ul', { class: 'info' }, ins.notes.map((t) => h('li', { text: t })))),
+    sys?.mail && !sys.mail.live && banner('info', h('p', null, h('strong', { text: 'E-Mail-Benachrichtigungen (Platzhalter): ' }), 'Der E-Mail-Versand ist noch nicht eingerichtet; Statusmeldungen werden vorerst nicht per E-Mail verschickt. Den aktuellen Stand sehen Sie hier im Portal.')));
 }
 function activation(a, r, rerun) {
   const box = h('div', { class: 'stack' });
@@ -90,17 +115,29 @@ export function plan() {
     const [pl, sub, usage, inv] = await Promise.all([get('/plans'), can.billingRead ? get('/billing/subscription') : Promise.resolve(null), can.billingRead ? get('/billing/usage').catch(() => null) : Promise.resolve(null), can.billingRead ? get('/billing/invoices').catch(() => null) : Promise.resolve(null)]);
     const s = sub?.subscription, pay = pl.payment || sub?.payment || {};
     if (s && s.billingInterval && !host.dataset.ivSet) { interval = s.billingInterval; host.dataset.ivSet = '1'; }
+    const ivLocked = Boolean(s && ['aktiv', 'gekuendigt'].includes(s.status));   // bezahlter Tarif: Intervall erst zur Verlängerung änderbar
+    if (ivLocked) interval = s.billingInterval;
     el.append(pay.driver === 'none' ? banner('warn', h('p', null, h('strong', { text: 'Zahlungsabwicklung ist noch nicht aktiviert. ' }), 'Ihre Wahl wird nur vorgemerkt, es wird nichts abgerechnet und noch kein Vertrag geschlossen. Telvo meldet sich zur Bestätigung.'))
+      : pay.driver === 'sandbox' ? banner('warn', h('p', null, h('strong', { text: 'SANDBOX – Testmodus, keine echte Zahlung. ' }), 'Zahlungen werden nur simuliert. Es entsteht kein Vertrag, und der Assistent kann damit nicht live geschaltet werden.'))
       : pay.driver === 'mock' ? banner('warn', h('p', null, h('strong', { text: 'Testmodus – keine echte Zahlung. ' }), 'Eine Auswahl wird nur simuliert.')) : banner('info', h('p', { text: pay.note || '' })));
+    if (/checkout=ok/.test(location.hash)) el.append(banner('info', h('p', { text: 'Danke! Wir warten auf die Bestätigung des Zahlungsanbieters. Der Status aktualisiert sich automatisch, sobald die Zahlung eingegangen ist.' })));
+    else if (/checkout=abgebrochen/.test(location.hash)) el.append(banner('info', h('p', { text: 'Der Bezahlvorgang wurde abgebrochen. Es wurde nichts abgebucht. Sie können jederzeit erneut einen Tarif wählen.' })));
     if (pl.plans.some((p) => p.selectable && p.priceConfirmed === false)) el.append(banner('warn', h('p', null, h('strong', { text: 'Preise vorläufig, noch nicht bestätigt. ' }), 'Die angezeigten Preise können sich bis zur Vertragsbestätigung ändern.')));
     if (s) {
       const cur = pl.plans.find((p) => p.id === s.planId);
       el.append(h('section', { class: 'card' }, h('h2', { text: 'Ihr aktueller Stand' }),
-        h('dl', { class: 'kv' }, h('dt', { text: 'Tarif' }), h('dd', { text: cur?.name || s.planId }), h('dt', { text: 'Abrechnung' }), h('dd', { text: s.billingInterval === 'yearly' ? 'Jährlich' : 'Monatlich' }), h('dt', { text: 'Status' }), h('dd', { text: `${SUB[s.status] || s.status}${s.simulated ? ' (Testmodus)' : ''}` }),
+        h('dl', { class: 'kv' }, h('dt', { text: 'Tarif' }), h('dd', { text: cur?.name || s.planId }), h('dt', { text: 'Abrechnung' }), h('dd', { text: s.billingInterval === 'yearly' ? 'Jährlich' : 'Monatlich' }), h('dt', { text: 'Status' }), h('dd', { text: `${SUB[s.status] || s.status}${s.simulated ? ' (Testmodus)' : ''}` }), h('dt', { text: 'Zahlung' }), h('dd', null, h('span', { class: `pill${s.paymentState === 'aktiv' ? ' pill--ok' : s.paymentState === 'problem' || s.paymentState === 'abweichend' ? ' pill--blocked' : ''}`, text: PAYSTATE[s.paymentState]?.[0] || '–' }), ' ', PAYSTATE[s.paymentState]?.[1](s) || ''),
+          s.priceCents != null && [h('dt', { text: 'Preis' }), h('dd', { text: `${eur(s.priceCents)} ${s.billingInterval === 'yearly' ? 'pro Jahr' : 'pro Monat'}${s.priceConfirmed === false ? ' (vorläufig)' : ''}` })],
           s.periodEnd && [h('dt', { text: 'Laufzeit bis' }), h('dd', { text: dt(s.periodEnd) })], s.pendingPlanId && [h('dt', { text: 'Wechsel zum Periodenende' }), h('dd', { text: pl.plans.find((p) => p.id === s.pendingPlanId)?.name || s.pendingPlanId })]),
+        can.billing && s.status === 'gekuendigt' && button('Kündigung zurücknehmen', { variant: 'primary', onclick: async () => { try { await post('/billing/subscription', { planId: s.planId, interval: s.billingInterval }); toast('Tarif fortgesetzt.'); run(); } catch (e) { toast(e.message, 'err'); } } }),
         can.billing && ['ausgewaehlt', 'aktiv', 'zahlungsproblem'].includes(s.status) && button(s.status === 'ausgewaehlt' ? 'Vormerkung zurückziehen' : 'Abo kündigen', { variant: 'danger', onclick: async () => {
           if (!(await confirmDialog(s.status === 'ausgewaehlt' ? 'Vormerkung zurückziehen?' : 'Abo kündigen?', s.status === 'ausgewaehlt' ? 'Ihre vorgemerkte Tarifwahl wird beendet.' : 'Der Tarif läuft bis zum Ende des aktuellen Abrechnungszeitraums. Sie können vorher wieder einen Tarif wählen.', 'Ja, kündigen', true))) return;
           try { await post('/billing/subscription/cancel'); toast('Kündigung vorgemerkt.'); run(); } catch (e) { toast(e.message, 'err'); } } })));
+    }
+    if (pay.driver === 'sandbox' && s && can.billing) {
+      const box = h('section', { class: 'card', 'aria-labelledby': 'sbx-h' }, h('h2', { id: 'sbx-h', text: 'Testmodus: Zahlung simulieren' }), h('p', { class: 'muted', text: 'SANDBOX – hier lösen Sie Zahlungsereignisse nur zur Probe aus. Es wird nichts bezahlt.' }));
+      const list = h('div', { class: 'row' }); box.append(list); el.append(box);
+      get('/dev/payments/scenarios').then((r) => Object.entries(r.scenarios).forEach(([k, label]) => { const b = button(label, { variant: 'secondary' }); b.addEventListener('click', busy(b, async () => { try { const o = await post('/dev/payments/scenario', { scenario: k }); const x = o.results?.[0] || {}; toast(x.mismatch ? 'Zahlung weicht ab – Tarif wurde nicht freigeschaltet (Test).' : x.duplicate ? 'Bereits verarbeitet (Test).' : x.applied ? 'Ereignis angewendet (Test).' : 'Ereignis ohne Wirkung (Test).'); run(); } catch (e) { toast(e.message, 'err'); } })); list.append(b); })).catch(() => {});
     }
     if (usage) {
       const inc = usage.includedMinutes, used = usage.usedMinutes;
@@ -115,9 +152,11 @@ export function plan() {
     else if (!can.billing) el.append(banner('info', h('p', { text: 'Tarife können nur Inhaber und die Rolle „Abrechnung“ ändern.' })));
     /* Abrechnungsintervall */
     const sw = h('fieldset', { class: 'field group seg' }, h('legend', { text: 'Abrechnungsintervall' }), h('div', { class: 'choices choices--row' }, [['monthly', 'Monatlich'], ['yearly', 'Jährlich']].map(([v, l]) => {
-      const id = `iv-${v}`; const i = h('input', { type: 'radio', id, name: 'interval', value: v, checked: interval === v });
+      const id = `iv-${v}`; const i = h('input', { type: 'radio', id, name: 'interval', value: v, checked: interval === v, disabled: ivLocked && v !== interval });
       i.addEventListener('change', () => { interval = v; paint(); }); return h('label', { class: 'choice', for: id }, i, h('span', { text: l + (v === 'yearly' ? ' (günstiger)' : '') })); })));
-    const grid = h('div', { class: 'plans' }); el.append(sw, grid);
+    el.append(sw);
+    if (ivLocked) el.append(h('p', { class: 'muted', text: `Ihr Tarif wird ${s.billingInterval === 'yearly' ? 'jährlich' : 'monatlich'} abgerechnet. Das Intervall können Sie erst zur Verlängerung${s.periodEnd ? ` am ${dt(s.periodEnd)}` : ''} ändern; bei Fragen hilft Ihnen unser Support.` }));
+    const grid = h('div', { class: 'plans' }); el.append(grid);
     function paint() {
       clear(grid);
       grid.append(...pl.plans.map((p) => {
@@ -125,7 +164,7 @@ export function plan() {
         const curPlan = s && s.planId === p.id && s.status !== 'beendet';
         const label = isCur ? (s.status === 'gekuendigt' ? 'Fortsetzen' : 'Aktueller Tarif') : curPlan ? 'Intervall wechseln' : 'Diesen Tarif wählen';
         const b = p.selectable ? button(label, { variant: isCur && s.status !== 'gekuendigt' ? 'secondary' : 'primary', block: true, disabled: !can.billing || (isCur && s.status !== 'gekuendigt') }) : h('a', { class: 'btn btn--secondary btn--block', href: '../index.html#kontakt', text: 'Auf Anfrage – Kontakt aufnehmen' });
-        if (p.selectable) b.addEventListener('click', busy(b, async () => { try { const r = await post('/billing/subscription', { planId: p.id, interval }); const m = { neu: pay.driver === 'none' ? 'Tarifwahl vorgemerkt. Es wurde nichts abgerechnet.' : 'Tarif gewählt.', gewechselt: 'Tarif gewechselt.', downgrade_vorgemerkt: 'Wechsel zum Ende des Abrechnungszeitraums vorgemerkt.', fortgesetzt: 'Tarif fortgesetzt.', unveraendert: 'Dieser Tarif ist bereits gewählt.' }; toast(m[r.change] || 'Gespeichert.'); host.dataset.ivSet = ''; run(); } catch (e) { toast(e.message, 'err'); } }));
+        if (p.selectable) b.addEventListener('click', busy(b, async () => { try { const r = await post('/billing/subscription', { planId: p.id, interval }); if (r.checkoutUrl && /^https:\/\//.test(r.checkoutUrl)) { location.href = r.checkoutUrl; return; } const m = { neu: pay.driver === 'none' ? 'Tarifwahl vorgemerkt. Es wurde nichts abgerechnet.' : pay.driver === 'sandbox' ? 'Testmodus: Bezahlvorgang vorbereitet. Simulieren Sie unten die Zahlung.' : 'Tarif gewählt.', intervall_geaendert: 'Abrechnungsintervall geändert.', gewechselt: 'Tarif gewechselt.', downgrade_vorgemerkt: 'Wechsel zum Ende des Abrechnungszeitraums vorgemerkt.', fortgesetzt: 'Tarif fortgesetzt.', unveraendert: 'Dieser Tarif ist bereits gewählt.' }; toast(m[r.change] || 'Gespeichert.'); if (r.upgrade && r.upgrade.differenceCents > 0) toast(`Für die Restlaufzeit ergäbe sich ein Teilbetrag von etwa ${eur(r.upgrade.differenceCents)}. ${r.upgrade.note}`); host.dataset.ivSet = ''; run(); } catch (e) { toast(e.message, 'err'); } }));
         const y = p.yearly;
         return h('article', { class: `card plan${curPlan ? ' plan--cur' : ''}`, 'aria-labelledby': `pl-${p.id}` }, h('h2', { id: `pl-${p.id}`, text: p.name }),
           !p.selectable ? h('p', { class: 'price' }, h('strong', { text: 'Auf Anfrage' }))
@@ -138,7 +177,7 @@ export function plan() {
     }
     paint();
     if (inv) el.append(h('section', { class: 'card', 'aria-labelledby': 'inv-h' }, h('h2', { id: 'inv-h', text: 'Rechnungen' }),
-      inv.invoices.length ? h('ul', { class: 'vlist' }, inv.invoices.map((i) => h('li', null, h('div', null, h('strong', { text: `Rechnung ${i.number}` }), ' ', h('span', { class: 'pill', text: { offen: 'Offen', bezahlt: 'Bezahlt', storniert: 'Storniert' }[i.status] || i.status }), h('p', { class: 'muted', text: `${dt(i.issuedAt)} · ${(i.amountCents / 100).toLocaleString('de-DE', { style: 'currency', currency: i.currency || 'EUR' })}` })), i.url && h('a', { class: 'btn btn--secondary btn--sm', href: i.url, target: '_blank', rel: 'noopener', text: 'Ansehen', 'aria-label': `Rechnung ${i.number} ansehen` }))))
+      inv.invoices.length ? h('ul', { class: 'vlist' }, inv.invoices.map((i) => h('li', null, h('div', null, h('strong', { text: `Rechnung ${i.number}` }), ' ', h('span', { class: 'pill', text: { offen: 'Offen', bezahlt: 'Bezahlt', storniert: 'Storniert' }[i.status] || i.status }), i.simulated && [' ', h('span', { class: 'pill pill--blocked', text: 'Testbeleg' })], h('p', { class: 'muted', text: `${dt(i.issuedAt)} · ${(i.amountCents / 100).toLocaleString('de-DE', { style: 'currency', currency: i.currency || 'EUR' })}` })), i.url && h('a', { class: 'btn btn--secondary btn--sm', href: i.url, target: '_blank', rel: 'noopener', text: 'Ansehen', 'aria-label': `Rechnung ${i.number} ansehen` }))))
         : h('p', { class: 'muted', text: 'Keine Rechnungen.' })));
   });
   return root;

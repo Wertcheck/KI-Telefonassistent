@@ -1,6 +1,7 @@
 /* Konfiguration ausschließlich aus Umgebungsvariablen (Server). Geheimnisse stehen nie im Repository und nie im Frontend. */
 import { randomBytes } from 'node:crypto';
 import { dataKey, dataKeys } from './core/security.mjs';
+import { validateSecrets } from './core/secrets.mjs';
 
 const int = (v, d, min = 0, max = Infinity) => {
   if (v === undefined || v === '') return d;
@@ -59,6 +60,8 @@ export function loadConfig(env = process.env) {
       token: env.SIPGATE_TOKEN || '',
       authScheme: env.SIPGATE_AUTH_SCHEME || 'Bearer',
       timeoutMs: int(env.SIPGATE_TIMEOUT_MS, 8000, 1000, 30000),
+      retries: int(env.SIPGATE_RETRIES, 2, 0, 5),
+      healthPath: env.SIPGATE_HEALTH_PATH || '',   // Pfad der Erreichbarkeitsprüfung; bewusst ohne Vorgabe (keine erfundene API)
     },
   };
   cfg.env = ['local', 'test', 'staging', 'production'].includes(env.TELVO_ENV) ? env.TELVO_ENV : (production ? 'production' : 'local');
@@ -88,8 +91,17 @@ export function loadConfig(env = process.env) {
   };
   /** Konto-/Portal-API. Zahlungstreiber: none (Standard) oder mock (nur Test, nie in Produktion). Mailtreiber: outbox (nur Datenbank-Ausgang, kein Versand). */
   cfg.paymentDriver = env.TELVO_PAYMENT_DRIVER || 'none';
-  if (!['none', 'mock', 'checkout'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“, „mock“ oder „checkout“ sein.');
-  cfg.payment = { checkoutUrl: env.TELVO_PAYMENT_CHECKOUT_URL || '', apiKey: env.TELVO_PAYMENT_API_KEY || '', webhookSecret: env.TELVO_PAYMENT_WEBHOOK_SECRET || '', returnBase: env.TELVO_PAYMENT_RETURN_BASE || '' };
+  if (!['none', 'mock', 'sandbox', 'checkout'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“, „mock“, „sandbox“ oder „checkout“ sein.');
+  cfg.payment = { checkoutUrl: env.TELVO_PAYMENT_CHECKOUT_URL || '', apiKey: env.TELVO_PAYMENT_API_KEY || '', webhookSecret: env.TELVO_PAYMENT_WEBHOOK_SECRET || '', returnBase: env.TELVO_PAYMENT_RETURN_BASE || '',
+    toleranceSec: int(env.TELVO_PAYMENT_WEBHOOK_TOLERANCE_SEC, 300, 30, 3600),   // Zeitfenster der Webhook-Signatur (Replay-Schutz)
+    graceDays: int(env.TELVO_PAYMENT_GRACE_DAYS, 7, 0, 60),                       // Karenzfrist bei fehlgeschlagener Zahlung (Anzeige/Mahnstatus)
+    selfInvoice: env.TELVO_PAYMENT_SELF_INVOICE === '1',                          // eigene fortlaufende Belege auch bei echtem Anbieter (Standard: der Anbieter stellt Rechnungen)
+    autoVerify: env.TELVO_PAYMENT_AUTOVERIFY === '1' };                           // Betreiber-Worker setzt den Betreibernachweis automatisch (Standard AUS)
+  if (cfg.paymentDriver === 'sandbox') {   // Sandbox: nie Produktion; eigenes, nur im Prozess bekanntes Geheimnis, wenn keines gesetzt ist
+    if (production) throw new Error('Zahlungstreiber „sandbox“ ist in Produktion nicht erlaubt.');
+    if (cfg.payment.webhookSecret.length < 32) cfg.payment.webhookSecret = randomBytes(32).toString('hex');
+  }
+  if (cfg.payment.autoVerify && cfg.paymentDriver !== 'checkout' && production) throw new Error('TELVO_PAYMENT_AUTOVERIFY=1 ist in Produktion nur mit dem echten Treiber „checkout“ erlaubt.');
   if (cfg.paymentDriver === 'checkout') {   // vorbereitet: nur mit Anbieter-Zugang; in Produktion zusätzlich ausdrückliche Freigabe
     if (!/^https:\/\//.test(cfg.payment.checkoutUrl) || !cfg.payment.apiKey || cfg.payment.webhookSecret.length < 32 || !/^https?:\/\//.test(cfg.payment.returnBase)) throw new Error('TELVO_PAYMENT_DRIVER=checkout verlangt TELVO_PAYMENT_CHECKOUT_URL (https), TELVO_PAYMENT_API_KEY, TELVO_PAYMENT_WEBHOOK_SECRET (mind. 32 Zeichen) und TELVO_PAYMENT_RETURN_BASE.');
     if (production && env.TELVO_PAYMENT_LIVE_APPROVED !== '1') throw new Error('Echter Zahlungsanbieter in Produktion nur mit TELVO_PAYMENT_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
@@ -99,7 +111,10 @@ export function loadConfig(env = process.env) {
   if (!['outbox', 'smtp'].includes(cfg.mailDriver)) throw new Error('TELVO_MAIL_DRIVER muss „outbox“ (kein Versand) oder „smtp“ sein.');
   /** Absender konfigurierbar (z. B. info@telvo.de / kundenservice@telvo.de). Versand nur mit Dienst-Zugang UND bestätigter Absenderdomain (SPF/DKIM/DMARC). */
   cfg.mail = { host: env.TELVO_SMTP_HOST || '', port: int(env.TELVO_SMTP_PORT, 587, 1, 65535), secure: env.TELVO_SMTP_SECURE === '1', user: env.TELVO_SMTP_USER || '', pass: env.TELVO_SMTP_PASS || '',
-    fromInfo: env.TELVO_MAIL_FROM_INFO || '', fromSupport: env.TELVO_MAIL_FROM_SUPPORT || '', replyTo: env.TELVO_MAIL_REPLY_TO || '', domainVerified: env.TELVO_MAIL_DOMAIN_VERIFIED === '1' };
+    fromInfo: env.TELVO_MAIL_FROM_INFO || '', fromSupport: env.TELVO_MAIL_FROM_SUPPORT || '', replyTo: env.TELVO_MAIL_REPLY_TO || '', domainVerified: env.TELVO_MAIL_DOMAIN_VERIFIED === '1',
+    webhookSecret: env.TELVO_MAIL_WEBHOOK_SECRET || '', ratePerRecipientHour: int(env.TELVO_MAIL_RATE_PER_RECIPIENT_HOUR, 10, 1, 1000), marketingWindow: env.TELVO_MAIL_MARKETING_WINDOW || '8-20' };
+  if (cfg.mail.webhookSecret && cfg.mail.webhookSecret.length < 32) throw new Error('TELVO_MAIL_WEBHOOK_SECRET braucht mindestens 32 Zeichen.');
+  if (!/^([0-9]|1[0-9]|2[0-3])-([0-9]|1[0-9]|2[0-4])$/.test(cfg.mail.marketingWindow)) throw new Error('TELVO_MAIL_MARKETING_WINDOW erwartet „von-bis“ in Stunden, z. B. 8-20.');
   if (cfg.mailDriver === 'smtp') {
     const need = ['host', 'fromInfo'].filter((k) => !cfg.mail[k]); if (need.length) throw new Error('TELVO_MAIL_DRIVER=smtp verlangt ' + need.map((k) => ({ host: 'TELVO_SMTP_HOST', fromInfo: 'TELVO_MAIL_FROM_INFO' })[k]).join(', '));
     if (!cfg.mail.domainVerified) throw new Error('TELVO_MAIL_DRIVER=smtp verlangt TELVO_MAIL_DOMAIN_VERIFIED=1 (Absenderdomain mit SPF/DKIM/DMARC bestätigt).');
@@ -136,13 +151,30 @@ export function loadConfig(env = process.env) {
   if (!['none', 'sandbox', 'sipgate', 'test-live'].includes(telDriver)) throw new Error('TELVO_TELEPHONY_DRIVER muss none, sandbox oder sipgate sein.');
   if (production && telDriver === 'test-live') throw new Error('Der Telefonie-Testtreiber ist in Produktion nicht erlaubt.');
   if (production && telDriver === 'sipgate' && env.TELVO_TELEPHONY_LIVE_APPROVED !== '1') throw new Error('Echter Telefonieanbieter in Produktion nur mit TELVO_TELEPHONY_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
-  cfg.telephony = { driver: telDriver, routingConfirmed: env.TELVO_TELEPHONY_ROUTING_CONFIRMED === '1' };
+  const SANDBOX_MODES = ['ok', 'provider_timeout', 'number_busy', 'routing_unreachable'];
+  const sandboxMode = env.TELVO_TELEPHONY_SANDBOX_MODE || 'ok';
+  if (!SANDBOX_MODES.includes(sandboxMode)) throw new Error('TELVO_TELEPHONY_SANDBOX_MODE muss ' + SANDBOX_MODES.join(', ') + ' sein.');
+  if (production && sandboxMode !== 'ok') throw new Error('TELVO_TELEPHONY_SANDBOX_MODE ist nur außerhalb der Produktion erlaubt.');
+  const telWebhookSecret = env.TELVO_TELEPHONY_WEBHOOK_SECRET || '';
+  if (telWebhookSecret && telWebhookSecret.length < 32) throw new Error('TELVO_TELEPHONY_WEBHOOK_SECRET braucht mindestens 32 Zeichen.');
+  cfg.telephony = { driver: telDriver, routingConfirmed: env.TELVO_TELEPHONY_ROUTING_CONFIRMED === '1', sandboxMode, webhookSecret: telWebhookSecret };
   // Hintergrund-Worker für Provisionierung (Kunden-Schritte) – in Produktion standardmäßig an, sonst nur mit TELVO_PROVISIONING_WORKER=1
   cfg.provisioningWorker = env.TELVO_PROVISIONING_WORKER === '1' || (production && env.TELVO_PROVISIONING_WORKER !== '0');
+  /** Eigene Datenbankrolle für den Worker (Migration 0006). Produktion: getrennte Rolle ODER ausdrückliche, dokumentierte Ausnahme (sichtbar in der Integrationsübersicht). */
+  cfg.db.provisionerUrl = env.TELVO_PROVISIONER_DATABASE_URL || '';
+  cfg.allowSharedWorkerRole = env.TELVO_ALLOW_SHARED_WORKER_ROLE === '1';
+  if (production && cfg.accounts.enabled && cfg.provisioningWorker && !cfg.db.provisionerUrl && !cfg.allowSharedWorkerRole)
+    throw new Error('Der Provisionierungs-Worker braucht in Produktion eine eigene Datenbankrolle (TELVO_PROVISIONER_DATABASE_URL, Rolle telvo_provisioner) oder die ausdrückliche Ausnahme TELVO_ALLOW_SHARED_WORKER_ROLE=1.');
   cfg.botcheck = { mode: env.TELVO_BOTCHECK || '', secret: env.TELVO_TURNSTILE_SECRET || '', siteKey: env.TELVO_TURNSTILE_SITEKEY || '', verifyUrl: env.TELVO_TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify' };
   if (cfg.botcheck.mode && !['basic', 'turnstile'].includes(cfg.botcheck.mode)) throw new Error('TELVO_BOTCHECK muss „basic“ oder „turnstile“ sein.');
   if (cfg.botcheck.mode === 'turnstile' && (!cfg.botcheck.secret || !cfg.botcheck.siteKey)) throw new Error('TELVO_BOTCHECK=turnstile verlangt TELVO_TURNSTILE_SECRET und TELVO_TURNSTILE_SITEKEY.');
   if (production && cfg.accounts.enabled && !cfg.botcheck.mode) throw new Error('In Produktion ist TELVO_BOTCHECK (basic oder turnstile) Pflicht.');
+  /** N8: Entwicklungs-Endpunkte (Dev-Outbox, simulierter Betreiber) nur mit TELVO_ENV=local/test, nie mit NODE_ENV=production und nur an localhost gebunden. Sonst Startabbruch. */
+  const devOn = cfg.devOperator || cfg.devOutbox;
+  if (devOn && production) throw new Error('Dev-Endpunkte (TELVO_DEV_OUTBOX/TELVO_DEV_OPERATOR) sind mit NODE_ENV=production nicht erlaubt.');
+  cfg.host = env.TELVO_HOST || (devOn ? '127.0.0.1' : '');
+  if (devOn && !['127.0.0.1', '::1', 'localhost'].includes(cfg.host)) throw new Error('Dev-Endpunkte verlangen die Bindung an localhost (TELVO_HOST=127.0.0.1).');
+  validateSecrets(cfg, env);   // Produktion: schwache/fehlende/wiederverwendete Geheimnisse verweigern den Start
   return cfg;
 }
 

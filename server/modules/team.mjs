@@ -13,6 +13,11 @@ const MAX_MEMBERS = 10;
 export function createTeam({ db, notify, audit }) {
   const T = (tid, fn) => db.withTenant(tid, fn);
   const mayGrant = (actorRole, role) => (GRANTABLE[actorRole] || []).includes(role);
+  /** Benachrichtigungen zu Team-/Kontoänderungen: nie blockierend (ein Mailfehler darf die Änderung nicht verhindern), ohne sensible Daten. */
+  const tenantName = (tid) => T(tid, async (c) => (await c.query('SELECT name FROM tenants')).rows[0]?.name || '');
+  const userMail = async (uid) => (await db.system((c) => c.query('SELECT email, display_name FROM users WHERE id = $1', [uid]))).rows[0];
+  const ROLE_DE = { owner: 'Inhaber', admin: 'Administrator', editor: 'Bearbeiter', viewer: 'Leser', billing: 'Abrechnung' };
+  const tell = async (tenantId, userId, template, extra = {}) => { try { const u = await userMail(userId); if (u) await notify.send({ template, to: u.email, userId, tenantId, data: { name: u.display_name || '', tenant: await tenantName(tenantId), portal: notify.links.portal(), ...extra } }); } catch { /* Zusatzfunktion */ } };
 
   return {
     async members(tenantId) {
@@ -65,6 +70,7 @@ export function createTeam({ db, notify, audit }) {
       try {
         const r = await db.withUser(userId, async (c) => (await c.query('SELECT * FROM accept_invitation($1)', [sha256(String(token || ''))])).rows[0]);
         await audit.log({ tenantId: r.tenant_id, actor: `user:${userId}`, action: 'team.beigetreten', detail: { role: r.role } });
+        try { for (const o of (await T(r.tenant_id, (c) => c.query("SELECT user_id FROM memberships WHERE role = 'owner'"))).rows) await tell(r.tenant_id, o.user_id, 'team_member_added', { role: ROLE_DE[r.role] || r.role }); } catch { /* Zusatzfunktion */ }
         return { tenantId: r.tenant_id, role: r.role };
       } catch (e) {
         if (e.code === 'TV002') throw new ApiError(400, 'token_ungueltig', 'Die Einladung ist ungültig, abgelaufen oder gehört zu einer anderen E-Mail-Adresse.');
@@ -77,8 +83,10 @@ export function createTeam({ db, notify, audit }) {
     /** Löschantrag (Löschkonzept): Der Inhaber beantragt die Löschung des Mandanten; die Löschung erfolgt frühestens nach 14 Tagen durch den Betreiber (Karenzfrist, Widerruf möglich). */
     async deletionStatus(tenantId) { return T(tenantId, async (c) => { const r = (await c.query('SELECT deletion_requested_at FROM tenants')).rows[0]; return { requestedAt: r.deletion_requested_at, earliestErasure: r.deletion_requested_at ? new Date(new Date(r.deletion_requested_at).getTime() + 14 * 86400e3) : null, graceDays: 14 }; }); },
     async requestDeletion(tenantId, actor) {
+      const before = await this.deletionStatus(tenantId);
       await T(tenantId, (c) => c.query('UPDATE tenants SET deletion_requested_at = coalesce(deletion_requested_at, now())'));
       await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_beantragt', detail: {} });
+      if (!before.requestedAt) await tell(tenantId, actor.userId, 'deletion_requested', { graceDays: 14 });
       return this.deletionStatus(tenantId);
     },
     async cancelDeletion(tenantId, actor) {
@@ -96,6 +104,7 @@ export function createTeam({ db, notify, audit }) {
         await c.query('UPDATE memberships SET role = $2 WHERE user_id = $1', [userId, role]);
       });
       await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'team.rolle_geaendert', detail: { user: userId, role } });
+      await tell(tenantId, userId, 'team_role_changed', { role: ROLE_DE[role] || role });
       return { ok: true };
     },
     async remove(tenantId, actor, userId) {
@@ -108,6 +117,7 @@ export function createTeam({ db, notify, audit }) {
         await c.query('DELETE FROM memberships WHERE user_id = $1', [userId]);
       });
       await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'team.entfernt', detail: { user: userId } });
+      if (userId !== actor.userId) await tell(tenantId, userId, 'team_member_removed');
       return { ok: true };
     },
   };

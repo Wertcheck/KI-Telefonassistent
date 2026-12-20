@@ -34,9 +34,15 @@ function fakeSmtp({ rejectRcpt = false } = {}) {
   });
   return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ server, port: server.address().port, got })));
 }
-const decode = (raw) => { const [head, ...body] = raw.split('\r\n\r\n'); return { head, text: Buffer.from(body.join('\r\n\r\n').replace(/\r\n/g, ''), 'base64').toString('utf8') }; };
+/** Zerlegt eine Nachricht: Kopf, Klartext (text/plain) und – falls vorhanden – HTML-Teil. */
+const decode = (raw) => {
+  const [head, ...rest] = raw.split('\r\n\r\n'); const body = rest.join('\r\n\r\n'); const b64 = (x) => Buffer.from(x.replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const bm = /boundary="([^"]+)"/.exec(head); if (!bm) return { head, text: b64(body), html: null };
+  const parts = body.split('--' + bm[1]).filter((p) => /Content-Type/i.test(p)).map((p) => { const [h, ...b] = p.replace(/^\r\n/, '').split('\r\n\r\n'); return { type: /Content-Type: ([^;\r\n]+)/i.exec(h)[1], text: b64(b.join('\r\n\r\n')) }; });
+  return { head, text: parts.find((x) => x.type === 'text/plain').text, html: parts.find((x) => x.type === 'text/html')?.text || null };
+};
 const env = (port, extra = {}) => ({ TELVO_ALLOWED_ORIGINS: 'http://portal.test', TELVO_ACCOUNT_LIMIT_SCALE: '100', TELVO_ACCOUNT_MIN_MS: '0', TELVO_MAIL_DRIVER: 'smtp', TELVO_SMTP_HOST: '127.0.0.1', TELVO_SMTP_PORT: String(port), TELVO_SMTP_USER: 'u', TELVO_SMTP_PASS: 'p',
-  TELVO_MAIL_FROM_INFO: 'info@telvo.test', TELVO_MAIL_FROM_SUPPORT: 'kundenservice@telvo.test', TELVO_MAIL_DOMAIN_VERIFIED: '1', ...extra });
+  TELVO_MAIL_FROM_INFO: 'info@telvo.test', TELVO_MAIL_FROM_SUPPORT: 'kundenservice@telvo.test', TELVO_MAIL_DOMAIN_VERIFIED: '1', TELVO_MAIL_MARKETING_WINDOW: '0-24', ...extra });
 
 test('Konfiguration: smtp nur mit Host, Absender und bestätigter Domain; Absender konfigurierbar', () => {
   assert.throws(() => loadConfig({ TELVO_MAIL_DRIVER: 'smtp' }), /TELVO_SMTP_HOST/);

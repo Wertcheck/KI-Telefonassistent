@@ -2,9 +2,13 @@
    Authentifizierung: Cookie `telvo_session` (Web, HttpOnly, SameSite=Lax, CSRF-Schutz über Origin-Prüfung) oder `Authorization: Bearer` (App/Clients, kein CSRF).
    Der Mandant wird NIE aus dem Body bestimmt, sondern aus den Mitgliedschaften der Sitzung (optional Header X-Tenant-Id, der gegen die Mitgliedschaften geprüft wird). */
 import { ApiError } from './modules/identity.mjs';
+import { integrationReport } from './integrations.mjs';
 import { randomBytes } from 'node:crypto';
 import { normEmail, isEmail, sha256, BusyError } from './core/security.mjs';
 import { normalizeModel } from './core/model.mjs';
+import { subnetKey } from './core/subnet.mjs';
+import { apiSecurityHeaders } from './core/headers.mjs';
+import { buildScenario, rememberLast, SCENARIOS } from './modules/sandbox-payments.mjs';
 
 const COOKIE = 'telvo_session';
 const ROLES = {
@@ -16,7 +20,7 @@ const ROLES = {
 };
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})';
 
-export function createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, logger, openapi }) {
+export function createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, logger, openapi, telephonyOps = null, mailer = null }) {
   const secureCookie = config.production || config.cookieSecure;
   const cookieHeader = (token, maxAgeSec) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
   const parseCookies = (h) => Object.fromEntries(String(h || '').split(';').map((s) => s.trim().split(/=(.*)/s).slice(0, 2)).filter((a) => a[0]));
@@ -27,7 +31,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
   };
   const send = (req, res, code, body, extra = {}) => {
     const o = req.headers.origin, allowed = o && config.origins.includes(o);
-    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', ...apiSecurityHeaders(config.production),
       vary: 'Origin', ...(allowed ? { 'access-control-allow-origin': o, 'access-control-allow-credentials': 'true' } : {}), ...extra });
     res.end(body === undefined ? '' : JSON.stringify(body));
   };
@@ -41,6 +45,15 @@ export function createApi({ config, identity, assistants, billing, payment, botc
   const scale = config.accountLimitScale || 1;
   const rate = (key, limit, windowMs) => { const r = limiter.hit(String(key).slice(0, 160), limit * scale, windowMs); if (!r.ok) throw new ApiError(429, 'zu_viele_anfragen', 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.', { retryAfterSec: r.retryAfterSec }); };
   const readRaw = (req, max) => new Promise((resolve, reject) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > max) { reject(new ApiError(413, 'zu_gross', 'Anfrage zu groß.')); req.resume(); } else ch.push(c); }); req.on('end', () => resolve(Buffer.concat(ch).toString('utf8'))); req.on('error', reject); });
+  /** Gemeinsamer Webhook-Pfad (echter Anbieter UND Sandbox): Signatur/Zeitfenster → Normalisierung → Referenz → billing.applyEvent (Betrag/Währung/Plan/Intervall-Prüfung dort). */
+  const processPaymentWebhook = async (raw, header) => {
+    if (!payment.verify(header, raw)) throw new ApiError(400, 'signatur', 'Signatur ungültig.');
+    const ev = payment.parseEvent(raw); if (!ev) throw new ApiError(400, 'json', 'Ungültiges JSON.');
+    const tenantId = await billing.tenantByRef(ev.reference);
+    if (!tenantId) return { ok: true, ignored: true };
+    const out = await billing.applyEvent(tenantId, ev, { verified: true });
+    return { ok: true, applied: Boolean(out.applied), duplicate: Boolean(out.duplicate), ...(out.mismatch ? { mismatch: true } : {}) };
+  };
   /** Bot-Schutz: Honeypot → stille Scheinantwort (der Bot erfährt nichts); fehlendes/ungültiges Token → 400. */
   const bot = async (b, ip) => { const v = await botcheck.check({ hp: b.website, bt: b.bt, captcha: b.captcha, ip }); if (v === 'invalid') throw new ApiError(400, 'botcheck', 'Bitte laden Sie das Formular neu und versuchen Sie es erneut.'); return v === 'honeypot'; };
   const readBuf = (req, max) => new Promise((resolve, reject) => { const ch = []; let n = 0, dead = false; req.on('data', (c) => { n += c.length; if (n > max) { if (!dead) { dead = true; reject(new ApiError(413, 'zu_gross', 'Die Datei ist zu groß.')); } req.resume(); } else if (!dead) ch.push(c); }); req.on('end', () => { if (!dead) resolve(Buffer.concat(ch)); }); req.on('error', reject); });
@@ -90,8 +103,9 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         if (!b.model || typeof b.model !== 'object' || Array.isArray(b.model)) throw new ApiError(422, 'validierung', 'Angaben fehlen.');
         const model = normalizeModel(b.model);
         const token = randomBytes(24).toString('base64url');
-        const ok = await identity.createHandover(sha256(token), model);
-        if (!ok) throw new ApiError(503, 'ausgelastet', 'Die Übergabe ist gerade nicht möglich. Bitte versuchen Sie es später erneut.');
+        const res1 = await identity.createHandover(sha256(token), model, subnetKey(config.hashSecret, ip));   // Kontingent je Teilnetz in der Datenbank (N2)
+        if (res1 === 'subnet_limit') throw new ApiError(429, 'zu_viele_anfragen', 'Aus Ihrem Netzwerk sind zu viele Übergaben offen. Bitte registrieren Sie sich mit den vorhandenen oder versuchen Sie es später erneut.', { retryAfterSec: 600 });
+        if (res1 !== 'ok') throw new ApiError(503, 'ausgelastet', 'Die Übergabe ist gerade nicht möglich. Bitte versuchen Sie es später erneut.');
         send(req, res, 201, { token, expiresInSec: 7200 }); return true;
       }
       if (r === '/auth/register' && method === 'POST') {
@@ -122,17 +136,26 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       if (r === '/newsletter/confirm' && method === 'POST') { rate('nlc:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.confirmMarketing(str(b.token, 200)))) throw new ApiError(400, 'token_ungueltig', 'Der Link ist ungültig oder abgelaufen.'); send(req, res, 200, { ok: true }); return true; }
       if (r === '/newsletter/unsubscribe' && method === 'POST') { rate('nlu:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.unsubscribe(str(b.token, 500)))) throw new ApiError(400, 'token_ungueltig', 'Der Abmeldelink ist ungültig.'); send(req, res, 200, { ok: true }); return true; }
 
-      // Zahlungsanbieter-Webhook (signiert; nur mit konfiguriertem Treiber „checkout“). Rohtext wird vor dem Parsen geprüft; unbekannte Referenzen → 200 ohne Wirkung.
+      // Zahlungsanbieter-Webhook (signiert; nur mit Treiber „checkout“ oder – simuliert – „sandbox“). Rohtext wird vor dem Parsen geprüft; unbekannte Referenzen → 200 ohne Wirkung.
       if (r === '/webhooks/payments' && method === 'POST') {
-        if (config.paymentDriver !== 'checkout') throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
+        if (!['checkout', 'sandbox'].includes(config.paymentDriver)) throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
         rate('wh:' + ip, 300, 60e3);
-        const raw = await readRaw(req, 65536);
-        if (!payment.verify(req.headers['x-telvo-signature'], raw)) throw new ApiError(400, 'signatur', 'Signatur ungültig.');
-        let ev; try { ev = JSON.parse(raw); } catch { throw new ApiError(400, 'json', 'Ungültiges JSON.'); }
-        const tenantId = await billing.tenantByRef(String(ev?.reference || '').slice(0, 100));
-        if (!tenantId) { send(req, res, 200, { ok: true, ignored: true }); return true; }
-        const out = await billing.applyEvent(tenantId, { id: String(ev.id || '').slice(0, 200), type: String(ev.type || ''), invoice: ev.invoice });
-        send(req, res, 200, { ok: true, applied: Boolean(out.applied), duplicate: Boolean(out.duplicate) }); return true;
+        send(req, res, 200, await processPaymentWebhook(await readRaw(req, 65536), req.headers['x-telvo-signature'])); return true;
+      }
+      // Telefonie-Anbieter-Webhook (generisch, signiert mit TELVO_TELEPHONY_WEBHOOK_SECRET; Replay-Schutz über Zeitfenster und Ereignis-ID; Wiederholung/Dead-Letter intern).
+      // Ohne Treiber/Geheimnis: 404. Nur gegen die Sandbox getestet – gegen einen echten Anbieter NICHT verifiziert.
+      if (r === '/webhooks/telephony' && method === 'POST') {
+        if (!telephonyOps || config.telephony.driver === 'none' || !config.telephony.webhookSecret) throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
+        rate('whtel:' + ip, 300, 60e3);
+        const out = await telephonyOps.ingest({ rawBody: await readRaw(req, 16384), headers: req.headers });
+        send(req, res, out.status, out.body); return true;
+      }
+      // E-Mail-Rückläufer-Webhook (Bounce/Beschwerde, generisch, signiert mit TELVO_MAIL_WEBHOOK_SECRET). Ohne Geheimnis: 404.
+      if (r === '/webhooks/mail' && method === 'POST') {
+        if (!mailer || !config.mail.webhookSecret) throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
+        rate('whmail:' + ip, 300, 60e3);
+        const out = await mailer.handleWebhook({ rawBody: await readRaw(req, 16384), headers: req.headers });
+        send(req, res, out.status, out.body); return true;
       }
       // ── angemeldet ──
       const s = await authenticate(req);
@@ -239,6 +262,30 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       if (r === '/account/deletion' && method === 'GET') { const t = tenantOf(req, s, ["owner"]); send(req, res, 200, await team.deletionStatus(t.tenantId)); return true; }
       if (r === '/account/deletion' && method === 'POST') { const t = tenantOf(req, s, ["owner"]); rate('del:' + s.user.id, 5, 3600e3); const b = await readJson(req); await identity.confirmPassword(s.user.id, str(b.password, 300)); send(req, res, 202, await team.requestDeletion(t.tenantId, actorOf(t))); return true; }
       if (r === '/account/deletion' && method === 'DELETE') { const t = tenantOf(req, s, ["owner"]); send(req, res, 200, await team.cancelDeletion(t.tenantId, actorOf(t))); return true; }
+      // Zahlungs-SANDBOX (nur Treiber „sandbox“, nie Produktion): steuerbare Szenarien über den echten Webhook-Pfad. Es wird nichts bezahlt.
+      if (r === '/dev/payments/scenario' && method === 'POST') {
+        if (config.paymentDriver !== 'sandbox') throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
+        const t = tenantOf(req, s, ROLES.billing); rate('sbx:' + t.tenantId, 60, 60e3); const b = await readJson(req);
+        let events; try { events = buildScenario(str(b.scenario, 40), await billing.checkoutInfo(t.tenantId), t.tenantId); } catch (e) { if (e.code) throw new ApiError(e.code === 'szenario' ? 422 : 409, e.code, e.message); throw e; }
+        const results = [];
+        for (const ev of events) { rememberLast(t.tenantId, ev.raw); results.push(await processPaymentWebhook(ev.raw, payment.sign(ev.raw))); }
+        send(req, res, 200, { sandbox: true, simulated: true, notice: 'SANDBOX: simuliertes Ereignis, keine echte Zahlung.', scenario: str(b.scenario, 40), results, subscription: await billing.current(t.tenantId) }); return true;
+      }
+      if (r === '/dev/payments/scenarios' && method === 'GET') { if (config.paymentDriver !== 'sandbox') throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.'); tenantOf(req, s, ROLES.billing); send(req, res, 200, { sandbox: true, scenarios: SCENARIOS }); return true; }
+      // Telefonie-Status des eigenen Mandanten (Nummer, Weiterleitungsanleitung, Routing, Sandbox-Kennzeichnung) und Betriebsarten der Integrationen (ohne Geheimnisse/Variablennamen).
+      if (r === '/telephony/status' && method === 'GET') { const t = tenantOf(req, s, ROLES.read); if (!telephonyOps) throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.'); send(req, res, 200, await telephonyOps.status(t.tenantId)); return true; }
+      if (r === '/system/status' && method === 'GET') {
+        tenantOf(req, s, ROLES.read);
+        const pick = integrationReport(config).filter((i) => ['email', 'telefonie', 'zahlung', 'voice'].includes(i.id)).map((i) => ({ id: i.id, level: i.level, detail: i.detail }));
+        send(req, res, 200, { integrations: pick, mail: mailer ? mailer.mode() : { mode: 'outbox', live: false, note: 'PLATZHALTER: E-Mails werden nicht versendet.' } }); return true;
+      }
+      // Nur lokal/Test (TELVO_DEV_OPERATOR=1, nie Produktion): Telefonie-Sandbox steuern und Anrufe simulieren (eigener Mandant). Nichts davon ist echt.
+      if (config.devOperator && r === '/dev/telephony/sandbox-mode' && method === 'POST') {
+        tenantOf(req, s, ROLES.manage); const c = telephonyOps?.sandboxControl?.(); if (!c) throw new ApiError(404, 'nicht_gefunden', 'Nur mit Telefonie-Treiber sandbox/test-live.');
+        const b = await readJson(req); try { c.setMode(str(b.mode, 30)); } catch { throw new ApiError(422, 'validierung', 'Unbekannter Sandbox-Modus.', { allowed: c.MODES }); }
+        send(req, res, 200, { sandbox: true, mode: c.mode() }); return true;
+      }
+      if (config.devOperator && r === '/dev/telephony/simulate-call' && method === 'POST') { const t = tenantOf(req, s, ROLES.manage); rate('simcall:' + t.tenantId, 60, 60e3); send(req, res, 200, await telephonyOps.simulateCall(t.tenantId)); return true; }
       // Lokal/Test (TELVO_DEV_OPERATOR=1): simulierter Betreiberschritt für den EIGENEN Mandanten. In Produktion nicht vorhanden; dort erledigt Telvo das über scripts/operator.mjs.
       if (config.devOperator && r.startsWith('/dev/operator/')) {
         const t = tenantOf(req, s, ROLES.manage);
@@ -246,7 +293,22 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         if (r === '/dev/operator/confirm-subscription' && method === 'POST') { send(req, res, 200, await operator.confirmSubscription(t.tenantId, 'dev-operator')); return true; }
         if (r === '/dev/operator/pool-add' && method === 'POST') { const b = await readJson(req); send(req, res, 200, await operator.poolAdd(str(b.did, 20), str(b.provider, 60), 'dev-operator')); return true; }
       }
-      if (r === '/audit' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { entries: await audit.list(t.tenantId, Math.min(200, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 50))) }); return true; }
+      if (r === '/audit' && method === 'GET') {   // Ansicht/Export für Inhaber und Admins: paginiert (before = letzte ID), Filter action/from/to, format=csv
+        const t = tenantOf(req, s, ROLES.manage); rate('audit:' + s.user.id, 60, 60e3);
+        const q = url.searchParams, csv = q.get('format') === 'csv';
+        const num = (k) => { const v = q.get(k); if (v === null || v === '') return null; if (!/^\d{1,15}$/.test(v)) throw new ApiError(422, 'validierung', `Ungültiger Parameter ${k}.`); return Number(v); };
+        const dt = (k) => { const v = q.get(k); if (!v) return null; const d = new Date(v); if (Number.isNaN(d.getTime())) throw new ApiError(422, 'validierung', `Ungültiger Parameter ${k}.`); return d.toISOString(); };
+        const act = q.get('action'); if (act && !/^[a-z0-9_.]{1,60}$/.test(act)) throw new ApiError(422, 'validierung', 'Ungültiger Filter action.');
+        const limit = Math.min(csv ? 1000 : 200, Math.max(1, Math.trunc(Number(q.get('limit'))) || 50));   // wie bisher nachsichtig (ungültig → Standard, begrenzt)
+        const out = await audit.page(t.tenantId, { limit, before: num('before'), action: act, from: dt('from'), to: dt('to') });
+        if (csv) {
+          const cell = (v) => { let x = typeof v === 'string' ? v : JSON.stringify(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };   // CSV-Injection-Schutz
+          const body = ['id,zeit,akteur,aktion,details', ...out.entries.map((e) => [e.id, new Date(e.at).toISOString(), e.actor, e.action, e.detail].map(cell).join(','))].join('\r\n');
+          audit.log({ tenantId: t.tenantId, actor: `user:${s.user.id}`, action: 'audit.exportiert', detail: { zeilen: out.entries.length } });
+          res.writeHead(200, { ...apiSecurityHeaders(config.production), 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="audit.csv"', vary: 'Origin', ...(req.headers.origin && config.origins.includes(req.headers.origin) ? { 'access-control-allow-origin': req.headers.origin, 'access-control-allow-credentials': 'true' } : {}) }); res.end(body); return true;
+        }
+        send(req, res, 200, out); return true;
+      }
       throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
     } catch (e) {
       if (e instanceof BusyError) { send(req, res, 503, { error: 'ausgelastet', message: 'Der Dienst ist gerade ausgelastet. Bitte versuchen Sie es in einem Moment erneut.' }, { 'retry-after': '5' }); return true; }

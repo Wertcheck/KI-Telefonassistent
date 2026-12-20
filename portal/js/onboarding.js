@@ -7,7 +7,7 @@ const POLL_MS = 4000;
 const LIM = { maxFileBytes: 5 * 1048576, maxFiles: 10, maxTotalBytes: 25 * 1048576, exts: ['pdf', 'txt', 'md', 'docx', 'csv'] };
 const STEP_HREF = { email: ['#/account', 'Konto öffnen'], tarif: ['#/plan', 'Tarif wählen'], konfiguration: ['#/assistant', 'Konfiguration öffnen'], rufnummer: ['#/assistant', 'Rufnummer angeben'] };
 const STATE_TXT = { done: 'Erledigt', current: 'Jetzt dran', todo: 'Offen', blocked: 'Wartet', optional: 'Optional' };
-const DOC_STATUS = { eingegangen: 'Eingegangen', verarbeitet: 'In die Wissensbasis übernommen', ohne_textauszug: 'Gespeichert, ohne automatischen Textauszug', abgelehnt: 'Abgelehnt' };
+const DOC_STATUS = { eingegangen: 'Text ausgelesen – wird bei der Einrichtung übernommen', verarbeitet: 'In die Wissensbasis übernommen', ohne_textauszug: 'Kein Text gefunden', extraktion_fehlgeschlagen: 'Konnte nicht gelesen werden', abgelehnt: 'Abgelehnt' };
 const LEVEL = { info: 'Hinweis', warn: 'Warnung', error: 'Fehler' };
 const mb = (n) => `${(n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 const size = (n) => (n >= 1048576 ? mb(n) : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -143,7 +143,7 @@ export function einrichtung() {
         tel.forwardingTarget && [h('dt', { text: 'Weiterleitung einrichten auf' }), h('dd', null, h('strong', { text: tel.forwardingTarget }))])
         : h('p', { class: 'muted', text: 'Die Telefonie wird im Rahmen der Einrichtung vorbereitet.' }),
       tel?.note && h('p', { text: tel.note }),
-      tel?.forwardingTarget && h('p', { class: 'muted', text: 'Richten Sie bei Ihrem Telefonanbieter eine Anrufweiterleitung auf diese Nummer ein. Erst nach der Freigabe und Live-Schaltung gehen Anrufe an den Assistenten.' }),
+      tel?.forwardingTarget && h('p', { class: 'muted' }, 'Richten Sie bei Ihrem Telefonanbieter eine Anrufweiterleitung auf diese Nummer ein. Erst nach der Freigabe und Live-Schaltung gehen Anrufe an den Assistenten. ', h('a', { href: '#/telephony', text: 'Schritt-für-Schritt-Anleitung' })),
       h('p', { class: 'muted', text: d.telephony.note })));
 
     /* Dokumente */
@@ -207,8 +207,9 @@ export function einrichtung() {
       h('p', { text: 'Laden Sie Unterlagen hoch, die Ihr Assistent kennen soll, z. B. Preislisten, Leistungsbeschreibungen oder häufige Fragen. Der Upload ersetzt den früheren Versand per E-Mail.' }),
       h('p', { class: 'muted', text: `Erlaubt: PDF, TXT, MD, DOCX, CSV · bis ${mb(LIM.maxFileBytes)} je Datei · höchstens ${LIM.maxFiles} Dateien · insgesamt ${mb(LIM.maxTotalBytes)}.` }));
     sec.append(d.documents.length ? h('ul', { class: 'vlist' }, d.documents.map((x) => h('li', null,
-      h('div', null, h('strong', { text: x.filename }), ' ', h('span', { class: 'pill', text: DOC_STATUS[x.status] || x.status }), h('p', { class: 'muted', text: `${x.ext.toUpperCase()} · ${size(x.sizeBytes)}${x.textChars ? ` · ${x.textChars.toLocaleString('de-DE')} Zeichen übernommen` : ''}` }),
-        x.status === 'ohne_textauszug' && h('p', { class: 'muted', text: x.note || 'Die Datei ist gespeichert. Für PDF und DOCX gibt es noch keinen automatischen Textauszug; der Assistent nutzt den Inhalt deshalb noch nicht. Für sofortige Wirkung laden Sie TXT, MD oder CSV hoch.' })),
+      h('div', null, h('strong', { text: x.filename }), ' ', h('span', { class: 'pill', text: DOC_STATUS[x.status] || x.status }), h('p', { class: 'muted', text: `${x.ext.toUpperCase()} · ${size(x.sizeBytes)}${x.textChars ? ` · ${x.textChars.toLocaleString('de-DE')} Zeichen Text${x.status === 'verarbeitet' ? ' übernommen' : ' erkannt'}` : ''}` }),
+        x.note && h('p', { class: ['ohne_textauszug', 'extraktion_fehlgeschlagen'].includes(x.status) ? 'field__err' : 'muted', text: x.note }),
+        x.status === 'extraktion_fehlgeschlagen' && h('p', { class: 'muted', text: 'Die Datei bleibt gespeichert. Sie können sie löschen und den Inhalt stattdessen als Textdatei hochladen.' })),
       can.edit && h('button', { class: 'btn btn--secondary btn--sm', type: 'button', text: 'Löschen', 'aria-label': `${x.filename} löschen`, disabled: locked, 'data-fk': `del-${x.id}`, onclick: async (ev) => {
         if (!(await confirmDialog('Dokument löschen?', `„${x.filename}“ wird dauerhaft gelöscht.`, 'Löschen', true))) { ev.target.focus(); return; }
         try { await api('DELETE', `/assistants/${assistantId}/documents/${x.id}`); toast('Dokument gelöscht.'); } catch (e) { toast(e.message, 'err'); }

@@ -150,7 +150,7 @@ test('H1: Produktion verlangt Portal und API auf derselben registrierbaren Domai
   assert.deepEqual(sameSiteProblems('https://api.telvo.de', ['https://portal.telvo.de/', 'https://telvo.de']), []);
   assert.deepEqual(sameSiteProblems('https://api.telvo.de', ['https://wertcheck.github.io', 'http://portal.telvo.de']), ['https://wertcheck.github.io', 'http://portal.telvo.de']);
   assert.deepEqual(sameSiteProblems('http://api.telvo.de', []), ['http://api.telvo.de']);
-  const env = { TELVO_BOTCHECK: 'basic', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_DATABASE_URL: 'postgres://x/y', TELVO_HASH_SECRET: 'x'.repeat(40), TELVO_DATA_KEY: Buffer.alloc(32, 7).toString('base64'), TELVO_BOTCHECK: 'basic', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 's' };
+  const env = { TELVO_BOTCHECK: 'basic', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_DATABASE_URL: 'postgres://x/y', TELVO_HASH_SECRET: 'Kq7!mZ2#vP9xR4$wL8nB5&tY3@cF6^hJ1', TELVO_ALLOW_SHARED_WORKER_ROLE: '1', TELVO_DATA_KEY: Buffer.from('0123456789abcdef0123456789ABCDEF').toString('base64'), TELVO_BOTCHECK: 'basic', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 'whsec_Zk3Qm8Vx2Lp7Rt4Yb9Nc6Hd1' };
   assert.throws(() => loadConfig(env), /TELVO_API_PUBLIC_URL/);
   assert.throws(() => loadConfig({ ...env, TELVO_API_PUBLIC_URL: 'https://api.anders.example' }), /same-site/);
   assert.equal(loadConfig({ ...env, TELVO_API_PUBLIC_URL: 'https://api.telvo.de' }).apiPublicUrl, 'https://api.telvo.de');
@@ -204,7 +204,7 @@ test('H7: Abo-Zustandsautomat – DB erzwingt Übergänge, Ereignisse idempotent
   assert.equal((await cur()).status, 'zahlungsproblem');
   assert.equal((await acc.billing.applyEvent(t, { id: 'evt_fail2', type: 'payment_failed' })).applied, false, 'doppelter Fehlschlag mit neuer ID ändert nichts');
   assert.equal((await cur()).status, 'zahlungsproblem');
-  assert.equal((await acc.billing.applyEvent(t, { id: 'evt_ok', type: 'payment_succeeded' })).status, 'aktiv'); assert.equal((await cur()).status, 'aktiv', 'Wiederherstellung');
+  assert.equal((await acc.billing.applyEvent(t, { id: 'evt_ok', type: 'payment_succeeded', amountCents: 9900, currency: 'EUR', planId: 'starter', interval: 'monthly' })).status, 'aktiv'); assert.equal((await cur()).status, 'aktiv', 'Wiederherstellung');
   assert.equal((await acc.billing.applyEvent(t, { id: 'evt_end_early', type: 'period_ended' })).applied, false, 'Periodenende ohne Kündigung ignoriert');
   // Downgrade vormerken, Kündigung, Fortsetzung
   assert.equal((await u.c.post('/billing/subscription', { planId: 'business' })).body.change, 'gewechselt');
@@ -454,7 +454,7 @@ test('Bot-Schutz (Einheit): Honeypot, Zeitfenster, Signatur, Turnstile-Prüfung;
   const tk = ts.issue().token; t2 += 3000;
   assert.equal(await ts.check({ bt: tk, captcha: 'gut' }), 'ok'); assert.equal(await ts.check({ bt: tk, captcha: 'schlecht' }), 'invalid'); assert.equal(await ts.check({ bt: tk }), 'invalid');
   assert.ok(calls.every((c) => c.includes('secret=s')));
-  const prod = { NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_HASH_SECRET: 'x'.repeat(40), TELVO_DATA_KEY: Buffer.alloc(32, 3).toString('base64'), TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', TELVO_API_PUBLIC_URL: 'https://api.telvo.de', TELVO_DATABASE_URL: 'postgres://x/y', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 's' };
+  const prod = { NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_HASH_SECRET: 'Kq7!mZ2#vP9xR4$wL8nB5&tY3@cF6^hJ1', TELVO_ALLOW_SHARED_WORKER_ROLE: '1', TELVO_DATA_KEY: Buffer.from('0123456789abcdef0123456789ABCDEF').toString('base64'), TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', TELVO_API_PUBLIC_URL: 'https://api.telvo.de', TELVO_DATABASE_URL: 'postgres://x/y', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 'whsec_Zk3Qm8Vx2Lp7Rt4Yb9Nc6Hd1' };
   assert.throws(() => loadConfig(prod), /TELVO_BOTCHECK/); assert.equal(loadConfig({ ...prod, TELVO_BOTCHECK: 'basic' }).botcheck.mode, 'basic');
 });
 test('Bot-Schutz (API): ohne/zu frühes Token 400, Honeypot erzeugt kein Konto aber gleiche Antwort, mit gültigem Token Erfolg', { skip }, async () => {

@@ -55,7 +55,9 @@ export function createVoiceService({ config, db, platform, client, logger, now =
       await client.accept(sessionId, { instructions: buildInstructions({ model: cfg?.model, tenantName: tenant?.name }), audio: { output: { voice: V.voice } } });
     } catch (e) {
       logger.warn('voice.accept.fehler', { session: sessionId, status: e.status, code: e.code });
-      await repo.calls.finish(callId, { status: 'fehlgeschlagen', reason: `accept_${e.status || 'netz'}` }); return;
+      await repo.calls.finish(callId, { status: 'fehlgeschlagen', reason: `accept_${e.status || 'netz'}` });
+      await reject(sessionId, e.status === 429 ? 486 : 480, 'accept_fehlgeschlagen');   // Anrufer nicht im Klingeln hängen lassen (OpenAI-Limit/-Ausfall → „besetzt“ bzw. „vorübergehend nicht erreichbar“)
+      return;
     }
     await repo.calls.setStatus(callId, 'aktiv');
 

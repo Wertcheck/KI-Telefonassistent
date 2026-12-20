@@ -109,3 +109,6 @@ Der Speicher ist derzeit **im Arbeitsspeicher** (Neustart = Verlust, nur eine In
 
 ## 8. Tests
 `npm run test:server` (Node `--test`), `node scripts/qa-hero.mjs` (Browser, startet Dienst im Simulationsmodus; **keine echten Anrufe**), außerdem bestehende Suiten `qa`, `qa-wizard`, `qa-motion`, `contrast`, `test-model`.
+
+
+Siehe auch: `docs/telefonie-adapter.md` (Adapter-Interface, Sandbox-Modi, Rufnummern-Pool, Deprovisionierung, Provider-Webhook – Stand Migration 0008) und `docs/email-zustellbarkeit.md`.

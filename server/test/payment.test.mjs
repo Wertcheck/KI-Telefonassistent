@@ -28,7 +28,7 @@ test('Konfiguration: checkout verlangt Anbieter-Zugang; Produktion zusätzlich a
   assert.equal(loadConfig(ok).paymentDriver, 'checkout');
   assert.throws(() => loadConfig({ ...ok, TELVO_PAYMENT_WEBHOOK_SECRET: 'kurz' }), /WEBHOOK_SECRET/);
   assert.throws(() => loadConfig({ ...ok, TELVO_PAYMENT_CHECKOUT_URL: 'http://pay.test' }), /CHECKOUT_URL/);
-  const prod = { ...ok, TELVO_BOTCHECK: 'basic', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_HASH_SECRET: 'x'.repeat(40), TELVO_DATA_KEY: Buffer.alloc(32, 3).toString('base64'), TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', TELVO_API_PUBLIC_URL: 'https://api.telvo.de', TELVO_DATABASE_URL: 'postgres://x/y', OPENAI_API_KEY: 'k', OPENAI_WEBHOOK_SECRET: 's' };
+  const prod = { ...ok, TELVO_BOTCHECK: 'basic', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', TELVO_API_PUBLIC_URL: 'https://api.telvo.de', TELVO_DATABASE_URL: 'postgres://x/y', TELVO_HASH_SECRET: 'q9Zr7LmV2xKd8HsT4wYb6NcPe1UaFj3G', TELVO_DATA_KEY: Buffer.from('k3Jx9Qm2Zt7Lw5Vb8Ns4Hd6Gc1Rp0YfX').toString('base64'), OPENAI_API_KEY: 'sk-test-Vb8Ns4Hd6Gc1Rp0Yf', OPENAI_WEBHOOK_SECRET: 'whsec-Hd6Gc1Rp0Yfk3Jx9Qm2', TELVO_PAYMENT_WEBHOOK_SECRET: 'Pw7Kd2Zq9Lm4Xt8Vb3Ns6Hc1Gr5Yf0Ja', TELVO_PAYMENT_API_KEY: 'sk-live-Qm2Zt7Lw5Vb8Ns4H', TELVO_ALLOW_SHARED_WORKER_ROLE: '1' };
   assert.throws(() => loadConfig(prod), /LIVE_APPROVED/);
   assert.equal(loadConfig({ ...prod, TELVO_PAYMENT_LIVE_APPROVED: '1' }).paymentDriver, 'checkout');
 });
@@ -56,13 +56,14 @@ test('Checkout und Webhooks: Weiterleitungs-URL, Zahlungsstatus, Idempotenz, Rec
     assert.equal(sel.status, 200); assert.equal(sel.body.checkoutUrl, 'https://pay.test/s/abc'); assert.equal(sel.body.subscription.status, 'ausgewaehlt');
     assert.equal(calls[0].auth, 'Bearer sk-test'); assert.match(calls[0].body.reference, /^tv_[0-9a-f-]{36}$/); assert.equal(calls[0].body.plan.id, 'starter'); assert.ok(!JSON.stringify(calls[0]).includes('"card'), 'keine Kartendaten');
     const ref = calls[0].body.reference;
+    const pay = (id, over = {}) => ({ id, type: 'payment_succeeded', reference: ref, amountCents: 9900, currency: 'EUR', planId: 'starter', interval: 'monthly', ...over });
     const hook = async (obj, header) => { const raw = JSON.stringify(obj); const r = await fetch(base + '/webhooks/payments', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telvo-signature': header ?? signWebhook(SECRET, raw) }, body: raw }); return { status: r.status, body: await r.json().catch(() => null) }; };
-    assert.equal((await hook({ id: 'p1', type: 'payment_succeeded', reference: ref }, 't=1,v1=' + '0'.repeat(64))).status, 400, 'falsche Signatur');
-    assert.equal((await hook({ id: 'p1', type: 'payment_succeeded', reference: ref })).body.applied, true);
+    assert.equal((await hook(pay('p1'), 't=1,v1=' + '0'.repeat(64))).status, 400, 'falsche Signatur');
+    assert.equal((await hook(pay('p1'))).body.applied, true);
     assert.equal((await call('GET', '/billing/subscription')).body.subscription.status, 'aktiv');
-    assert.equal((await hook({ id: 'p1', type: 'payment_succeeded', reference: ref })).body.duplicate, true, 'idempotent');
+    assert.equal((await hook(pay('p1'))).body.duplicate, true, 'idempotent');
     assert.equal((await hook({ id: 'p2', type: 'payment_failed', reference: ref })).body.applied, true); assert.equal((await call('GET', '/billing/subscription')).body.subscription.status, 'zahlungsproblem');
-    assert.equal((await hook({ id: 'p3', type: 'payment_succeeded', reference: ref })).body.applied, true); assert.equal((await call('GET', '/billing/subscription')).body.subscription.status, 'aktiv');
+    assert.equal((await hook(pay('p3'))).body.applied, true); assert.equal((await call('GET', '/billing/subscription')).body.subscription.status, 'aktiv');
     assert.deepEqual((await hook({ id: 'x1', type: 'payment_succeeded', reference: 'tv_00000000-0000-4000-8000-000000000000' })).body, { ok: true, ignored: true }, 'unbekannte Referenz ohne Wirkung/Leck');
     assert.equal((await hook({ id: 'p4', type: 'unbekannt', reference: ref })).status, 422);
     const inv = { id: 'in_1', number: 'R-2026-0001', amountCents: 9900, currency: 'EUR', status: 'bezahlt', issuedAt: new Date().toISOString(), url: 'https://pay.test/invoice/1' };

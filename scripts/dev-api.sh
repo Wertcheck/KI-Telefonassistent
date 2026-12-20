@@ -8,6 +8,8 @@ H=${TELVO_TEST_PG_HOST:-/tmp/telvo-pgtest}; P=${TELVO_TEST_PG_PORT:-5499}; DB=${
 psql -h "$H" -p "$P" -U postgres -d postgres -q -v ON_ERROR_STOP=1 -f db/setup-roles.sql
 psql -h "$H" -p "$P" -U postgres -d postgres -q -c "DROP DATABASE IF EXISTS ${DB} WITH (FORCE)" -c "CREATE DATABASE ${DB} OWNER telvo_owner"
 node -e "import('./server/db/migrate.mjs').then(m=>m.migrate({host:'$H',port:$P,database:'${DB}',user:'telvo_owner'},{log:console.log}))"
+# Einzelprozess-Entwicklung: Worker nutzt die App-Rolle (Produktion: eigene Rolle telvo_provisioner, siehe docs/sicherheit-pentest-und-oidc.md)
+psql -h "$H" -p "$P" -U postgres -d "${DB}" -q -v ON_ERROR_STOP=1 -f db/allow-shared-worker.sql
 export TELVO_PROVISIONING_WORKER=1 TELVO_TELEPHONY_DRIVER=${TELVO_TELEPHONY_DRIVER:-sandbox}   # Worker an; Telefonie standardmäßig SANDBOX (test-live nur für lokale Aktivierungstests)
 export TELVO_ENV=local TELVO_DEV_OUTBOX=1 TELVO_DEV_OPERATOR=1 TELVO_ACCOUNT_LIMIT_SCALE=${TELVO_ACCOUNT_LIMIT_SCALE:-100}
 export TELVO_ALLOWED_ORIGINS=${TELVO_ALLOWED_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173}

@@ -1,38 +1,31 @@
-/* sipgate-Flow-Adapter (AI Flow). STATUS: implementiert und mit Fake-Fetch getestet, NICHT gegen den echten Anbieter getestet.
-   Die Endpunktform (POST /v3/ai-flows/:id/call) stammt aus Sekundärquellen und muss gegen die offizielle Doku (flow.sipgate.io)
-   verifiziert werden; die Outbound-Freischaltung erfolgt durch sipgate-Support. Ereignisnamen sind über `normalize` anpassbar. */
+/* sipgate-Flow-Adapter (AI Flow, ausgehende Rückrufe). STATUS: implementiert und gegen Fake-Fetch/lokalen Fake-HTTP-Server getestet –
+   GEGEN DIE ECHTE sipgate-API NICHT VERIFIZIERT. Die Endpunktform (POST /v3/ai-flows/:id/call) stammt aus Sekundärquellen und muss gegen die offizielle Doku
+   (flow.sipgate.io) geprüft werden; die Outbound-Freischaltung erfolgt durch sipgate-Support. Ereignisnamen sind über `normalize` anpassbar.
+   Was belastbar ist: Basis-URL/Token/Zeitlimit kommen aus der Konfiguration (SIPGATE_*), Fehler werden einheitlich klassifiziert (providers/http.mjs),
+   ein POST (Anruf auslösen) wird NIE automatisch wiederholt (sonst drohen doppelte Anrufe), Statusabfragen werden bei vorübergehenden Fehlern wiederholt. */
 import { normalizeEvent } from './mock.mjs';
+import { createProviderHttp, providerError } from './http.mjs';
 
-export function createSipgateProvider({ apiBase, flowId, token, authScheme = 'Bearer', timeoutMs = 8000, fetchImpl = fetch, normalize = normalizeEvent }) {
-  const headers = () => ({ 'content-type': 'application/json', authorization: `${authScheme} ${token}` });
-  const call = async (path, init) => {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
-    try { return await fetchImpl(`${apiBase}${path}`, { ...init, headers: headers(), signal: ctl.signal }); } finally { clearTimeout(t); }
-  };
-  const fail = (code) => Object.assign(new Error(code), { providerError: code });
+export function createSipgateProvider({ apiBase, flowId, token, authScheme = 'Bearer', timeoutMs = 8000, retries = 2, backoffMs = 250, fetchImpl = fetch, sleep, normalize = normalizeEvent }) {
+  const http = createProviderHttp({ baseUrl: apiBase, token, authScheme, timeoutMs, retries, backoffMs, fetchImpl, ...(sleep ? { sleep } : {}) });
+  const f = encodeURIComponent(flowId);
   return {
-    name: 'sipgate', mock: false,
+    name: 'sipgate', mock: false, verified: false,   // verified=false: nicht gegen die echte API geprüft
     async createOutboundCall({ to, requestId, scenario, maxSeconds }) {
-      let res;
-      try { res = await call(`/v3/ai-flows/${encodeURIComponent(flowId)}/call`, { method: 'POST', body: JSON.stringify({ to, metadata: { requestId, scenario, maxSeconds } }) }); }
-      catch { throw fail('anbieter_nicht_erreichbar'); }
-      if (res.status === 401 || res.status === 403) throw fail('anbieter_auth');
-      if (res.status === 429) throw fail('anbieter_limit');
-      if (!res.ok) throw fail('anbieter_fehler');
-      const data = await res.json().catch(() => ({}));
-      const id = data.callId || data.id || data.sessionId;
-      if (typeof id !== 'string') throw fail('anbieter_antwort');
+      const { json } = await http.request('POST', `/v3/ai-flows/${f}/call`, { to, metadata: { requestId, scenario, maxSeconds } });
+      const id = json?.callId || json?.id || json?.sessionId;
+      if (typeof id !== 'string') throw providerError('anbieter_antwort');
       return { providerCallId: id, status: 'wartend', mock: false };
     },
     async getCallStatus(providerCallId) {
-      let res; try { res = await call(`/v3/ai-flows/${encodeURIComponent(flowId)}/calls/${encodeURIComponent(providerCallId)}`, { method: 'GET' }); } catch { throw fail('anbieter_nicht_erreichbar'); }
-      if (!res.ok) throw fail('anbieter_fehler');
-      return normalize(await res.json().catch(() => null)) || { status: 'wartend' };
+      const { json } = await http.request('GET', `/v3/ai-flows/${f}/calls/${encodeURIComponent(providerCallId)}`);
+      return normalize(json) || { status: 'wartend' };
     },
     handleProviderWebhook: (payload) => normalize(payload),
     async terminateCall(providerCallId) {
-      let res; try { res = await call(`/v3/ai-flows/${encodeURIComponent(flowId)}/calls/${encodeURIComponent(providerCallId)}`, { method: 'DELETE' }); } catch { throw fail('anbieter_nicht_erreichbar'); }
-      return { ok: res.ok };
+      try { await http.request('DELETE', `/v3/ai-flows/${f}/calls/${encodeURIComponent(providerCallId)}`); return { ok: true }; }
+      catch (e) { if (e.status) return { ok: false }; throw e; }
     },
+    http,   // für den Telefonie-Adapter (Erreichbarkeitsprüfung)
   };
 }

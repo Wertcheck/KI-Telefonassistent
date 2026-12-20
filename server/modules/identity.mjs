@@ -16,12 +16,13 @@ export const TERMS_VERSION = '2026-1';
 export function createIdentity({ db, config, notify, audit, logger }) {
   const key = config.dataKeys;   // verschlüsselt wird in encrypt() mit config.dataKey
   /** Fehlversuch (Passwort ODER zweiter Faktor): Zähler mit 15-Minuten-Fenster; ab 5 Fehlversuchen 15 Minuten Sperre. Atomar in einer Anweisung. */
-  const recordFailure = async (u) => {
+  const recordFailure = async (u, kind = 'passwort') => {
     const n = await db.system(async (c) => (await c.query(
       `UPDATE users SET failed_logins = CASE WHEN last_failed_at IS NULL OR last_failed_at < now() - interval '15 minutes' THEN 1 ELSE failed_logins + 1 END, last_failed_at = now(),
          locked_until = CASE WHEN (CASE WHEN last_failed_at IS NULL OR last_failed_at < now() - interval '15 minutes' THEN 1 ELSE failed_logins + 1 END) >= 5 THEN now() + interval '15 minutes' ELSE locked_until END
        WHERE id = $1 RETURNING failed_logins`, [u.id])).rows[0].failed_logins);
     if (n === 5) await notify.send({ template: 'login_locked', to: u.email, userId: u.id });
+    void auditUser(u.id, n >= 5 ? 'anmeldung.gesperrt' : 'anmeldung.fehlgeschlagen', { faktor: kind, versuche: n }).catch(() => {});   // Audit ohne Wartezeit (kein Zeitunterschied für die Antwort)
   };
   const auditUser = async (userId, action, detail = {}) => { for (const m of await memberships(userId)) await audit.log({ tenantId: m.tenantId, actor: `user:${userId}`, action, detail }); };
   const cleanName = (n) => String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, 100);
@@ -60,7 +61,8 @@ export function createIdentity({ db, config, notify, audit, logger }) {
 
   const api = {
     userView, memberships, mfaRequired,
-    async createHandover(hash, model) { return db.system(async (c) => (await c.query('SELECT create_handover($1, $2) AS ok', [hash, JSON.stringify(model)])).rows[0].ok); },
+    /** Ergebnis: 'ok' | 'subnet_limit' | 'full' (Kontingent je Teilnetz in der Datenbank; subnet = HMAC des Teilnetzes, nie die IP). */
+    async createHandover(hash, model, subnet) { return db.system(async (c) => (await c.query('SELECT create_handover($1, $2, $3) AS r', [hash, JSON.stringify(model), subnet || null])).rows[0].r); },
 
     async register({ email, password, name = '', company = '', acceptTerms, marketingConsent = false, draft = null, handover = null, ip, ua }) {
       email = normEmail(email);
@@ -116,12 +118,12 @@ export function createIdentity({ db, config, notify, audit, logger }) {
         if (recovery) {
           const h = hashRecovery(recovery);
           const used = await db.system(async (c) => (await c.query(`UPDATE users SET recovery_hashes = array_remove(recovery_hashes, $2) WHERE id = $1 AND $2 = ANY(recovery_hashes) RETURNING id`, [u.id, h])).rowCount === 1);
-          if (!used) { await recordFailure(u); throw fail(); }
+          if (!used) { await recordFailure(u, 'mfa'); throw fail(); }
         } else {
           const step = verifyTotp(decrypt(u.totp_secret_enc, key), totp, { lastStep: u.totp_last_step === null ? null : Number(u.totp_last_step) });
-          if (step === null) { await recordFailure(u); throw fail(); }
+          if (step === null) { await recordFailure(u, 'mfa'); throw fail(); }
           const adv = await db.system(async (c) => (await c.query('UPDATE users SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)', [u.id, step])).rowCount);
-          if (adv !== 1) { await recordFailure(u); throw fail(); }   // atomar: derselbe Code gilt nur einmal, auch bei parallelen Anfragen
+          if (adv !== 1) { await recordFailure(u, 'mfa'); throw fail(); }   // atomar: derselbe Code gilt nur einmal, auch bei parallelen Anfragen
         }
         mfaOk = true;
       }

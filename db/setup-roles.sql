@@ -19,3 +19,11 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'telvo_operator') THEN CREATE ROLE telvo_operator LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT; END IF;
 END $$;
 ALTER ROLE telvo_operator PASSWORD :operator_pw NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+
+-- Provisionierungs-Worker (Migration 0006): eigene Rolle mit minimalen Rechten für die Kunden-Schritte (Prüfung, Provisionierung, Test).
+-- Kein Zugriff auf users/memberships/subscriptions, keine Freigabe, keine Aktivierung, keine Vertragsänderung; kein BYPASSRLS.
+\if :{?provisioner_pw} \else \set provisioner_pw NULL \endif
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'telvo_provisioner') THEN CREATE ROLE telvo_provisioner LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT; END IF;
+END $$;
+ALTER ROLE telvo_provisioner PASSWORD :provisioner_pw NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;

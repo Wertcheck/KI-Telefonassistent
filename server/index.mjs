@@ -20,7 +20,8 @@ if (config.db.configured) {
   db = createDb({ connectionString: config.db.url, max: config.db.poolMax, statementTimeoutMs: config.db.statementTimeoutMs });
   const { createAccounts } = await import('./accounts.mjs');
   const operatorDb = config.devOperator && config.db.operatorUrl ? createDb({ connectionString: config.db.operatorUrl, max: 2 }) : null;   // Betreiberverbindung nur lokal/Test für die Dev-Endpunkte
-  api = createAccounts({ config, db, operatorDb, logger }).handle;
+  const provisionerDb = config.provisioningWorker && config.db.provisionerUrl ? createDb({ connectionString: config.db.provisionerUrl, max: 3, statementTimeoutMs: config.db.statementTimeoutMs }) : null;   // eigene Worker-Rolle (telvo_provisioner)
+  api = createAccounts({ config, db, operatorDb, provisionerDb, logger }).handle;
   logger.info('konto_api.bereit', { zahlung: config.paymentDriver, mail: config.mailDriver });
 } else logger.info('konto_api.nicht_konfiguriert', { fehlt: 'TELVO_DATABASE_URL' });
 if (config.voice.configured) {
@@ -34,5 +35,5 @@ if (config.voice.configured) {
 
 for (const i of (await import('./integrations.mjs')).integrationReport(config)) logger.info('integration', i);
 const app = createApp({ config, provider, logger, voice, api });
-app.server.listen(config.port, () => logger.info('server.start', { port: config.port, provider: provider.name, mode: config.mock ? 'simulation' : 'live' }));
+app.server.listen(config.port, config.host || undefined, () => logger.info('server.start', { port: config.port, provider: provider.name, mode: config.mock ? 'simulation' : 'live' }));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { app.close(); if (voice) await voice.shutdown(); if (db) await db.close(); process.exit(0); });

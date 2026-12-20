@@ -22,13 +22,13 @@ test('Vorbereitung: zwei Mandanten', { skip }, async () => {
 });
 
 /** Bewusst mandantenlose Tabellen (Konten, Sitzungen, Tokens, Mail-Ausgang, Marketing-Einwilligung, Tarifkatalog). Neue Tabellen gehören NICHT hierher, ohne dass dies begründet und geprüft wurde. */
-const GLOBAL_TABLES = ['number_pool', 'onboarding_handovers', 'operator_log', 'users', 'sessions', 'email_tokens', 'email_outbox', 'marketing_consents', 'plans'];
+const GLOBAL_TABLES = ['number_pool', 'onboarding_handovers', 'operator_log', 'users', 'sessions', 'email_tokens', 'email_outbox', 'marketing_consents', 'plans', 'plan_versions', 'email_suppressions', 'mail_events'];
 
 test('Migration ist idempotent und prüft die Prüfsumme', { skip }, async () => {
   assert.deepEqual(await migrate({ ...T.base, user: 'telvo_owner' }), []);
   const o = await T.owner();
   const v = (await o.query('SELECT version FROM schema_migrations')).rows.map((r) => r.version); await o.end();
-  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql', '0003_hardening_billing_invites.sql', '0004_operator_role_erasure.sql', '0005_provisioning_onboarding.sql']);
+  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql', '0003_hardening_billing_invites.sql', '0004_operator_role_erasure.sql', '0005_provisioning_onboarding.sql', '0006_security_retention.sql', '0007_billing_config.sql', '0008_telephony_mail.sql', '0009_document_extraction.sql']);
 });
 
 test('Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS aktiv', { skip }, async () => {
