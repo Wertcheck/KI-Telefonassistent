@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { totpAt } from '../server/core/security.mjs';
 import { TelvoModel } from '../server/core/model.mjs';
+import { pdf, docx } from '../server/test/helpers/docs.mjs';
 
 const MODE = process.env.MODE === 'sandbox' ? 'sandbox' : 'live';
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
@@ -160,13 +161,14 @@ await go('#/einrichtung'); await has('Aktueller Stand');
 ok(await ev(`!!__q.B('Einrichtung starten')`), '„Einrichtung starten“ erscheint, sobald Voraussetzungen erfüllt sind');
 if (MODE === 'live') { const pa = await api('POST', '/dev/operator/pool-add', { did: `+4930${String(500000 + (stamp % 400000))}`, provider: 'qa-test' }); ok(pa.status === 200, 'Pool-Nummer (Testnummer) angelegt', String(pa.status)); }
 /* Upload über die echte Datei-Auswahl (CDP DOM.setFileInputFiles) */
-const tmpDir = mkdtempSync(join(tmpdir(), 'telvo-upl-')); const f1 = join(tmpDir, 'preise.txt'), f2 = join(tmpDir, 'leistungen.pdf'), f3 = join(tmpDir, 'virus.exe');
-writeFileSync(f1, 'Preisliste: Heizungswartung 120 Euro. Notdienst ab 180 Euro.\n'); writeFileSync(f2, Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')); writeFileSync(f3, 'MZ');
+const tmpDir = mkdtempSync(join(tmpdir(), 'telvo-upl-')); const f1 = join(tmpDir, 'preise.txt'), f2 = join(tmpDir, 'leistungen.pdf'), f3 = join(tmpDir, 'virus.exe'), f4 = join(tmpDir, 'angebot.docx');
+writeFileSync(f1, 'Preisliste: Heizungswartung 120 Euro. Notdienst ab 180 Euro.\n'); writeFileSync(f2, pdf([['Leistungen: Heizungswartung und Notdienst rund um die Uhr.'], ['Einzugsgebiet: Raum Hannover.']]));   // echtes PDF (Runde 4: früher Attrappe)
+writeFileSync(f4, docx(['Angebot: Wartungsvertrag Heizung', 'Preis pro Jahr: 240 Euro']));   // echtes DOCX writeFileSync(f3, 'MZ');
 const doc = await send('DOM.getDocument', { depth: 1 }); const inp = await send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: 'input[type=file]' });
-await send('DOM.setFileInputFiles', { nodeId: inp.result.nodeId, files: [f1, f2, f3].map((p) => p.replaceAll('\\', '/')) });
+await send('DOM.setFileInputFiles', { nodeId: inp.result.nodeId, files: [f1, f2, f3, f4].map((p) => p.replaceAll('\\', '/')) });
 await ev(`__q.B('Hochladen').click()`); ok(await has('preise.txt'), 'Upload: TXT in Liste', ''); await sleep(500);
-t = await txt(); ok(t.includes('leistungen.pdf') && t.includes('virus.exe: Dateityp nicht erlaubt'), 'Upload: PDF akzeptiert, .exe clientseitig abgelehnt');
-const docs = (await api('GET', `/assistants/${AID}/documents`)).body.documents; ok(docs.length === 2, 'Server hat genau 2 Dokumente', String(docs.length));
+t = await txt(); ok(t.includes('leistungen.pdf') && t.includes('angebot.docx') && t.includes('virus.exe: Dateityp nicht erlaubt'), 'Upload: PDF und DOCX akzeptiert, .exe clientseitig abgelehnt');
+const docs = (await api('GET', `/assistants/${AID}/documents`)).body.documents; ok(docs.length === 3, 'Server hat genau 3 Dokumente (TXT, PDF, DOCX)', String(docs.length));
 await sleep(300);
 await auditAll('Einrichtung (Dokumente, bereit)', 'onb-1');
 ok(await has('Verlauf'), 'Verlaufsabschnitt vorhanden (leer vor Start)');
@@ -184,7 +186,7 @@ let live = await ev(`document.getElementById('onb-live').textContent`); ok(/Stat
 t = await txt(); ok(/Testmodus – der Assistent wird NICHT aktiviert/.test(t) === (MODE === 'sandbox'), `Testmodus-Hinweis nur im ${MODE === 'sandbox' ? 'Sandbox' : 'Live'}-Lauf sichtbar`);
 ok(/Testergebnisse/.test(t) && /simuliert/.test(t), 'Testergebnisse mit Kennzeichnung „simuliert“');
 const stNow = (await api('GET', `/assistants/${AID}/onboarding`)).body;
-ok(stNow.documents.find((d) => d.ext === 'pdf')?.status === 'ohne_textauszug' && /ohne automatischen Textauszug/.test(t), 'PDF: Status „ohne Textauszug“ ehrlich erklärt');
+ok(['pdf', 'docx'].every((e) => stNow.documents.find((d) => d.ext === e)?.status === 'verarbeitet' && stNow.documents.find((d) => d.ext === e)?.textChars > 20), 'PDF und DOCX: Text echt ausgelesen und übernommen');
 ok(stNow.documents.find((d) => d.ext === 'txt')?.status === 'verarbeitet', 'TXT: in Wissensbasis übernommen');
 ok(/Telefonie und Rufnummer/.test(t), 'Telefonieabschnitt vorhanden', stNow.job?.telephony ? `forwardingTarget=${stNow.job.telephony.forwardingTarget || '–'}` : '');
 await auditAll('Einrichtung (bereit zur Prüfung)', 'onb-2');

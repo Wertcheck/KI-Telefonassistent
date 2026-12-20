@@ -30,7 +30,8 @@ test('Konfiguration: checkout verlangt Anbieter-Zugang; Produktion zusätzlich a
   assert.throws(() => loadConfig({ ...ok, TELVO_PAYMENT_CHECKOUT_URL: 'http://pay.test' }), /CHECKOUT_URL/);
   const prod = { ...ok, TELVO_BOTCHECK: 'basic', NODE_ENV: 'production', TELVO_ENV: 'production', TELVO_PROVIDER: 'mock', TELVO_ALLOW_MOCK_IN_PRODUCTION: '1', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.de', TELVO_PORTAL_BASE_URL: 'https://portal.telvo.de/', TELVO_API_PUBLIC_URL: 'https://api.telvo.de', TELVO_DATABASE_URL: 'postgres://x/y', TELVO_HASH_SECRET: 'q9Zr7LmV2xKd8HsT4wYb6NcPe1UaFj3G', TELVO_DATA_KEY: Buffer.from('k3Jx9Qm2Zt7Lw5Vb8Ns4Hd6Gc1Rp0YfX').toString('base64'), OPENAI_API_KEY: 'sk-test-Vb8Ns4Hd6Gc1Rp0Yf', OPENAI_WEBHOOK_SECRET: 'whsec-Hd6Gc1Rp0Yfk3Jx9Qm2', TELVO_PAYMENT_WEBHOOK_SECRET: 'Pw7Kd2Zq9Lm4Xt8Vb3Ns6Hc1Gr5Yf0Ja', TELVO_PAYMENT_API_KEY: 'sk-live-Qm2Zt7Lw5Vb8Ns4H', TELVO_ALLOW_SHARED_WORKER_ROLE: '1' };
   assert.throws(() => loadConfig(prod), /LIVE_APPROVED/);
-  assert.equal(loadConfig({ ...prod, TELVO_PAYMENT_LIVE_APPROVED: '1' }).paymentDriver, 'checkout');
+  assert.throws(() => loadConfig({ ...prod, TELVO_PAYMENT_LIVE_APPROVED: '1' }), /EVENT_KEY/, 'M1: ohne eigenen Ereignisschlüssel kein echter Anbieter in Produktion');
+  assert.equal(loadConfig({ ...prod, TELVO_PAYMENT_LIVE_APPROVED: '1', TELVO_PAYMENT_EVENT_KEY: 'Ev7Kd2Zq9Lm4Xt8Vb3Ns6Hc1Gr5Yf0JaB' }).paymentDriver, 'checkout');
 });
 test('Checkout und Webhooks: Weiterleitungs-URL, Zahlungsstatus, Idempotenz, Rechnungen, Fehlerfälle', { skip }, async () => {
   const calls = [];

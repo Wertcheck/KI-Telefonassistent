@@ -88,3 +88,36 @@ Stand: lokale Prüfung gegen die Dev-API (PostgreSQL-Testcluster, Mailversand nu
 - Rollen (Leser/Bearbeiter) auf der Einrichtungsseite nur über die `can`-Logik umgesetzt, nicht im Browser geprüft.
 - Pausieren des Pollings bei verstecktem Tab nicht automatisiert geprüft; Screenreader nicht manuell getestet.
 - Telefonie, Zahlung und Mails sind weiterhin Test-/Simulationsmodus; echte Anbieter wurden nie kontaktiert.
+
+## Runde 4: Vollaudit (Kundensicht)
+
+Stand: lokale Prüfung gegen die Dev-API (PostgreSQL-Testcluster, Mail nur im Dev-Postausgang, Telefonie `test-live`/`sandbox`, Zahlung `none`/`sandbox`), Chrome 152 per DevTools-Protokoll bei 360/390/768/1280 px. Keine echten Anbieter, keine Zahlung, kein Anruf. Nur Frontend geändert (`portal/**`, `src/**`); `server/` unangetastet.
+
+### Funde und Behebungen
+Hoch/Mittel
+- **Konto löschen fehlte im Portal** (Backend-Routen `/account/deletion` existierten): neuer Abschnitt auf „Konto“ (nur Inhaber): Passwort + Bestätigungsdialog, 14-Tage-Frist mit Datum, Widerrufen; Aktivitätsprotokoll wird danach aktualisiert.
+- **Telefonie, Anrufe, Team auf dem Handy nicht erreichbar** (Tab-Leiste hat nur 5 Einträge): Karten auf der Übersicht.
+- **Technische Texte für Kunden:** „Fehlercode: …“ und Codes im Verlauf entfernt; Status „fehlgeschlagen“ widersprach sich („wird automatisch wiederholt“) → eigener Text; „Wartet auf den Vertrag: Kein aktiver, nicht simulierter Vertrag“ (Servertext) → „Wir warten auf die Bestätigung Ihres Vertrags“; rohe Tarif-IDs („starter“) → Tarifname; Aktivitätsprotokoll zeigte unbekannte Aktionen als Rohcode → vollständige Bezeichnungen, Fallback „Weitere Aktivität“; Fehlertexte nie mehr „Unerwarteter Fehler (500)“ oder Browser-Rohmeldungen (`errText`, Status-Fallbacks).
+- **API nicht erreichbar beim Start** zeigte stillschweigend die Anmeldeseite → Meldung „Das Portal ist gerade nicht erreichbar“ mit „Erneut versuchen“.
+- **Tarifwechsel (neue Backend-Semantik):** vorgemerkter Wechsel „gilt ab <Datum>“, Schaltfläche „Wechsel zurücknehmen“, kein „sofort aktiv“, keine Teilbetragsmeldung mehr; Upload/Aktionen bei 503 `ausgelastet`: „Gerade viel los. Bitte versuchen Sie es in etwa X erneut.“
+Niedrig
+- Touch-Ziele < 44 px: `summary` (Telefonie-Anleitung, 25 px) und Dateiauswahl (21 px).
+- Dialoge geben den Fokus nach Schließen an den Auslöser zurück; Autospeichern bei abgelaufener Sitzung nennt den Grund.
+- Enterprise-Link „Kontakt“ zeigte auf nicht vorhandenen Anker `index.html#kontakt` → `kontakt.html`.
+- Einladungshinweis im Team nennt „kein E-Mail-Dienst“ nur noch, wenn Mail wirklich nicht live ist.
+
+### Läufe (real)
+- `scripts/qa-portal-regression.mjs` (neu im Repo, aus der Regressionsserie): **134 je Viewport, 536/536 (360/390/768/1280), 0 Fehler** (Dev-API `test-live`, Zahlung `none`). Bewusste Anpassungen (alter Ablauf „Aktivierung bei Telvo anfragen“ und Checkliste auf der Übersicht entfielen in Runde 3): (1) „Weiter → Übersicht“ erwartet „Einrichtung Ihres Assistenten“, (2) Übersicht prüft „Nächster Schritt“/„Schritten erledigt“/Anrufe-Hinweis statt der Checkliste, (3) Telefonie prüft „Tarif gewählt“ + „Aktivierung läuft vollständig über die Einrichtung“ + Link statt gesperrtem Button. Zahl der Prüfpunkte unverändert. Außerdem: Ports/Pfade per Umgebung, Kontrastfunktion als `scripts/qa-contrast-fn.mjs`.
+- `scripts/qa-portal-onboarding.mjs`: `MODE=live` **209/0**, `MODE=sandbox` **204/0**. Anpassung: echte Test-Dateien (`server/test/helpers/docs.mjs`: PDF, DOCX statt Attrappe); geprüft wird nun „Text echt ausgelesen und übernommen“.
+- `scripts/qa-portal-runde4.mjs` (neu): **78/0** – API-Ausfall (Start/Login/Wiederholen), Text-Lint über 24 Zustände, alle Portal-Links, Dashboard-Karten, Löschung (leer/falsch/ok/widerrufen), Dialog (Escape, Fokus), Doppelklick, blockiert/abgebrochen/Anbieterfehler/fehlgeschlagen (per Dev-DB erzwungen) → Wiederholen → „Bereit zur Prüfung“, abgelaufene Sitzung, Rollen Leser/Bearbeiter (403 mit deutscher Meldung), Audits bei 4 Viewports.
+- Zahlungs-Sandbox im Browser (Erfolg, Fehlschlag, Abbruch, falscher Betrag/Währung/Intervall/Tarif, Verlängerung, Folgezahlung fehlgeschlagen, Replay, Kündigen/Zurücknehmen, Tarifwechsel vormerken/zurücknehmen) manuell per Skript geprüft, Anzeige jeweils passend zum Backend-Zustand; nicht als feste Regression im Repo.
+
+### Beobachtungen / Backend (nicht geändert)
+- Fehlgeschlagene oder abgebrochene **Erstzahlung** (Sandbox `fehlschlag`/`abbruch`) lässt den Zustand „Vorgemerkt/Ausstehend“ unverändert; das Portal kann dem Kunden nicht sagen, dass die Zahlung scheiterte (kein Feld dafür).
+- Szenario `erfolg` nach `abbruch` meldet `applied:true`, ohne den Zustand zu ändern (Checkout-Sitzung beendet).
+- Team-Einladungen sind ohne Mailversand nicht zustellbar (API liefert den Link nicht zurück). Eingeladene Personen werden bei eigener Registrierung zusätzlich Inhaber eines eigenen Mandanten (MFA-Pflicht).
+- `test-live`-Treiber meldet im Telefonie-Status gleichzeitig „Testmodus (Sandbox)“ und „Aktiv … live“ (nur Entwicklungstreiber).
+- Fehlgeschlagen-Zustand ist ohne 5 echte Backoff-Versuche (~15 Min) nicht erreichbar; im Audit per SQL in der Dev-DB erzwungen (`QA_PSQL`), ohne die Variable wird dieser Teil übersprungen.
+
+### Nicht getestet
+Firefox/Safari, echte Geräte, Screenreader, echtes Mail-/Zahlungs-/Telefonieverhalten, Rollen Administrator/Abrechnung im Browser, Rolle-/Mandantenwechsel-Dialog, Passwort-ändern/MFA-Deaktivierung in Runde 4 (unverändert, durch Regression 134 abgedeckt), `scripts/contrast.mjs`/`qa.mjs`/`qa-ci.mjs`/`qa-hero.mjs` (Playwright fehlt).

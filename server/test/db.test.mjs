@@ -28,7 +28,7 @@ test('Migration ist idempotent und prüft die Prüfsumme', { skip }, async () =>
   assert.deepEqual(await migrate({ ...T.base, user: 'telvo_owner' }), []);
   const o = await T.owner();
   const v = (await o.query('SELECT version FROM schema_migrations')).rows.map((r) => r.version); await o.end();
-  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql', '0003_hardening_billing_invites.sql', '0004_operator_role_erasure.sql', '0005_provisioning_onboarding.sql', '0006_security_retention.sql', '0007_billing_config.sql', '0008_telephony_mail.sql', '0009_document_extraction.sql']);
+  assert.deepEqual(v, ['0001_core.sql', '0002_identity_config_billing.sql', '0003_hardening_billing_invites.sql', '0004_operator_role_erasure.sql', '0005_provisioning_onboarding.sql', '0006_security_retention.sql', '0007_billing_config.sql', '0008_telephony_mail.sql', '0009_document_extraction.sql', '0010_security_fixes.sql']);
 });
 
 test('Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS aktiv', { skip }, async () => {

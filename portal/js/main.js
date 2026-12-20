@@ -1,5 +1,5 @@
 /* Hash-Router und Anwendungsrahmen des Kundenportals. */
-import { runLeave, warmBot, h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
+import { runLeave, warmBot, errorBox, h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
 import { team } from './team.js';
 import * as auth from './auth.js';
 import { assistantPage } from './assistant.js';
@@ -110,6 +110,13 @@ document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefa
 (async () => {
   if (!window.TELVO_PORTAL?.api || !window.TelvoModel) { clear(app).append(h('p', { class: 'boot', text: 'Das Portal ist nicht korrekt konfiguriert (config.js oder telvo-model.js fehlt).' })); return; }
   state.me = undefined;
-  try { await refreshMe(); } catch { state.me = null; }
-  route();
+  const boot = async () => {
+    try { await refreshMe(); } catch (e) {
+      /* Server nicht erreichbar: nicht stillschweigend die Anmeldeseite zeigen (die Sitzung kann gültig sein), sondern Meldung mit „Erneut versuchen“. */
+      state.me = undefined; clear(app).append(h('main', { class: 'auth', id: 'main', tabindex: '-1' }, h('section', { class: 'card auth__card' }, h('h1', { text: 'Das Portal ist gerade nicht erreichbar' }), errorBox(e, boot))));
+      app.removeAttribute('aria-busy'); document.getElementById('main')?.focus({ preventScroll: true }); return;
+    }
+    route();
+  };
+  await boot();
 })();

@@ -8,6 +8,20 @@ import { EXTRA_TEMPLATES } from './mail-templates.mjs';
 
 const link = (base, path, params) => `${base.replace(/\/$/, '')}/#/${path}?${new URLSearchParams(params)}`;
 
+/** M7: Von Kunden frei wählbare Namen (Firma, Assistent, Einlader, Anzeigename) dürfen in Mails weder Links noch Markup noch Steuerzeichen enthalten (Phishing über Einladungs-/Registrierungsmails).
+    Entfernt URLs (mit/ohne Schema), www-Adressen, E-Mail-Adressen, domänenähnliche Wörter, Markup-/Anführungszeichen und Steuerzeichen und kürzt auf max Zeichen. Bewusst ohne verschachtelte Quantoren (lineare Laufzeit). */
+export function plainName(v, max = 60) {
+  let t = String(v ?? '').slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff]+/g, ' ');
+  t = t.replace(/(?:https?|ftp|file|javascript|data|mailto):\S*/gi, '').replace(/www\.\S*/gi, '').replace(/\S+@\S+/g, '').replace(/\S+\.[A-Za-z]{2,}\S*/g, '');
+  t = t.replace(/<[^<>]{0,200}>/g, ' ').replace(/[<>"`\[\]{}|\\„“”]/g, '').replace(/\s+/g, ' ').trim();
+  return t.slice(0, max).trim();
+}
+/** Freitext aus Systemmeldungen: nur Links/Markup entfernen (Sätze mit Punkten bleiben lesbar). */
+export function plainMessage(v, max = 400) {
+  return String(v ?? '').slice(0, 2000).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/(?:https?|ftp|file|javascript|data|mailto):\S*/gi, '').replace(/www\.\S*/gi, '').replace(/\S+@\S+/g, '').replace(/[<>`]/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max);
+}
+const NAME_KEYS = ['name', 'tenant', 'inviter', 'assistant', 'mandant'];
+
 export const TEMPLATES = {
   verify_email: (d) => ({ subject: 'Bitte bestätigen Sie Ihre E-Mail-Adresse', body: `Guten Tag${d.name ? ' ' + d.name : ''},\n\nbitte bestätigen Sie Ihre E-Mail-Adresse für Ihr Telvo-Konto:\n${d.link}\n\nDer Link ist 24 Stunden gültig. Wenn Sie kein Konto angelegt haben, ignorieren Sie diese Nachricht.\n\nIhr Telvo-Team` }),
   already_registered: () => ({ subject: 'Telvo: Es existiert bereits ein Konto', body: 'Guten Tag,\n\nfür diese E-Mail-Adresse besteht bereits ein Telvo-Konto. Wenn Sie sich registrieren wollten, melden Sie sich bitte an oder setzen Sie Ihr Passwort zurück. Wenn Sie das nicht waren, können Sie diese Nachricht ignorieren.\n\nIhr Telvo-Team' }),
@@ -23,7 +37,7 @@ export const TEMPLATES = {
   onboarding_failed: (d) => ({ subject: 'Telvo: Die Einrichtung konnte nicht abgeschlossen werden', body: `Guten Tag,\n\ndie Einrichtung Ihres Assistenten konnte nicht abgeschlossen werden.\n${d.message}\n\nSie können sie im Kundenportal erneut starten oder Ihre Angaben anpassen.\n\nIhr Telvo-Team` }),
   onboarding_sandbox_done: (d) => ({ subject: 'Telvo: Testbetrieb abgeschlossen (nicht aktiv)', body: `Guten Tag,\n\nSie haben „${d.assistant}“ im Testmodus freigegeben. Der Assistent ist NICHT aktiv und nimmt keine Anrufe an. Für die Live-Schaltung ist ein eingerichteter Telefonieanbieter erforderlich.\n\nIhr Telvo-Team` }),
   assistant_activated: (d) => ({ subject: 'Telvo: Ihr Assistent ist aktiv', body: `Guten Tag,\n\nIhr Assistent „${d.assistant}“ ist aktiviert und nimmt Anrufe an. Status und Einstellungen finden Sie im Kundenportal.\n\nIhr Telvo-Team` }),
-  invitation: (d) => ({ subject: `Telvo: Einladung zu „${d.tenant}“`, body: `Guten Tag,\n\n${d.inviter || 'Ein Teammitglied'} hat Sie zu „${d.tenant}“ bei Telvo eingeladen (Rolle: ${d.role}).\nMelden Sie sich mit dieser E-Mail-Adresse an (oder registrieren Sie sich) und öffnen Sie dann den Link:\n${d.link}\n\nDer Link ist 7 Tage gültig. Wenn Sie die Einladung nicht erwarten, ignorieren Sie diese Nachricht.\n\nIhr Telvo-Team` }),
+  invitation: (d) => ({ subject: 'Telvo: Einladung zu einem Team', body: `Guten Tag,\n\nEin Telvo-Kunde hat Sie zu einem Team bei Telvo eingeladen (Rolle: ${d.role}).\nAngaben des Einladenden (nicht von Telvo geprüft): Einladender: „${d.inviter || 'unbekannt'}“, Team: „${d.tenant}“.\nMelden Sie sich mit dieser E-Mail-Adresse an (oder registrieren Sie sich) und öffnen Sie dann den Link:\n${d.link}\n\nDer Link ist 7 Tage gültig. Wenn Sie die Einladung nicht erwarten, ignorieren Sie diese Nachricht.\n\nIhr Telvo-Team` }),
   marketing_info: (d) => ({ subject: d.subject, body: `${d.text}\n\n—\nSie erhalten diese Nachricht, weil Sie Produktinformationen von Telvo angefordert und bestätigt haben.\nAbmelden (jederzeit, ein Klick): ${d.unsubscribe}\n` }),
   marketing_confirm: (d) => ({ subject: 'Bitte bestätigen Sie Ihre Anmeldung zu Telvo-Produktinformationen', body: `Guten Tag,\n\nSie haben um Produktinformationen von Telvo per E-Mail gebeten. Zur Bestätigung (Double-Opt-In) öffnen Sie bitte:\n${d.link}\n\nOhne Bestätigung senden wir Ihnen keine Informationen. Sie können sich jederzeit abmelden.\n\nIhr Telvo-Team` }),
 };
@@ -53,7 +67,7 @@ export function createNotify({ db, config, logger }) {
     // Links in Mails führen ausschließlich auf die Portal-Basis-URL (kein Phishing-/Open-Redirect-Risiko durch Aufrufer)
     for (const v of [link, rest.portal]) if (v && !String(v).startsWith(base.replace(/\/$/, '') + '/')) throw new Error('Link außerhalb der Portal-Basis-URL');
     const clean = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim() : v);   // keine Header-/Zeilenumbruch-Injektion über Namen
-    const m = t({ ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, ['text', 'body', 'link', 'unsubscribe'].includes(k) ? v : clean(v)])), ...(link ? { link: '{{LINK}}' } : {}) });
+    const m = t({ ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, ['text', 'body', 'link', 'unsubscribe'].includes(k) ? v : NAME_KEYS.includes(k) ? plainName(v) : k === 'message' ? plainMessage(v) : clean(v)])), ...(link ? { link: '{{LINK}}' } : {}) });
     m.subject = clean(m.subject);
     const ttl = SECRET_TTL_H[template] || 24;
     const id = await db.system(async (c) => { const ins = (await c.query(

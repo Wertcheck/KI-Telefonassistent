@@ -1,5 +1,5 @@
 /* Team: Mitglieder, Rollen, Einladungen (nur Inhaber und Administratoren; der Server prüft jede Aktion erneut). */
-import { h, clear, state, api, get, post, ApiError, can, role, ROLE_LABEL, banner, errorBox, textField, selectField, button, busy, toast, confirmDialog, loading, dt, selectTenant } from './core.js';
+import { h, clear, state, api, get, post, ApiError, can, role, ROLE_LABEL, banner, errorBox, textField, selectField, button, busy, toast, confirmDialog, loading, dt, selectTenant, errText } from './core.js';
 
 const MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 /** Rollen, die die eigene Rolle vergeben darf (Spiegel von GRANTABLE im Server). */
@@ -20,7 +20,8 @@ export function team(refreshMe, navigate) {
   const run = async () => {
     clear(host).append(loading());
     let data;
-    try { data = await get('/team/members'); } catch (e) { clear(host).append(errorBox(e, run)); return; }
+    let sys = null;
+    try { data = await get('/team/members'); sys = await get('/system/status').catch(() => null); } catch (e) { clear(host).append(errorBox(e, run)); return; }
     clear(host);
     const me = data.you.userId;
     const mine = grantable();
@@ -39,14 +40,14 @@ export function team(refreshMe, navigate) {
         sel.input.addEventListener('change', () => { ok.disabled = sel.input.value === m.role; });
         ok.addEventListener('click', busy(ok, async () => {
           try { await api('PATCH', `/team/members/${m.userId}`, { body: { role: sel.input.value } }); toast(`Rolle geändert: ${ROLE_LABEL[sel.input.value]}.`); say('Rolle geändert.'); await run(); }
-          catch (e) { toast(e.message, 'err'); await run(); }
+          catch (e) { toast(errText(e), 'err'); await run(); }
         }));
         const rm = button('Entfernen', { variant: 'ghost', sm: true });
         rm.setAttribute('aria-label', `${m.name || m.email} entfernen`);
         rm.addEventListener('click', async () => {
           if (!(await confirmDialog('Mitglied entfernen?', `${m.name || m.email} verliert sofort den Zugriff auf diesen Mandanten. Das Konto der Person bleibt bestehen.`, 'Entfernen', true))) { rm.focus(); return; }
           try { await api('DELETE', `/team/members/${m.userId}`); toast('Mitglied entfernt.'); say('Mitglied entfernt.'); await run(); host.querySelector('h2')?.focus(); }
-          catch (e) { toast(e.message, 'err'); await run(); }
+          catch (e) { toast(errText(e), 'err'); await run(); }
         });
         left.append(sel.el); acts.append(ok, rm);
       } else if (self && !isOwner) {
@@ -57,7 +58,7 @@ export function team(refreshMe, navigate) {
             await api('DELETE', `/team/members/${me}`); toast('Sie haben das Team verlassen.');
             selectTenant(''); await refreshMe();
             if (state.me?.memberships?.length) navigate('#/'); else navigate('#/login');
-          } catch (e) { toast(e.message, 'err'); }
+          } catch (e) { toast(errText(e), 'err'); }
         });
         acts.append(leave);
       }
@@ -74,7 +75,7 @@ export function team(refreshMe, navigate) {
         const b = canRevoke && button('Widerrufen', { variant: 'ghost', sm: true });
         if (b) { b.setAttribute('aria-label', `Einladung an ${i.email} widerrufen`); b.addEventListener('click', async () => {
           if (!(await confirmDialog('Einladung widerrufen?', `Der Link in der Einladung an ${i.email} funktioniert danach nicht mehr.`, 'Widerrufen', true))) { b.focus(); return; }
-          try { await api('DELETE', `/team/invitations/${i.id}`); toast('Einladung widerrufen.'); say('Einladung widerrufen.'); await run(); } catch (e) { toast(e.message, 'err'); await run(); }
+          try { await api('DELETE', `/team/invitations/${i.id}`); toast('Einladung widerrufen.'); say('Einladung widerrufen.'); await run(); } catch (e) { toast(errText(e), 'err'); await run(); }
         }); }
         return h('li', null, h('div', null, h('strong', { text: i.email }), h('p', { class: 'muted', text: `${ROLE_LABEL[i.role] || i.role} · gültig bis ${dt(i.expiresAt)}` })), b || null);
       })) : h('p', { class: 'muted', text: 'Keine offenen Einladungen.' })));
@@ -93,11 +94,11 @@ export function team(refreshMe, navigate) {
         await post('/team/invitations', { email: v, role: rs.input.value });
         email.input.value = '';
         await run();
-        const again = document.getElementById('tm-res'); if (again) { clear(again).append(banner('ok', h('p', null, h('strong', { text: 'Die Einladung wurde vorgemerkt. ' }), 'Solange bei Telvo noch kein E-Mail-Dienst angebunden ist, wird keine E-Mail versendet; die Einladung ist 7 Tage gültig.'))); again.querySelector('p')?.setAttribute('tabindex', '-1'); }
+        const again = document.getElementById('tm-res'); if (again) { clear(again).append(banner('ok', h('p', null, sys?.mail?.live ? [h('strong', { text: 'Die Einladung wurde versendet. ' }), 'Die Person erhält eine E-Mail mit dem Einladungslink; er ist 7 Tage gültig.'] : [h('strong', { text: 'Die Einladung wurde vorgemerkt. ' }), 'Solange bei Telvo noch kein E-Mail-Dienst angebunden ist, wird keine E-Mail versendet und die Person erhält den Link noch nicht; die Einladung ist 7 Tage gültig.']))); again.querySelector('p')?.setAttribute('tabindex', '-1'); }
         say('Die Einladung wurde vorgemerkt.');
       } catch (e) {
-        if (e instanceof ApiError && e.status === 422 && e.details?.fields?.email) { email.setError(e.message); email.input.focus(); }
-        else if (e instanceof ApiError && e.code === 'bereits_mitglied') { email.setError(e.message); email.input.focus(); }
+        if (e instanceof ApiError && e.status === 422 && e.details?.fields?.email) { email.setError(errText(e)); email.input.focus(); }
+        else if (e instanceof ApiError && e.code === 'bereits_mitglied') { email.setError(errText(e)); email.input.focus(); }
         else res.append(errorBox(e));
       }
     }));

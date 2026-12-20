@@ -134,7 +134,7 @@ async function env(extra = {}, fetchImpl) {
   };
   return { cfg, acc, app, base, user, close: () => app.close() };
 }
-const op = () => createOperator({ db: T.dbOp });
+const op = (eventKey = 'k'.repeat(40)) => createOperator({ db: T.dbOp, eventKey });
 const scen = (u, scenario) => u.c.post('/dev/payments/scenario', { scenario });
 const sub = async (u) => (await u.c.get('/billing/subscription')).body.subscription;
 
@@ -163,6 +163,11 @@ test('Sandbox: Checkout-Referenz, Erfolg, steuerbare Szenarien über den echten 
     // Abbruch und Fehlschlag im Checkout ändern nichts
     assert.equal((await scen(u, 'abbruch')).body.results[0].applied, true); assert.equal((await sub(u)).status, 'ausgewaehlt');
     assert.equal((await scen(u, 'fehlschlag')).body.results[0].applied, false); assert.equal((await sub(u)).status, 'ausgewaehlt');
+    // N7: eine ungeklärte Abweichung wird NICHT automatisch aufgehoben – auch eine passende Zahlung aktiviert bis zur Klärung durch den Betreiber nichts
+    const blocked = await scen(u, 'erfolg'); assert.equal(blocked.body.results[0].applied, false); assert.equal((await sub(u)).status, 'ausgewaehlt'); assert.equal((await sub(u)).paymentMismatch, true);
+    assert.equal((await ownerQ('SELECT detail FROM billing_events WHERE tenant_id = $1 ORDER BY received_at DESC LIMIT 1', [t]))[0].detail, 'zahlung_ungeklaert');
+    await assert.rejects(asApp(t, "UPDATE subscriptions SET payment_flag = NULL, payment_flag_at = NULL"), (e) => e.code === 'TV001', 'Kunden-Rolle kann die Abweichung nicht selbst aufheben');
+    assert.deepEqual(await op().clearPaymentFlag(t, 'Test: Abweichung geklärt', 'operator:test'), { cleared: true }); assert.equal((await sub(u)).paymentMismatch, false);
     // Erfolg
     const ok = await scen(u, 'erfolg'); assert.equal(ok.body.results[0].applied, true);
     const s1 = await sub(u); assert.deepEqual([s1.status, s1.paymentState, s1.paymentMismatch, s1.simulated, s1.provider], ['aktiv', 'aktiv', false, true, 'sandbox']);
@@ -179,9 +184,14 @@ test('Sandbox: Checkout-Referenz, Erfolg, steuerbare Szenarien über den echten 
     // Verlängerung zieht die Tarifversion nach und rollt den Zeitraum
     await scen(u, 'verlaengerung'); const rn = await sub(u); assert.equal(rn.status, 'aktiv'); assert.ok(new Date(rn.periodEnd) >= new Date(s1.periodEnd));
     // Upgrade: Teilbetrag nur berechnet, nicht abgebucht
-    const up = await u.c.post('/billing/subscription', { planId: 'business' }); assert.equal(up.body.change, 'gewechselt');
-    assert.equal(up.body.upgrade.charged, false); assert.ok(up.body.upgrade.differenceCents > 0 && up.body.upgrade.differenceCents <= 20000); assert.match(up.body.upgrade.note, /nichts abgebucht/);
+    // M4: ein Upgrade mitten im Zeitraum wird NUR vorgemerkt (gilt ab der Verlängerung) – keine höhere Leistung ohne Zahlung
+    const up = await u.c.post('/billing/subscription', { planId: 'business' }); assert.equal(up.body.change, 'upgrade_vorgemerkt');
+    assert.equal(up.body.subscription.planId, 'starter', 'bisheriger Tarif gilt weiter'); assert.equal(up.body.subscription.pendingPlanId, 'business'); assert.equal(up.body.subscription.pendingPlan.id, 'business'); assert.equal(up.body.subscription.pendingPlan.name, 'Business'); assert.equal(up.body.subscription.effectiveFrom, up.body.subscription.periodEnd);
+    assert.equal(up.body.upgrade.charged, false); assert.ok(up.body.upgrade.differenceCents > 0 && up.body.upgrade.differenceCents <= 20000); assert.match(up.body.upgrade.note, /nächsten Verlängerung/); assert.ok(up.body.upgrade.effectiveFrom);
+    assert.equal((await sub(u)).priceCents, 9900, 'Preis des bisherigen Tarifs'); assert.equal((await u.c.get('/billing/usage')).body.usage?.includedMinutes ?? (await u.c.get('/billing/usage')).body.includedMinutes, 500, 'Kontingent des bisherigen Tarifs');
     assert.equal((await u.c.get('/billing/invoices')).body.invoices.length, 3, 'Upgrade erzeugt keine Abbuchung/Rechnung (3 = Erstzahlung, Wiederherstellung, Verlängerung)');
+    await scen(u, 'verlaengerung'); const sw = await sub(u); assert.deepEqual([sw.planId, sw.pendingPlanId, sw.pendingPlan, sw.effectiveFrom], ['business', null, null, null], 'mit der Verlängerung wird der Wechsel wirksam');
+    assert.equal((await u.c.get('/billing/invoices')).body.invoices.length, 4);
     // Kündigung zum Periodenende
     assert.equal((await u.c.post('/billing/subscription/cancel')).body.subscription.status, 'gekuendigt');
     assert.equal((await scen(u, 'zahlung_fehlgeschlagen')).body.results[0].applied, false, 'Zahlungsfehler nach Kündigung ignoriert');
@@ -224,8 +234,10 @@ test('Webhook-Pfad: Signatur/Zeitfenster, Out-of-Order, Jahresintervall, Betrag 
     assert.equal((await hook(pay('w1', { amountCents: 25415 }))).body.mismatch, true, 'Monatsbetrag für Jahrestarif');
     assert.equal((await hook(pay('w2', { interval: 'monthly' }))).body.mismatch, true);
     assert.equal((await sub(u)).status, 'ausgewaehlt');
-    const okr = await hook(pay('w3')); assert.equal(okr.body.applied, true);
-    const s = await sub(u); assert.equal(s.status, 'aktiv'); assert.equal(s.billingInterval, 'yearly'); assert.equal(s.paymentMismatch, false, 'späterer passender Betrag hebt die Abweichung auf');
+    assert.equal((await hook(pay('w3'))).body.applied, false, 'N7: passende Zahlung hebt die Abweichung nicht auf'); assert.equal((await sub(u)).status, 'ausgewaehlt');
+    await op().clearPaymentFlag(t, 'Test: Betrag beim Anbieter geprüft', 'operator:test');
+    const okr = await hook(pay('w3b')); assert.equal(okr.body.applied, true);
+    const s = await sub(u); assert.equal(s.status, 'aktiv'); assert.equal(s.billingInterval, 'yearly'); assert.equal(s.paymentMismatch, false, 'nach Klärung durch den Betreiber wirkt die passende Zahlung');
     assert.ok(Math.abs(new Date(s.periodEnd) - Date.now() - 365 * 86400e3) < 2 * 86400e3, 'Jahr: period_end ≈ +1 Jahr');
     assert.equal(s.priceCents, 304980);
     // Reihenfolge: ein älteres Fehlschlag-Ereignis nach dem Erfolg ändert nichts
@@ -246,6 +258,7 @@ test('Webhook-Pfad: Signatur/Zeitfenster, Out-of-Order, Jahresintervall, Betrag 
     // Planwechsel vor Zahlung: erwartet wird der neue Betrag
     await u2.c.post('/billing/subscription', { planId: 'business' });
     assert.equal((await hook({ id: 'n2', type: 'payment_succeeded', reference: ref2, amountCents: 9900, currency: 'EUR', planId: 'starter', interval: 'monthly' })).body.mismatch, true, 'alter Plan/Betrag nach Planwechsel');
+    await op().clearPaymentFlag(u2.tenantId, 'Test: Abweichung geklärt', 'operator:test');   // N7: nur der Betreiber hebt die Abweichung auf
     assert.equal((await hook({ id: 'n3', type: 'payment_succeeded', reference: ref2, amountCents: 29900, currency: 'EUR', planId: 'business', interval: 'monthly' })).body.applied, true);
     // Ereignis-IDs gelten je Mandant (gleiche ID bei zweitem Mandanten ist kein Duplikat)
     assert.equal((await E.acc.billing.applyEvent(u.tenantId, { id: 'shared', type: 'payment_failed' })).duplicate, undefined);
@@ -265,7 +278,7 @@ test('Versionierte Tarife: nur Betreiber ändert; bestehende Abos behalten Versi
     const denied = async (sql, params) => assert.rejects(asApp(old.tenantId, sql, params), (e) => e.code === '42501', sql);
     await denied('UPDATE plans SET monthly_cents = 1'); await denied('INSERT INTO plan_versions (plan_id, version, name, yearly_discount_pct, price_confirmed) VALUES (\'starter\', 9, \'x\', 15, false)');
     await denied('UPDATE plan_versions SET monthly_cents = 1'); await denied("SELECT operator_plan_set('starter', '{\"monthly_cents\": 1}', 'app')"); await denied('SELECT * FROM operator_plans()');
-    await denied("SELECT operator_verify_payment(app_tenant(), 'x', 'app')"); await denied("SELECT operator_payment_flag_clear(app_tenant(), 'abcdef', 'app')");
+    await denied("SELECT operator_verify_payment(app_tenant(), 'x', 'app', 'm')"); await denied("SELECT operator_payment_flag_clear(app_tenant(), 'abcdef', 'app')");
     await denied('UPDATE subscriptions SET operator_verified_at = now()');
     assert.ok((await asApp(old.tenantId, 'SELECT * FROM plan_versions')).rowCount >= 3, 'lesen darf sie');
     // Betreiberrolle: nur Funktionen, kein Tabellenzugriff
@@ -289,9 +302,11 @@ test('Versionierte Tarife: nur Betreiber ändert; bestehende Abos behalten Versi
     const fresh = await E.user('plan2@example.test'); const f = await fresh.c.post('/billing/subscription', { planId: 'starter' });
     assert.equal(f.body.sandbox.amountCents, 11900); assert.equal((await sub(fresh)).planVersion, 2);
     assert.equal((await scen(fresh, 'betrag_abweichend')).body.results[0].mismatch, true);
+    await op().clearPaymentFlag(fresh.tenantId, 'Test: Abweichung geklärt', 'operator:test');
     assert.equal((await scen(fresh, 'erfolg')).body.results[0].applied, true);
     assert.equal((await scen(old, 'betrag_abweichend')).body.results[0].mismatch, true, 'Betrag-100 ist weder alte noch neue Version');
     assert.equal((await sub(old)).paymentMismatch, true);
+    await op().clearPaymentFlag(old.tenantId, 'Test: Abweichung geklärt', 'operator:test');
     assert.equal((await scen(old, 'erfolg')).body.results[0].applied, true, 'Zahlung zum alten Preis bleibt gültig'); assert.equal((await sub(old)).paymentMismatch, false); assert.equal((await sub(old)).planVersion, 1);
     // Kontingent: alte Version behält ihr Kontingent bis zur Verlängerung
     await O.setPlan('starter', { included_minutes: 777 }, 'operator:test');   // Version 3
@@ -312,7 +327,7 @@ test('Versionierte Tarife: nur Betreiber ändert; bestehende Abos behalten Versi
 test('Echter Treiber „checkout“ (Fake-Anbieter): Betreibernachweis automatisch nur bei geprüfter, passender Zahlung; nie für simulierte Abos', { skip }, async () => {
   const calls = []; const fetchImpl = async (u, o) => { calls.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ url: 'https://pay.test/s/abc' }) }; };
   const cfgEnv = { TELVO_PAYMENT_DRIVER: 'checkout', TELVO_PAYMENT_CHECKOUT_URL: 'https://pay.test/co', TELVO_PAYMENT_API_KEY: 'sk', TELVO_PAYMENT_WEBHOOK_SECRET: SECRET, TELVO_PAYMENT_RETURN_BASE: 'http://localhost:4173/portal/' };
-  const E = await env({ ...cfgEnv, TELVO_PAYMENT_AUTOVERIFY: '1' }, fetchImpl); const S = await env({ TELVO_PAYMENT_DRIVER: 'sandbox', TELVO_PAYMENT_AUTOVERIFY: '1' }); const O = op();
+  const E = await env({ ...cfgEnv, TELVO_PAYMENT_AUTOVERIFY: '1' }, fetchImpl); const S = await env({ TELVO_PAYMENT_DRIVER: 'sandbox', TELVO_PAYMENT_AUTOVERIFY: '1' }); const O = op(E.cfg.payment.eventKey);
   try {
     assert.equal(E.cfg.payment.autoVerify, true);
     const verifiedAt = async (tid) => (await ownerQ('SELECT operator_verified_at AS v, provider, simulated FROM subscriptions WHERE tenant_id = $1', [tid]))[0];
@@ -336,7 +351,7 @@ test('Echter Treiber „checkout“ (Fake-Anbieter): Betreibernachweis automatis
     await assert.rejects(O.verifyPayment(b.tenantId, 'b1', 'test'), /nicht aktiv|abweicht/); await assert.rejects(O.verifyPayment(c.tenantId, 'c1', 'test'), /Kein geprüftes Zahlungsereignis/); await assert.rejects(O.verifyPayment(d.tenantId, 'x', 'test'), /echte Anbieterzahlungen/);
     await assert.rejects(O.verifyPayment(a.tenantId, 'unbekannt', 'test'), /Kein geprüftes Zahlungsereignis/);
     // Gespeichertes Ereignis nachträglich verfälscht -> Datenbank lehnt ab
-    await ownerQ("UPDATE billing_events SET amount_cents = 1 WHERE tenant_id = $1 AND event_id = 'a1'", [a.tenantId]); await assert.rejects(O.verifyPayment(a.tenantId, 'a1', 'test'), /passt nicht/);
+    await ownerQ("UPDATE billing_events SET amount_cents = 1 WHERE tenant_id = $1 AND event_id = 'a1'", [a.tenantId]); await assert.rejects(O.verifyPayment(a.tenantId, 'a1', 'test'), /Kein geprüftes Zahlungsereignis/, 'M1: nachträglich verändertes Ereignis passt nicht mehr zum HMAC');
     await ownerQ("UPDATE billing_events SET amount_cents = 100980 WHERE tenant_id = $1 AND event_id = 'a1'", [a.tenantId]);
     // Autoverify
     assert.deepEqual(await O.autoVerifyPayments(), { pending: 1, verified: 1, rejected: 0 }); assert.ok((await verifiedAt(a.tenantId)).v);

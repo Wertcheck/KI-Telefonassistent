@@ -6,7 +6,7 @@ import { integrationReport } from './integrations.mjs';
 import { randomBytes } from 'node:crypto';
 import { normEmail, isEmail, sha256, BusyError } from './core/security.mjs';
 import { normalizeModel } from './core/model.mjs';
-import { subnetKey } from './core/subnet.mjs';
+import { subnetKey, subnetOf } from './core/subnet.mjs';
 import { apiSecurityHeaders } from './core/headers.mjs';
 import { buildScenario, rememberLast, SCENARIOS } from './modules/sandbox-payments.mjs';
 
@@ -26,7 +26,9 @@ export function createApi({ config, identity, assistants, billing, payment, botc
   const parseCookies = (h) => Object.fromEntries(String(h || '').split(';').map((s) => s.trim().split(/=(.*)/s).slice(0, 2)).filter((a) => a[0]));
   const clientIp = (req) => {
     const hops = config.trustProxyHops;
-    if (hops > 0) { const xs = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean); if (xs.length) return xs[Math.max(0, xs.length - hops)]; }
+    // N4: X-Forwarded-For wird nur mit TELVO_TRUST_PROXY_HOPS ausgewertet und nur, wenn die Kette mindestens so viele Einträge hat wie vertrauenswürdige Proxys (sonst wäre der Wert vom Aufrufer frei wählbar → gemeinsamer Eimer „unknown“).
+    // Der Origin-Server darf nur hinter dem Proxy erreichbar sein (Firewall/Security-Group), sonst kann jeder Client den Header setzen – siehe docs/sicherheit-pentest-und-oidc.md.
+    if (hops > 0) { const xs = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean); if (xs.length) return xs.length >= hops ? xs[xs.length - hops] : 'unknown'; }
     return req.socket.remoteAddress || 'unknown';
   };
   const send = (req, res, code, body, extra = {}) => {
@@ -98,12 +100,15 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20, reveal: true }) }); return true; }
       if (r === '/botcheck' && method === 'GET') { rate('bc:' + ip, 60, 60e3); send(req, res, 200, botcheck.issue()); return true; }
       if (r === '/onboarding/handover' && method === 'POST') {   // Website-Assistent → Portal: Angaben kurz zwischenspeichern (anonym, einmalig einlösbar, 2 h)
-        rate('ho:' + ip, 10, 3600e3); const b = await readJson(req, 200000);
+        const known = subnetOf(ip) !== 'unbekannt';
+        if (known) rate('ho:' + ip, 10, 3600e3); else rate('ho:unbekannt', 200, 3600e3);   // gemeinsamer Eimer für nicht zuordenbare Adressen: großzügiger, damit eine Fehlkonfiguration nicht alle Nutzer sperrt
+        const b = await readJson(req, 200000);
+        if (typeof b.bt === 'string' && b.bt) rate('hobt:' + sha256(b.bt).slice(0, 24), 6, 3600e3);   // zusätzlich je Bot-Schutz-Token (unabhängig von der Adresse)
         if (await bot(b, ip)) { send(req, res, 202, { token: randomBytes(24).toString('base64url'), expiresInSec: 7200 }); return true; }
         if (!b.model || typeof b.model !== 'object' || Array.isArray(b.model)) throw new ApiError(422, 'validierung', 'Angaben fehlen.');
         const model = normalizeModel(b.model);
         const token = randomBytes(24).toString('base64url');
-        const res1 = await identity.createHandover(sha256(token), model, subnetKey(config.hashSecret, ip));   // Kontingent je Teilnetz in der Datenbank (N2)
+        const res1 = await identity.createHandover(sha256(token), model, subnetKey(config.hashSecret, ip), known ? 20 : 200);   // Kontingent je Teilnetz in der Datenbank (N2); „unbekannt“ getrennt und großzügiger (N4)
         if (res1 === 'subnet_limit') throw new ApiError(429, 'zu_viele_anfragen', 'Aus Ihrem Netzwerk sind zu viele Übergaben offen. Bitte registrieren Sie sich mit den vorhandenen oder versuchen Sie es später erneut.', { retryAfterSec: 600 });
         if (res1 !== 'ok') throw new ApiError(503, 'ausgelastet', 'Die Übergabe ist gerade nicht möglich. Bitte versuchen Sie es später erneut.');
         send(req, res, 201, { token, expiresInSec: 7200 }); return true;
@@ -297,7 +302,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         const t = tenantOf(req, s, ROLES.manage); rate('audit:' + s.user.id, 60, 60e3);
         const q = url.searchParams, csv = q.get('format') === 'csv';
         const num = (k) => { const v = q.get(k); if (v === null || v === '') return null; if (!/^\d{1,15}$/.test(v)) throw new ApiError(422, 'validierung', `Ungültiger Parameter ${k}.`); return Number(v); };
-        const dt = (k) => { const v = q.get(k); if (!v) return null; const d = new Date(v); if (Number.isNaN(d.getTime())) throw new ApiError(422, 'validierung', `Ungültiger Parameter ${k}.`); return d.toISOString(); };
+        const dt = (k) => { const v = q.get(k); if (!v) return null; const d = new Date(v); const y = d.getUTCFullYear(); if (Number.isNaN(d.getTime()) || y < 2000 || y > 2100) throw new ApiError(422, 'validierung', `Ungültiger Parameter ${k} (Jahr 2000–2100 erwartet).`); return d.toISOString(); };
         const act = q.get('action'); if (act && !/^[a-z0-9_.]{1,60}$/.test(act)) throw new ApiError(422, 'validierung', 'Ungültiger Filter action.');
         const limit = Math.min(csv ? 1000 : 200, Math.max(1, Math.trunc(Number(q.get('limit'))) || 50));   // wie bisher nachsichtig (ungültig → Standard, begrenzt)
         const out = await audit.page(t.tenantId, { limit, before: num('before'), action: act, from: dt('from'), to: dt('to') });
@@ -312,6 +317,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
     } catch (e) {
       if (e instanceof BusyError) { send(req, res, 503, { error: 'ausgelastet', message: 'Der Dienst ist gerade ausgelastet. Bitte versuchen Sie es in einem Moment erneut.' }, { 'retry-after': '5' }); return true; }
+      if (e?.code === 'TV005') { send(req, res, 503, { error: 'ausgelastet', message: 'Der Dienst ist gerade ausgelastet. Bitte versuchen Sie es später erneut.' }, { 'retry-after': '60' }); return true; }
       if (e?.code === 'TV001') { send(req, res, 409, { error: 'zustand', message: 'Dieser Zustandswechsel ist nicht zulässig.' }); return true; }
       if (e?.code === '23505') { send(req, res, 409, { error: 'konflikt', message: 'Die Anfrage kollidierte mit einer gleichzeitigen Änderung. Bitte erneut versuchen.' }); return true; }
       if (e?.code === '22003' || e?.code === '2201W') { send(req, res, 422, { error: 'validierung', message: 'Ungültiger Zahlenwert.' }); return true; }

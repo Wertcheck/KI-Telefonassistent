@@ -381,7 +381,11 @@ test('Live: Aktivierung verlangt Betreibernachweis des Vertrags; fehlender Vertr
   // Dokument-Limits unter Parallelität
   const w = await S.user('docs1@example.test'); await S.ready(w);
   const rs = await Promise.all(Array.from({ length: 24 }, (_, i) => w.c.upload(`/assistants/${w.a}/documents?name=d${i}.txt`, Buffer.from(`Inhalt ${i}`))));
-  assert.equal(rs.filter((x) => x.status === 201).length, 10); assert.equal((await owner('SELECT count(*)::int AS n FROM assistant_documents WHERE tenant_id=$1', [w.tenantId])).rows[0].n, 10);
+  // M3: je Mandant höchstens 1 laufende + 2 wartende Auslesungen; der Rest wird mit 503 abgewiesen, Limits werden nie überschritten
+  const okN = rs.filter((x) => x.status === 201).length; assert.ok(okN >= 1 && okN <= 10, 'Anzahl ' + okN); assert.ok(rs.every((x) => [201, 409, 503].includes(x.status)), rs.map((x) => x.status).join());
+  assert.equal((await owner('SELECT count(*)::int AS n FROM assistant_documents WHERE tenant_id=$1', [w.tenantId])).rows[0].n, okN);
+  for (let i = 100; i < 112; i++) await w.c.upload(`/assistants/${w.a}/documents?name=s${i}.txt`, Buffer.from(`Seriell ${i}`));
+  assert.equal((await owner('SELECT count(*)::int AS n FROM assistant_documents WHERE tenant_id=$1', [w.tenantId])).rows[0].n, 10, 'genau 10 Dokumente, nie mehr');
 });
 
 test('Dokumentenverarbeitung: Upload → Textauszug → Provisionierung → Wissensbasis → Löschen; Grenzen und Mandantentrennung', { skip }, async () => {

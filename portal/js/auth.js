@@ -1,5 +1,5 @@
 /* Auth-Seiten: Registrierung, E-Mail prüfen, Bestätigung, Login (inkl. MFA), Passwort vergessen/zurücksetzen, Newsletter, MFA-Einrichtung. */
-import { h, add, clear, state, api, get, post, ApiError, banner, errorBox, textField, groupField, button, busy, toast, logoMark, pwMessage, copyText, loading, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
+import { h, add, clear, state, api, get, post, ApiError, banner, errorBox, textField, groupField, button, busy, toast, logoMark, pwMessage, copyText, loading, pendingInvite, setPendingInvite, ROLE_LABEL, errText } from './core.js';
 
 const DRAFT_KEY = 'telvo-einrichtung-v2';   // Schlüssel des Einrichtungsassistenten (src/js/onboarding.js)
 export const go = (hash) => { location.hash = hash; };
@@ -60,7 +60,7 @@ export function register(handoverParam = '') {
       if (e instanceof ApiError && e.status === 422 && e.details?.fields) {
         const fl = e.details.fields; let first = null;
         if (fl.email) { email.setError('Bitte geben Sie eine gültige E-Mail-Adresse an.'); first ||= email.input; }
-        if (fl.password) { pw.setError(pwMessage(fl.password) || e.message); first ||= pw.input; }
+        if (fl.password) { pw.setError(pwMessage(fl.password) || errText(e)); first ||= pw.input; }
         if (fl.acceptTerms) { termsErr.textContent = 'Bitte stimmen Sie den AGB und der Datenschutzerklärung zu.'; first ||= terms; }
         if (first) { first.focus(); return; }
       }
@@ -218,7 +218,7 @@ export function mfa(onDone, { embedded } = {}) {
     const code = textField({ label: '6-stelliger Code aus der App', inputmode: 'numeric', autocomplete: 'one-time-code', max: 8, hint: 'Der Code wechselt alle 30 Sekunden.' });
     const f = form([code], 'Code bestätigen und aktivieren', async () => {
       const v = code.input.value.replace(/\s/g, ''); if (!/^\d{6}$/.test(v)) { code.setError('Bitte geben Sie den 6-stelligen Code ein.'); code.input.focus(); return; } code.setError('');
-      let r; try { r = await post('/me/mfa/enable', { code: v }); } catch (e) { if (e instanceof ApiError && e.status === 422) { code.setError(e.message); code.input.focus(); return; } throw e; }
+      let r; try { r = await post('/me/mfa/enable', { code: v }); } catch (e) { if (e instanceof ApiError && e.status === 422) { code.setError(errText(e)); code.input.focus(); return; } throw e; }
       showCodes(r.recoveryCodes);
     });
     clear(root).append(

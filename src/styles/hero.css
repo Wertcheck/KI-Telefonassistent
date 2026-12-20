@@ -51,7 +51,7 @@
 .phone__scn button[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}
 .phone__note{margin:0;font-size:.7rem;line-height:1.35;color:var(--muted);text-align:center;min-height:1.9em}
 .phone__tx{border-top:1px solid var(--hair);padding-top:.5rem}
-.phone__tx summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--green-strong);padding:.3rem 0;min-height:2.25rem;display:flex;align-items:center}
+.phone__tx summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--green-strong);padding:.3rem 0;min-height:2.75rem;display:flex;align-items:center}
 .phone__chat{position:relative;list-style:none;margin:.4rem 0 0;padding:3px;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:.45rem;min-height:6rem;max-height:13.5rem;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(11,48,37,.25) transparent}
 .phone__chat>li:first-child{margin-top:auto}   /* kurzer Verlauf unten ausgerichtet, langer scrollt */
 .phone__chat li{flex:none;max-width:88%;padding:.55rem .75rem;border-radius:1rem;font-size:.82rem;line-height:1.4;animation:phin .35s var(--ease)}

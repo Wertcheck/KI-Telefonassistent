@@ -1795,7 +1795,7 @@
       },
       "post": {
         "summary": "Tarif wählen/wechseln (ohne Zahlungsanbieter nur Vormerkung)",
-        "description": "Rollen: owner, billing. Intervall monthly|yearly (bei bezahltem Tarif bis zur Verlängerung gesperrt). Antwort: change (neu|gewechselt|intervall_geaendert|downgrade_vorgemerkt|fortgesetzt|unveraendert), bei Upgrade upgrade{differenceCents,charged:false} (nur berechnet, nie abgebucht), bei Treiber checkout checkoutUrl, bei Treiber sandbox sandbox{reference,amountCents}.",
+        "description": "Rollen: owner, billing. Intervall monthly|yearly (bei bezahltem Tarif bis zur Verlängerung gesperrt). Antwort: change (neu|gewechselt|upgrade_vorgemerkt|wechsel_zurueckgenommen|intervall_geaendert|downgrade_vorgemerkt|fortgesetzt|unveraendert), bei laufendem Abo gilt ein Tarifwechsel erst ab der nächsten Verlängerung (subscription.pendingPlan{id,name,effectiveFrom}, subscription.effectiveFrom), bei Upgrade upgrade{differenceCents,charged:false,effectiveFrom} (nur berechnet, nie abgebucht), bei Treiber checkout checkoutUrl, bei Treiber sandbox sandbox{reference,amountCents}.",
         "tags": [
           "billing"
         ],
@@ -1908,7 +1908,7 @@
     "/audit": {
       "get": {
         "summary": "Audit-Protokoll des Mandanten (paginiert, filterbar, CSV-Export)",
-        "description": "Rollen: owner, admin. Neueste zuerst; Seitenabruf per Keyset (before = letzte ID, Antwort nextBefore). format=csv liefert den Export (max. 1000 Zeilen, CSV-Injektionsschutz, wird selbst protokolliert). Rate-Limit 60/min je Nutzer.",
+        "description": "Rollen: owner, admin. Neueste zuerst; Seitenabruf per Keyset (before = letzte ID, Antwort nextBefore). format=csv liefert den Export (max. 1000 Zeilen, CSV-Injektionsschutz, wird selbst protokolliert). Rate-Limit 60/min je Nutzer. from/to: ISO-Datum im Jahr 2000–2100, sonst 422.",
         "tags": [
           "audit"
         ],
@@ -2833,7 +2833,7 @@
       },
       "post": {
         "summary": "Dokument hochladen (roher Body, ?name=Dateiname)",
-        "description": "Rolle: owner, admin, editor. pdf/txt/md/docx/csv, max. 5 MB, 10 Dateien, 25 MB gesamt; Inhaltsprüfung.",
+        "description": "Rolle: owner, admin, editor. pdf/txt/md/docx/csv, max. 5 MB, 10 Dateien, 25 MB gesamt; Inhaltsprüfung. Limits werden vor der Auslesung geprüft (409/413/422); je Mandant 1 laufende + 2 wartende Auslesungen, bei Überlast 503 (error ausgelastet, retryAfterSec).",
         "tags": [
           "onboarding"
         ],

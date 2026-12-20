@@ -27,6 +27,8 @@ export const STAGE_INFO = {
 };
 const OPEN = ['submitted', 'validating', 'provisioning', 'testing', 'awaiting_approval', 'activating', 'blocked', 'failed'];
 const STEP_TIMEOUT_MS = 15000, MAX_ATTEMPTS = 5, BLOCK_RECHECK_SEC = 300;
+/** Feste Meldung der Fehler-Mail (identisch zur Vorlage in provisioner_notify, Migration 0010). */
+export const FAILED_MESSAGE = 'Nach mehreren Versuchen konnte ein technischer Schritt nicht abgeschlossen werden.';
 const backoffSec = (attempts) => Math.min(30 * 2 ** attempts, 900);
 
 /** Teilt Text an Absatz-/Satzgrenzen in Abschnitte (<= size Zeichen, höchstens max Stück). */
@@ -57,15 +59,12 @@ export function createProvisioning({ db, operatorDb = null, provisionerDb = null
   const openJob = async (c, assistantId, lock = false) => (await c.query(`SELECT * FROM provisioning_jobs WHERE assistant_id = $1 AND stage = ANY($2)${lock ? ' FOR UPDATE' : ''}`, [assistantId, OPEN])).rows[0];
   const mustAssistant = async (c, id, lock = false) => { const a = (await c.query(`SELECT * FROM assistants WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id])).rows[0]; if (!a) throw new ApiError(404, 'nicht_gefunden', 'Assistent nicht gefunden.'); return a; };
   const requesterMail = async (userId) => userId ? (await db.system(async (c) => (await c.query('SELECT email FROM users WHERE id = $1', [userId])).rows[0]))?.email : null;
-  /** Worker-Benachrichtigung: mit eigener Rolle über provisioner_enqueue_mail (feste Vorlagen, Empfänger = Auftraggeber im Mandantenkontext des Auftrags). */
+  /** Worker-Benachrichtigung (M6): mit eigener Rolle über provisioner_notify. Der Worker liefert NUR den Vorlagenschlüssel, den Assistentennamen (wird in der Datenbank bereinigt) und ein Simulations-Kennzeichen –
+      Betreff und Text entstehen in der Datenbank aus festen Vorlagen; Empfänger = Auftraggeber des Auftrags im eigenen Mandantenkontext. Ein kompromittierter Worker kann so keine freien Texte/Links versenden. */
   const wmail = async (j, template, data = {}) => {
     if (!provisionerDb) return mail(j, template, data);
-    try {
-      const t = TEMPLATES[template]; if (!t) return;
-      const clean = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim() : v);
-      const m = t(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, clean(v)])));
-      await W(j.tenant_id, (c) => c.query('SELECT provisioner_enqueue_mail($1, $2, $3, $4, $5)', [j.id, template, clean(m.subject), m.body, config.mailDriver]));
-    } catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); }
+    try { await W(j.tenant_id, (c) => c.query('SELECT provisioner_notify($1, $2, $3, $4, $5)', [j.id, template, String(data.assistant ?? '').slice(0, 200), Boolean(data.simulated), config.mailDriver])); }
+    catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); }
   };
   const mail = async (j, template, data = {}, extra = {}) => { try { const to = await requesterMail(j.requested_by); if (to) await notify.send({ template, to, userId: j.requested_by, tenantId: j.tenant_id, data, ...extra }); } catch (e) { logger.warn({ msg: 'Benachrichtigung fehlgeschlagen', err: e.message }); } };
 
@@ -170,7 +169,7 @@ export function createProvisioning({ db, operatorDb = null, provisionerDb = null
       await ev(c, cur, 'error', 'technischer_fehler', last ? 'Nach mehreren Versuchen nicht abgeschlossen. Bitte erneut starten; wenn der Fehler bleibt, meldet sich Telvo.' : `Technischer Fehler, neuer Versuch (${attempts}/${MAX_ATTEMPTS}).`);
       return last ? cur : null;
     }).catch((err) => { logger.error({ msg: 'Fehlerprotokoll fehlgeschlagen', err: err.message }); return null; });
-    if (failedNow) await wmail(failedNow, 'onboarding_failed', { message: 'Nach mehreren Versuchen konnte ein technischer Schritt nicht abgeschlossen werden.' });
+    if (failedNow) await wmail(failedNow, 'onboarding_failed', { message: FAILED_MESSAGE });
   }
 
   /** Ein Durchlauf des Kunden-/App-Workers: beansprucht Aufträge und führt je einen Schritt aus. */
@@ -184,7 +183,7 @@ export function createProvisioning({ db, operatorDb = null, provisionerDb = null
         if (cur) { const fresh = await W(j.tenant_id, async (c) => (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1', [j.job_id])).rows[0]);
           if (fresh?.stage === 'awaiting_approval' && cur.stage === 'testing') await wmail(fresh, 'onboarding_ready', { assistant: await assistantName(j.tenant_id, fresh.assistant_id), simulated: fresh.mode !== 'live' });
           if (fresh?.stage === 'blocked' && cur.stage !== 'blocked') await mail(fresh, 'onboarding_blocked', { assistant: await assistantName(j.tenant_id, fresh.assistant_id), message: fresh.error_message || '', portal: notify.links.portal('einrichtung') }, { idempotencyKey: `onb-blocked:${fresh.id}:${fresh.error_code || ''}` });   // höchstens eine Mail je Auftrag und Ursache
-          if (fresh?.stage === 'failed' && cur.stage !== 'failed') await wmail(fresh, 'onboarding_failed', { message: fresh.error_message || '' }); }
+          if (fresh?.stage === 'failed' && cur.stage !== 'failed') await wmail(fresh, 'onboarding_failed', { message: FAILED_MESSAGE }); }
       } catch (e) { await recordError(j, e); }
     }
     return { processed: n };

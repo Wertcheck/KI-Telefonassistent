@@ -62,7 +62,7 @@ export function createIdentity({ db, config, notify, audit, logger }) {
   const api = {
     userView, memberships, mfaRequired,
     /** Ergebnis: 'ok' | 'subnet_limit' | 'full' (Kontingent je Teilnetz in der Datenbank; subnet = HMAC des Teilnetzes, nie die IP). */
-    async createHandover(hash, model, subnet) { return db.system(async (c) => (await c.query('SELECT create_handover($1, $2, $3) AS r', [hash, JSON.stringify(model), subnet || null])).rows[0].r); },
+    async createHandover(hash, model, subnet, limit = 20) { return db.system(async (c) => (await c.query('SELECT create_handover($1, $2, $3, $4) AS r', [hash, JSON.stringify(model), subnet || null, limit])).rows[0].r); },
 
     async register({ email, password, name = '', company = '', acceptTerms, marketingConsent = false, draft = null, handover = null, ip, ua }) {
       email = normEmail(email);

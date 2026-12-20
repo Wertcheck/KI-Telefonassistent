@@ -207,7 +207,10 @@ test('H7: Abo-Zustandsautomat – DB erzwingt Übergänge, Ereignisse idempotent
   assert.equal((await acc.billing.applyEvent(t, { id: 'evt_ok', type: 'payment_succeeded', amountCents: 9900, currency: 'EUR', planId: 'starter', interval: 'monthly' })).status, 'aktiv'); assert.equal((await cur()).status, 'aktiv', 'Wiederherstellung');
   assert.equal((await acc.billing.applyEvent(t, { id: 'evt_end_early', type: 'period_ended' })).applied, false, 'Periodenende ohne Kündigung ignoriert');
   // Downgrade vormerken, Kündigung, Fortsetzung
-  assert.equal((await u.c.post('/billing/subscription', { planId: 'business' })).body.change, 'gewechselt');
+  assert.equal((await u.c.post('/billing/subscription', { planId: 'business' })).body.change, 'upgrade_vorgemerkt'); assert.equal((await cur()).planId, 'starter', 'M4: Upgrade gilt erst nach der Verlängerung');
+  assert.equal((await u.c.post('/billing/subscription', { planId: 'starter' })).body.change, 'wechsel_zurueckgenommen'); assert.equal((await cur()).pendingPlanId, null);
+  assert.equal((await u.c.post('/billing/subscription', { planId: 'business' })).body.change, 'upgrade_vorgemerkt');
+  await acc.billing.applyEvent(t, { id: 'evt_renew_up', type: 'period_renewed' }); assert.equal((await cur()).planId, 'business');
   assert.equal((await u.c.post('/billing/subscription', { planId: 'starter' })).body.change, 'downgrade_vorgemerkt');
   await acc.billing.applyEvent(t, { id: 'evt_renew', type: 'period_renewed' }); assert.equal((await cur()).planId, 'starter'); assert.equal((await cur()).pendingPlanId, null);
   assert.equal((await u.c.post('/billing/subscription/cancel')).body.subscription.status, 'gekuendigt');

@@ -74,7 +74,18 @@ form?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = $('[data-contact-msg]', contact);
   const show = (t, kind) => { msg.textContent = t; msg.className = 'form__msg is-' + kind; msg.hidden = false; };
-  if (!form.checkValidity()) { form.reportValidity(); return; }
+  /* Feldfehler direkt am Feld (deutsche Texte, unabhängig von der Browsersprache), Fokus auf das erste fehlerhafte Feld */
+  const FERR = { name: 'Bitte geben Sie Ihren Namen an.', email: 'Bitte geben Sie eine gültige E-Mail-Adresse an.', consent: 'Bitte stimmen Sie der Verwendung Ihrer Angaben zu.' };
+  let firstBad = null;
+  for (const el of form.querySelectorAll('input,select,textarea')) {
+    const label = el.closest('label'); if (!label) continue;
+    let err = label.nextElementSibling?.classList.contains('form__err') ? label.nextElementSibling : null;
+    if (!el.checkValidity()) {
+      if (!err) { err = document.createElement('p'); err.className = 'form__err'; err.id = 'err-' + el.name; label.after(err); el.addEventListener('input', () => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); err.remove(); }, { once: true }); }
+      err.textContent = FERR[el.name] || 'Bitte prüfen Sie diese Angabe.'; el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', err.id); firstBad ||= el;
+    } else { err?.remove(); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); }
+  }
+  if (firstBad) { firstBad.focus(); return; }
   const data = Object.fromEntries(new FormData(form));
   delete data.consent;
   const { endpoint, email } = contact.dataset;

@@ -68,6 +68,9 @@ export const can = {
 export const PENDING_INVITE = 'telvo-einladung';   // Einladungs-Token (sessionStorage) bis zur Annahme
 export const pendingInvite = () => { try { return sessionStorage.getItem(PENDING_INVITE) || ''; } catch { return ''; } };
 export const setPendingInvite = (t) => { try { if (t) sessionStorage.setItem(PENDING_INVITE, t); else sessionStorage.removeItem(PENDING_INVITE); } catch { /* ignorieren */ } };
+/** Tarifname zur Server-ID (nie die rohe ID anzeigen). */
+export const PLAN_NAME = { starter: 'Starter', business: 'Business', enterprise: 'Enterprise' };
+export const planName = (id) => PLAN_NAME[id] || (id ? String(id).charAt(0).toUpperCase() + String(id).slice(1) : '');
 export const ROLE_LABEL = { owner: 'Inhaber', admin: 'Administrator', editor: 'Bearbeiter', viewer: 'Leser', billing: 'Abrechnung' };
 
 /* ---------- API ---------- */
@@ -83,6 +86,11 @@ async function botFields() {
   const wait = b.at + (j.minDelayMs || 2000) + 150 - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   return { bt: j.token, website: '' };
 }
+/** Meldung für Kunden: nur Servertexte (deutsch) oder ein neutraler Satz, nie Rohtexte von Browser-/Skriptfehlern. */
+export const errText = (e) => (e instanceof ApiError ? e.message : 'Das hat leider nicht geklappt. Bitte versuchen Sie es erneut.');
+/* Meldungen, falls der Server keine (deutsche) Meldung liefert, z. B. bei Fehlern eines vorgeschalteten Servers. Nie Statuscodes oder Rohtexte zeigen. */
+const FALLBACK = { 401: 'Bitte melden Sie sich an.', 403: 'Dafür fehlt Ihnen die Berechtigung.', 404: 'Das wurde nicht gefunden.', 413: 'Die Datei ist zu groß.', 429: 'Zu viele Anfragen.', 502: 'Der Dienst ist gerade nicht erreichbar. Bitte versuchen Sie es gleich erneut.', 503: 'Der Dienst ist gerade ausgelastet. Bitte versuchen Sie es gleich erneut.', 504: 'Der Dienst antwortet nicht. Bitte versuchen Sie es gleich erneut.', default: 'Das hat leider nicht geklappt. Bitte versuchen Sie es erneut.' };
+const busyMsg = (data, res) => `Gerade viel los. Bitte versuchen Sie es in etwa ${waitText(data?.details?.retryAfterSec ?? res.headers.get('retry-after') ?? 5)} erneut.`;
 export async function api(method, path, { body, headers, quiet } = {}) {
   if (body !== undefined && BOT_PATHS.has(path)) body = { ...body, ...(await botFields()) };
   let res;
@@ -93,7 +101,8 @@ export async function api(method, path, { body, headers, quiet } = {}) {
   } catch { throw new ApiError(0, 'netzwerk', 'Der Server ist nicht erreichbar. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.'); }
   const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { /* kein JSON */ }
   if (!res.ok) {
-    const e = new ApiError(res.status, data?.error || 'fehler', data?.message || `Unerwarteter Fehler (${res.status}).`, data?.details);
+    const e = new ApiError(res.status, data?.error || 'fehler', data?.message || FALLBACK[res.status] || FALLBACK.default, data?.details);
+    if (res.status === 503 && data?.error === 'ausgelastet') e.message = busyMsg(data, res);
     if (res.status === 429) e.message = `${data?.message || 'Zu viele Anfragen.'} Bitte warten Sie etwa ${waitText(data?.details?.retryAfterSec ?? res.headers.get('retry-after'))}.`;
     if (!quiet && res.status === 401 && e.code === 'nicht_angemeldet') hooks.onSessionLost();
     if (!quiet && res.status === 403 && e.code === 'mfa_einrichtung_erforderlich') hooks.onMfaRequired();
@@ -107,7 +116,7 @@ export async function upload(path, file) {
   try { res = await fetch(API + path, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { accept: 'application/json', 'content-type': 'application/octet-stream', ...(state.me && state.tenantId ? { 'x-tenant-id': state.tenantId } : {}) }, body: file }); }
   catch { throw new ApiError(0, 'netzwerk', 'Der Server ist nicht erreichbar. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.'); }
   const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { /* kein JSON */ }
-  if (!res.ok) { if (res.status === 401 && data?.error === 'nicht_angemeldet') hooks.onSessionLost(); throw new ApiError(res.status, data?.error || 'fehler', data?.message || `Unerwarteter Fehler (${res.status}).`, data?.details); }
+  if (!res.ok) { if (res.status === 401 && data?.error === 'nicht_angemeldet') hooks.onSessionLost(); const ae = new ApiError(res.status, data?.error || 'fehler', data?.message || FALLBACK[res.status] || FALLBACK.default, data?.details); if (res.status === 503 && data?.error === 'ausgelastet') ae.message = busyMsg(data, res); throw ae; }
   return data;
 }
 /** Aufräum-Funktionen der aktuellen Seite (Polling-Timer u. Ä.); der Router ruft sie vor jedem Seitenwechsel auf. */
@@ -124,7 +133,7 @@ export function toast(text, kind = 'ok') {
 }
 export function banner(kind, ...kids) { return h('div', { class: `banner banner--${kind}`, role: kind === 'err' ? 'alert' : 'note' }, icon(kind === 'err' || kind === 'warn' ? 'alert' : 'info'), h('div', null, ...kids)); }
 export function errorBox(e, retry) {
-  const msg = e instanceof ApiError ? e.message : 'Es ist ein unerwarteter Fehler aufgetreten.';
+  const msg = e instanceof ApiError ? e.message : 'Es ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut.';
   return h('div', { class: 'banner banner--err', role: 'alert' }, icon('alert'), h('div', null, h('p', { text: msg }), retry && h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: retry, text: 'Erneut versuchen' })));
 }
 export const skeleton = (lines = 3) => h('div', { class: 'skel', 'aria-hidden': 'true' }, Array.from({ length: lines }, (_, i) => h('div', { class: `skel__l${i === lines - 1 ? ' skel__l--short' : ''}` })));
@@ -133,8 +142,8 @@ export const loading = (text = 'Wird geladen …') => h('div', { class: 'loading
 /* ---------- Dialog (natives <dialog>: Fokusfalle + Escape) ---------- */
 export function dialog({ title, body, actions }) {
   return new Promise((resolve) => {
-    const d = h('dialog', { class: 'dlg', 'aria-labelledby': 'dlg-t' });
-    const close = (v) => { d.close(); d.remove(); resolve(v); };
+    const d = h('dialog', { class: 'dlg', 'aria-labelledby': 'dlg-t' }); const opener = document.activeElement;
+    const close = (v) => { d.close(); d.remove(); if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true }); resolve(v); };
     const acts = actions.map((a) => h('button', { type: 'button', class: `btn ${a.cls || 'btn--secondary'} btn--sm`, onclick: () => close(a.value), text: a.label }));
     d.append(h('h2', { id: 'dlg-t', text: title }), h('div', { class: 'dlg__body' }, body), h('div', { class: 'dlg__act' }, acts));
     d.addEventListener('cancel', (e) => { e.preventDefault(); close(undefined); });

@@ -1,11 +1,20 @@
 /* Audit-Protokoll (append-only: die Laufzeitrolle hat nur INSERT/SELECT auf audit_log). Keine Gesprächsinhalte, keine Geheimnisse, keine Klartext-Nummern. */
 export function createAudit({ db, logger }) {
+  let failures = 0;
   return {
-    async log({ tenantId, actor, action, detail = {} }) {
+    /** N6: Mit `tx` (Client der laufenden Mandanten-Transaktion) wird IN DERSELBEN Transaktion geschrieben – scheitert das Protokoll, wird die Aktion zurückgerollt (für sicherheitsrelevante
+        Änderungen: Rollen, Entfernen, Löschantrag). Ohne `tx` (nachträgliches Protokoll) wird einmal wiederholt; schlägt auch das fehl, wird laut als `audit.verloren` (Fehlerstufe) geloggt und gezählt (`stats()`),
+        die bereits abgeschlossene Aktion bleibt unberührt. */
+    async log({ tenantId, actor, action, detail = {}, tx = null }) {
       if (!tenantId) return;
-      try { await db.withTenant(tenantId, (c) => c.query('INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, $2, $3)', [actor, action, JSON.stringify(detail)])); }
-      catch (e) { logger?.error?.('audit.fehler', { action, message: e.message }); }
+      const sql = 'INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, $2, $3)', p = [actor, action, JSON.stringify(detail)];
+      if (tx) { await tx.query(sql, p); return; }
+      for (let k = 0; k < 2; k++) {
+        try { await db.withTenant(tenantId, (c) => c.query(sql, p)); return; }
+        catch (e) { if (k === 1) { failures++; logger?.error?.('audit.verloren', { action, message: e.message, failures }); } }
+      }
     },
+    stats: () => ({ failures }),
     async list(tenantId, limit = 50) {
       return db.withTenant(tenantId, async (c) => (await c.query('SELECT id, actor, action, detail, at FROM audit_log ORDER BY id DESC LIMIT $1', [Math.min(limit, 200)])).rows);
     },

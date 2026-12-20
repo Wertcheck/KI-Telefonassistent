@@ -93,7 +93,7 @@ test('Voll-Ablauf vollständig als telvo_provisioner (Worker) – Kunden-Rolle c
   let st = await onb(u); assert.equal(st.job.stage, 'awaiting_approval'); assert.equal(st.job.mode, 'live');
   assert.ok((await asProv(u.tenantId, "SELECT 1 FROM knowledge_items WHERE kind LIKE 'dokument:%'")).rowCount >= 1, 'Dokument-Abschnitte durch den Worker erzeugt');
   assert.ok(st.history.some((h) => h.code === 'validiert') && st.history.some((h) => h.code === 'bereitgestellt') && st.history.some((h) => h.code === 'test_bestanden'));
-  assert.ok((await S.acc.notify.outbox({ to: 'prov1@example.test' })).some((m) => m.template === 'onboarding_ready'), 'Benachrichtigung über provisioner_enqueue_mail');
+  assert.ok((await S.acc.notify.outbox({ to: 'prov1@example.test' })).some((m) => m.template === 'onboarding_ready'), 'Benachrichtigung über provisioner_notify');
   const mailRow = (await owner("SELECT user_id, tenant_id, stream, to_email FROM email_outbox WHERE template = 'onboarding_ready' AND to_email = 'prov1@example.test'")).rows[0];
   assert.equal(mailRow.tenant_id, u.tenantId); assert.equal(mailRow.user_id, u.userId); assert.equal(mailRow.stream, 'transactional');
   // Freigabe durch den Kunden, Aktivierung ausschließlich durch den Betreiber
@@ -147,9 +147,9 @@ test('Provisioner kann nicht freigeben, aktivieren, Verträge ändern, Konten/Au
   await denied(asProv(a.tenantId, 'DELETE FROM provisioning_events'));
   await denied(asProv(a.tenantId, 'UPDATE provisioning_events SET message = $1', ['x']));
   // Mail nur an den Auftraggeber des EIGENEN Mandanten, nur feste Vorlagen
-  await assert.rejects(asProv(a.tenantId, "SELECT provisioner_enqueue_mail($1, 'password_reset', 's', 'b', 'outbox')", [ja]), (e) => e.code === 'TV001');
+  await assert.rejects(asProv(a.tenantId, "SELECT provisioner_notify($1, 'password_reset', 'x', false, 'outbox')", [ja]), (e) => e.code === 'TV001');
   const jb = (await owner('SELECT id FROM provisioning_jobs WHERE tenant_id = $1', [b.tenantId])).rows[0].id;
-  await assert.rejects(asProv(a.tenantId, "SELECT provisioner_enqueue_mail($1, 'onboarding_ready', 's', 'b', 'outbox')", [jb]), (e) => e.code === 'TV002', 'fremder Auftrag');
+  await assert.rejects(asProv(a.tenantId, "SELECT provisioner_notify($1, 'onboarding_ready', 'x', false, 'outbox')", [jb]), (e) => e.code === 'TV002', 'fremder Auftrag');
   assert.equal((await asProv(a.tenantId, 'SELECT * FROM provisioner_requester($1)', [jb])).rows.length, 0, 'fremder Auftraggeber nicht lesbar');
   // Wissensbasis: nur Dokument-Abschnitte (FAQ des Kunden bleibt unberührt)
   await asApp(a.tenantId, "INSERT INTO knowledge_items (tenant_id, kind, title, body) VALUES (app_tenant(), 'faq', 'Frage', 'Antwort')");
@@ -257,7 +257,7 @@ test('Bot-Zähler fail closed: Datenbank nicht erreichbar → Produktion lehnt a
 // ───────────────────────── 4) Aufbewahrung ─────────────────────────
 test('Aufbewahrung: alle Standardfristen sind als PLATZHALTER gekennzeichnet; Betreiberfunktionen nur für telvo_operator', { skip }, async () => {
   const pol = (await T.dbOp.system((c) => c.query('SELECT * FROM operator_retention_list()'))).rows;
-  assert.deepEqual(pol.map((p) => p.key).sort(), ['audit_log', 'audit_log_erased', 'consent_evidence', 'consent_unconfirmed', 'email_outbox', 'email_tokens', 'invoice_archive', 'sessions', 'webhook_deliveries']);
+  assert.deepEqual(pol.map((p) => p.key).sort(), ['audit_log', 'audit_log_erased', 'consent_evidence', 'consent_unconfirmed', 'email_outbox', 'email_tokens', 'invoice_archive', 'sessions', 'telephony_events', 'telephony_events_unresolved', 'webhook_deliveries']);
   assert.ok(pol.every((p) => p.is_placeholder === true), 'nie stillschweigend endgültig'); assert.ok(pol.find((p) => p.key === 'consent_evidence').retain_days >= 365 * 3 - 1);
   assert.match(pol.find((p) => p.key === 'invoice_archive').legal_note, /rechtlich zu klären/);
   for (const q of ['SELECT operator_purge_expired($1)', 'SELECT * FROM operator_retention_list()', 'SELECT operator_retention_set($1, 1, true, $1)', 'SELECT * FROM operator_alerts(5)']) {

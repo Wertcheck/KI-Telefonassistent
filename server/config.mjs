@@ -1,5 +1,5 @@
 /* Konfiguration ausschließlich aus Umgebungsvariablen (Server). Geheimnisse stehen nie im Repository und nie im Frontend. */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHmac } from 'node:crypto';
 import { dataKey, dataKeys } from './core/security.mjs';
 import { validateSecrets } from './core/secrets.mjs';
 
@@ -17,6 +17,8 @@ export const CONSENT_VERSION = '2026-1';
 export const SCENARIOS = ['handwerk', 'praxis', 'kanzlei', 'immobilien', 'onlineshop', 'allgemein'];
 
 export function loadConfig(env = process.env) {
+  // N2: Nur eindeutige Werte. Abweichende Schreibweisen (Production, prod, …) würden sonst stillschweigend wie „nicht Produktion“ behandelt und Schutzschalter aushebeln.
+  if (env.NODE_ENV !== undefined && env.NODE_ENV !== '' && !['production', 'development', 'test'].includes(env.NODE_ENV)) throw new Error('NODE_ENV muss „production“, „development“ oder „test“ sein (oder leer).');
   const production = env.NODE_ENV === 'production';
   const provider = env.TELVO_PROVIDER || (production ? '' : 'mock');
   if (!['mock', 'sipgate'].includes(provider)) throw new Error('TELVO_PROVIDER muss „mock“ oder „sipgate“ sein.');
@@ -96,17 +98,23 @@ export function loadConfig(env = process.env) {
     toleranceSec: int(env.TELVO_PAYMENT_WEBHOOK_TOLERANCE_SEC, 300, 30, 3600),   // Zeitfenster der Webhook-Signatur (Replay-Schutz)
     graceDays: int(env.TELVO_PAYMENT_GRACE_DAYS, 7, 0, 60),                       // Karenzfrist bei fehlgeschlagener Zahlung (Anzeige/Mahnstatus)
     selfInvoice: env.TELVO_PAYMENT_SELF_INVOICE === '1',                          // eigene fortlaufende Belege auch bei echtem Anbieter (Standard: der Anbieter stellt Rechnungen)
-    autoVerify: env.TELVO_PAYMENT_AUTOVERIFY === '1' };                           // Betreiber-Worker setzt den Betreibernachweis automatisch (Standard AUS)
-  if (cfg.paymentDriver === 'sandbox') {   // Sandbox: nie Produktion; eigenes, nur im Prozess bekanntes Geheimnis, wenn keines gesetzt ist
-    if (production) throw new Error('Zahlungstreiber „sandbox“ ist in Produktion nicht erlaubt.');
-    if (cfg.payment.webhookSecret.length < 32) cfg.payment.webhookSecret = randomBytes(32).toString('hex');
-  }
+    autoVerify: env.TELVO_PAYMENT_AUTOVERIFY === '1',
+    eventKey: env.TELVO_PAYMENT_EVENT_KEY || '' };                                // M1: Schlüssel für den HMAC der Zahlungsereignisse (nur Webhook-Verarbeitung und Betreiber-Worker)
+  if (cfg.payment.eventKey && cfg.payment.eventKey.length < 32) throw new Error('TELVO_PAYMENT_EVENT_KEY braucht mindestens 32 Zeichen.');
   if (cfg.payment.autoVerify && cfg.paymentDriver !== 'checkout' && production) throw new Error('TELVO_PAYMENT_AUTOVERIFY=1 ist in Produktion nur mit dem echten Treiber „checkout“ erlaubt.');
   if (cfg.paymentDriver === 'checkout') {   // vorbereitet: nur mit Anbieter-Zugang; in Produktion zusätzlich ausdrückliche Freigabe
     if (!/^https:\/\//.test(cfg.payment.checkoutUrl) || !cfg.payment.apiKey || cfg.payment.webhookSecret.length < 32 || !/^https?:\/\//.test(cfg.payment.returnBase)) throw new Error('TELVO_PAYMENT_DRIVER=checkout verlangt TELVO_PAYMENT_CHECKOUT_URL (https), TELVO_PAYMENT_API_KEY, TELVO_PAYMENT_WEBHOOK_SECRET (mind. 32 Zeichen) und TELVO_PAYMENT_RETURN_BASE.');
     if (production && env.TELVO_PAYMENT_LIVE_APPROVED !== '1') throw new Error('Echter Zahlungsanbieter in Produktion nur mit TELVO_PAYMENT_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
   }
   if (production && cfg.paymentDriver === 'mock') throw new Error('Zahlungstreiber „mock“ ist in Produktion nicht erlaubt.');
+  if (!cfg.payment.eventKey) {   // Entwicklung/Test/Sandbox: abgeleitet bzw. zufällig je Prozess; Produktion mit echtem Anbieter oder Autoverify verlangt einen eigenen Schlüssel
+    if (production && (cfg.paymentDriver === 'checkout' || cfg.payment.autoVerify)) throw new Error('TELVO_PAYMENT_EVENT_KEY (mind. 32 Zeichen) fehlt: Zahlungsereignisse werden kryptografisch gebunden.');
+    cfg.payment.eventKey = cfg.payment.webhookSecret.length >= 32 ? createHmac('sha256', cfg.payment.webhookSecret).update('telvo-payment-event-key-v1').digest('hex') : randomBytes(32).toString('hex');   // nur außerhalb der Produktion
+  }                           // Betreiber-Worker setzt den Betreibernachweis automatisch (Standard AUS)
+  if (cfg.paymentDriver === 'sandbox') {   // Sandbox: nie Produktion; eigenes, nur im Prozess bekanntes Geheimnis, wenn keines gesetzt ist
+    if (production) throw new Error('Zahlungstreiber „sandbox“ ist in Produktion nicht erlaubt.');
+    if (cfg.payment.webhookSecret.length < 32) cfg.payment.webhookSecret = randomBytes(32).toString('hex');
+  }
   cfg.mailDriver = env.TELVO_MAIL_DRIVER || 'outbox';
   if (!['outbox', 'smtp'].includes(cfg.mailDriver)) throw new Error('TELVO_MAIL_DRIVER muss „outbox“ (kein Versand) oder „smtp“ sein.');
   /** Absender konfigurierbar (z. B. info@telvo.de / kundenservice@telvo.de). Versand nur mit Dienst-Zugang UND bestätigter Absenderdomain (SPF/DKIM/DMARC). */
@@ -149,6 +157,7 @@ export function loadConfig(env = process.env) {
   // Telefonie (Einrichtung): none | sandbox | sipgate (vorbereitet) | test-live (nur Test)
   const telDriver = env.TELVO_TELEPHONY_DRIVER || 'none';
   if (!['none', 'sandbox', 'sipgate', 'test-live'].includes(telDriver)) throw new Error('TELVO_TELEPHONY_DRIVER muss none, sandbox oder sipgate sein.');
+  if (production && telDriver === 'sandbox' && env.TELVO_ALLOW_TELEPHONY_SANDBOX_IN_PRODUCTION !== '1') throw new Error('Der Telefonie-Sandbox-Treiber ist in Produktion nicht erlaubt (Ausnahme nur bewusst mit TELVO_ALLOW_TELEPHONY_SANDBOX_IN_PRODUCTION=1).');
   if (production && telDriver === 'test-live') throw new Error('Der Telefonie-Testtreiber ist in Produktion nicht erlaubt.');
   if (production && telDriver === 'sipgate' && env.TELVO_TELEPHONY_LIVE_APPROVED !== '1') throw new Error('Echter Telefonieanbieter in Produktion nur mit TELVO_TELEPHONY_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
   const SANDBOX_MODES = ['ok', 'provider_timeout', 'number_busy', 'routing_unreachable'];

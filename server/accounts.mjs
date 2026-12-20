@@ -31,7 +31,7 @@ export function createAccounts({ config, db, operatorDb = null, provisionerDb = 
   const botcheck = createBotcheck({ config, db, logger });
   const billing = createBilling({ db, config, notify, audit, payment });
   const team = createTeam({ db, notify, audit });
-  const operator = operatorDb ? createOperator({ db: operatorDb }) : null;   // eigene Verbindung mit Rolle telvo_operator; ohne sie gibt es keine Betreiberschritte
+  const operator = operatorDb ? createOperator({ db: operatorDb, eventKey: config.payment.eventKey }) : null;   // eigene Verbindung mit Rolle telvo_operator; ohne sie gibt es keine Betreiberschritte
   const purger = setInterval(() => notify.purgeOutbox().catch((e) => logger?.error?.('outbox.purge', { message: e.message })), 60 * 60e3); purger.unref();   // N12: abgelaufene Links löschen
   const mailer = createMailer({ db, config, logger });
   if (mailer.ready()) { const t = setInterval(() => mailer.dispatch().catch((e) => logger?.error?.('mail.dispatch', { message: e.message })), 15e3); t.unref(); }   // nur mit smtp + verifizierter Domain

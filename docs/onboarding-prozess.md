@@ -24,7 +24,7 @@ Schutzmechanismen: ein offener Auftrag je Assistent (Unique-Index) → keine dop
 | Instanz | DB-Rolle | darf |
 |---|---|---|
 | Kunden-API | `telvo_app` | Aufträge anlegen, Freigabe vermerken (`approve_provisioning`), abbrechen (Funktion) – **kein** `claim_*` mehr |
-| Provisionierungs-Worker (Kundenteil) | `telvo_provisioner` (Migration 0006; Fallback `telvo_app` nur außerhalb Produktion) | Aufträge beanspruchen (`claim_provisioning_job`), Stufen validieren → provisionieren → testen, Pool-Nummer reservieren, Dokument-Abschnitte schreiben, Benachrichtigung über `provisioner_enqueue_mail`; **keine** Freigabe/Aktivierung/Vertragsänderung, kein Zugriff auf Konten |
+| Provisionierungs-Worker (Kundenteil) | `telvo_provisioner` (Migration 0006; Fallback `telvo_app` nur außerhalb Produktion) | Aufträge beanspruchen (`claim_provisioning_job`), Stufen validieren → provisionieren → testen, Pool-Nummer reservieren, Dokument-Abschnitte schreiben, Benachrichtigung über `provisioner_notify` (feste Vorlagen im SQL, kein freier Text; Migration 0010); **keine** Freigabe/Aktivierung/Vertragsänderung, kein Zugriff auf Konten |
 | Betreiber-Worker / CLI | `telvo_operator` | **Aktivierung** (`operator_activate_job`), Pool pflegen, Aufträge wiederholen/abbrechen, Vertrag bestätigen, Löschung nach Karenz |
 `operator_activate_job` prüft **in der Datenbank**: Auftrag `activating` + Live-Modus, Kundenfreigabe, bestandener Test, reservierte Pool-Nummer, aktiver nicht simulierter Vertrag (`checkout`/`manuell`), veröffentlichte Version = Auftragsversion. Dann: Route anlegen, Konfiguration an die Voice-Schicht (`tenant_config`), Assistent/Mandant aktiv. Es gibt nur diesen einen Aktivierungsweg.
 

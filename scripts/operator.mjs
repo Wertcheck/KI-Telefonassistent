@@ -50,7 +50,7 @@ if (cmd === 'mail-preview') {   // ohne Datenbank
 const url = process.env.TELVO_OPERATOR_DATABASE_URL;
 if (!url) { console.error('TELVO_OPERATOR_DATABASE_URL fehlt (Verbindung mit der Rolle telvo_operator).'); process.exit(2); }
 const db = createDb({ connectionString: url, max: 1 });
-const op = createOperator({ db });
+const op = createOperator({ db, eventKey: process.env.TELVO_PAYMENT_EVENT_KEY || '' });
 const who = `operator:${process.env.USERNAME || process.env.USER || 'unbekannt'}`;
 try {
   let out;

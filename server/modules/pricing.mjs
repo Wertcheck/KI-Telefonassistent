@@ -3,6 +3,7 @@
    gerechnet in Ganzzahlen (keine Gleitkomma-Rundungsfehler). Der „Preis je Monat“ im Jahrestarif ist nur eine Anzeige (Jahresbetrag / 12, kaufmännisch gerundet);
    abgerechnet wird immer der Jahresbetrag. Die SQL-Funktion operator_verify_payment rechnet identisch (Ganzzahl-Division mit +50).
    Diese Funktionen enthalten KEINE Preise: Preise stehen in der Tabelle `plans` bzw. `plan_versions`. */
+import { createHmac } from 'node:crypto';
 export const CURRENCY = 'EUR';
 export const INTERVALS = ['monthly', 'yearly'];
 export const MAX_CENTS = 10_000_000;
@@ -78,4 +79,11 @@ export function paymentMismatches({ amountCents: got, currency, planId, interval
 /** Fortlaufende Belegnummer je Mandant: <Präfix>-<8 Zeichen Mandanten-ID>-<laufende Nummer, 6-stellig>. */
 export function invoiceNumber({ tenantId, seq, simulated }) {
   return `${simulated ? 'TEST' : 'TV'}-${String(tenantId).replace(/-/g, '').slice(0, 8).toUpperCase()}-${String(seq).padStart(6, '0')}`;
+}
+
+/** M1: HMAC über den Ereigniskern eines Zahlungsereignisses (Schlüssel TELVO_PAYMENT_EVENT_KEY). Wird vom Webhook-Pfad beim Speichern berechnet und vom Betreiber-Worker
+    unabhängig neu berechnet; die Datenbank vergleicht nur und kennt den Schlüssel nie. Felder in der gespeicherten Form (Länge/NULL wie in billing_events). */
+export function eventMac(key, tenantId, e) {
+  const f = (v) => (v === null || v === undefined ? '' : String(v));
+  return createHmac('sha256', String(key)).update(['v1', tenantId, e.event_id, e.type, f(e.amount_cents), f(e.currency), f(e.plan_id), f(e.billing_interval)].join('\n')).digest('hex');
 }

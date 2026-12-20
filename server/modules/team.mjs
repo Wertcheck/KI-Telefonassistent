@@ -84,14 +84,12 @@ export function createTeam({ db, notify, audit }) {
     async deletionStatus(tenantId) { return T(tenantId, async (c) => { const r = (await c.query('SELECT deletion_requested_at FROM tenants')).rows[0]; return { requestedAt: r.deletion_requested_at, earliestErasure: r.deletion_requested_at ? new Date(new Date(r.deletion_requested_at).getTime() + 14 * 86400e3) : null, graceDays: 14 }; }); },
     async requestDeletion(tenantId, actor) {
       const before = await this.deletionStatus(tenantId);
-      await T(tenantId, (c) => c.query('UPDATE tenants SET deletion_requested_at = coalesce(deletion_requested_at, now())'));
-      await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_beantragt', detail: {} });
+      await T(tenantId, async (c) => { await c.query('UPDATE tenants SET deletion_requested_at = coalesce(deletion_requested_at, now())'); await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_beantragt', detail: {}, tx: c }); });
       if (!before.requestedAt) await tell(tenantId, actor.userId, 'deletion_requested', { graceDays: 14 });
       return this.deletionStatus(tenantId);
     },
     async cancelDeletion(tenantId, actor) {
-      await T(tenantId, (c) => c.query('UPDATE tenants SET deletion_requested_at = NULL'));
-      await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_widerrufen', detail: {} });
+      await T(tenantId, async (c) => { await c.query('UPDATE tenants SET deletion_requested_at = NULL'); await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'konto.loeschung_widerrufen', detail: {}, tx: c }); });
       return this.deletionStatus(tenantId);
     },
     async setRole(tenantId, actor, userId, role) {
@@ -102,8 +100,8 @@ export function createTeam({ db, notify, audit }) {
         if (!m) throw new ApiError(404, 'nicht_gefunden', 'Mitglied nicht gefunden.');
         if (m.role === 'owner' || !mayGrant(actor.role, m.role)) throw new ApiError(403, 'rolle', 'Die Rolle dieses Mitglieds dürfen Sie nicht ändern.');
         await c.query('UPDATE memberships SET role = $2 WHERE user_id = $1', [userId, role]);
+        await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'team.rolle_geaendert', detail: { user: userId, role }, tx: c });   // N6: gleiche Transaktion
       });
-      await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'team.rolle_geaendert', detail: { user: userId, role } });
       await tell(tenantId, userId, 'team_role_changed', { role: ROLE_DE[role] || role });
       return { ok: true };
     },
@@ -115,8 +113,8 @@ export function createTeam({ db, notify, audit }) {
         const self = userId === actor.userId;
         if (!self && !mayGrant(actor.role, m.role)) throw new ApiError(403, 'rolle', 'Dieses Mitglied dürfen Sie nicht entfernen.');
         await c.query('DELETE FROM memberships WHERE user_id = $1', [userId]);
+        await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'team.entfernt', detail: { user: userId }, tx: c });   // N6: gleiche Transaktion
       });
-      await audit.log({ tenantId, actor: `user:${actor.userId}`, action: 'team.entfernt', detail: { user: userId } });
       if (userId !== actor.userId) await tell(tenantId, userId, 'team_member_removed');
       return { ok: true };
     },

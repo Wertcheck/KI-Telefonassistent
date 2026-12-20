@@ -68,3 +68,20 @@ Hinweis: `scripts/contrast.mjs` benötigt das npm-Paket `playwright`, das im Pro
 - Regression: `node scripts/qa-cdp.mjs` (5 Viewports x 8 Seiten) Vorschau und Produktion je 0 Probleme (CTA-Erwartungstext an „Jetzt einrichten“ angepasst), `node scripts/test-model.mjs` 8 Tests bestanden, `node scripts/build.mjs` und `TELVO_PREVIEW=1 node scripts/build.mjs` fehlerfrei.
 
 **Nicht geprüft / ehrlich offen:** Die Portal-Registrierungsseite selbst (baut ein anderer Agent; hier nur bis zur Weiterleitung und per direktem API-Aufruf geprüft); Bot-Schutz im aktiven Modus (lokal `mode` leer, nur der Code-Pfad nach dem Muster des Portals); echter Betrieb mit Produktions-Domains/CORS; Firefox, Safari, echte Geräte, Screenreader; die Playwright-Skripte `qa.mjs`, `qa-hero.mjs`, `qa-ci.mjs` (nur Erwartungstext angepasst, Paket fehlt, nicht ausgeführt). Der Entwurf bleibt nach erfolgreicher Übergabe im localStorage (für „Zurück“ aus dem Portal); „Entwurf löschen“ entfernt ihn.
+
+
+## Runde 4: Kundensicht-Vollaudit (Website)
+
+Stand: lokale Prüfung (Chrome 152 per DevTools-Protokoll, Dev-API für den Wizard-Live-Teil). Playwright ist nicht installiert; `qa.mjs`, `qa-ci.mjs`, `qa-hero.mjs` und `contrast.mjs` konnten deshalb **nicht** ausgeführt werden (Kontrast deckt `qa-cdp.mjs` mit derselben Logik ab).
+
+**Funde und Behebungen**
+- Kontaktformular: native Browser-Sprechblasen (Sprache = Browsersprache, nicht am Feld gestaltet) → deutsche Feldfehler direkt am Feld (`aria-invalid`, `aria-describedby`), Fokus auf das erste fehlerhafte Feld (`src/js/main.js`, `.form__err` in `components.css`).
+- Tap-Ziele < 44 px auf dem Handy: „Gespräch mitlesen“ (36 px) und Dialog-Schließen (40 px) → 44 px (`hero.css`, `components.css`).
+- Neu: `scripts/qa-links.mjs` (Link-Crawler über `dist/*.html`: Dateien, Anker, mailto/tel, tote `#`-Links): 8 Seiten, 305 Links (297 Dateien, 173 Anker), 0 Probleme; Produktions- und Vorschau-Build. mailto/tel: 0 vorhanden (Kontaktadresse ist ein offener Platzhalter, siehe `release-check`).
+
+**Ergebnisse (real gemessen)**
+- `node scripts/qa-cdp.mjs` (5 Viewports x 8 Seiten): Produktionsbuild 0 Probleme, Vorschau-Build 0 Probleme (Label muss klein geschrieben sein: `produktion`/`vorschau`).
+- `node scripts/qa-wizard-cdp.mjs`: ohne Anbindung 104 Prüfungen, 0 Probleme; mit Dev-API (Build mit `TELVO_PORTAL_URL`/`TELVO_API_URL`, Origin `localhost:4177`) 152 Prüfungen, 0 Probleme.
+- `node scripts/test-model.mjs`: 8 Tests bestanden. `node scripts/release-check.mjs`: weiterhin 21 Blocker, ausschließlich offene Angaben des Betreibers (Impressum, Rechtstexte, Preisbestätigung, siteUrl, Portal-/API-URL, Kontaktziel); keine technischen.
+
+**Nicht getestet:** Firefox/Safari, echte Geräte, Screenreader, Hörprüfung der Aufnahmen, Rückruf-Dialog gegen einen echten Dienst (kein Endpunkt konfiguriert), Menü-/Dialogfokus nur per Chrome-Emulation.

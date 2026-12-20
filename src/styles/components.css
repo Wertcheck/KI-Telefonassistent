@@ -47,7 +47,7 @@
 .dialog::backdrop{background:rgba(11,48,37,.55);backdrop-filter:blur(3px)}
 .dialog--sm{width:min(28rem,calc(100vw - 2rem))}
 .dialog__close-form{position:absolute;top:.9rem;right:.9rem}
-.dialog__x{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;border:0;background:var(--beige);color:var(--dark)}
+.dialog__x{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;border:0;background:var(--beige);color:var(--dark)}
 .dialog__lead,.dialog__small{color:var(--muted);margin:.5rem 0 1.25rem}
 .dialog .h3{padding-right:2.5rem}
 .form{display:grid;gap:.9rem}
@@ -57,6 +57,7 @@
 .form input:focus,.form select:focus,.form textarea:focus{outline:3px solid var(--green);outline-offset:1px}
 .form .check{display:flex;gap:.7rem;align-items:flex-start;font-weight:500;color:var(--muted);font-size:.8125rem}
 .form .check input{margin-top:.25rem;width:1.1rem;height:1.1rem;accent-color:var(--green-strong);flex:none}
+.form__err{margin:-.4rem 0 0;color:var(--error);font-size:.8125rem;font-weight:600}
 .form__msg{padding:.75rem .9rem;border-radius:var(--r-sm);background:#fff;border:1px solid var(--line);font-size:.875rem}
 .form__msg.is-error{border-color:#b3261e;color:#8c1d18}
 .form__msg.is-ok{border-color:var(--green);color:var(--dark)}

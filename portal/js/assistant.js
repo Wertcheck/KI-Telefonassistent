@@ -1,5 +1,5 @@
 /* Mein Telefonassistent: Name, Konfiguration (TelvoModel), Entwurf speichern (If-Match), Veröffentlichen, Versionen/Rollback, Textvorschau. */
-import { onLeave, h, clear, state, api, get, post, ApiError, can, banner, errorBox, textField, selectField, groupField, button, busy, toast, dialog, confirmDialog, loading, dt, nextId, wrapField, icon } from './core.js';
+import { onLeave, h, clear, state, api, get, post, ApiError, can, banner, errorBox, textField, selectField, groupField, button, busy, toast, dialog, confirmDialog, loading, dt, nextId, wrapField, icon, errText } from './core.js';
 
 const TM = () => window.TelvoModel;
 export const STATUS = {
@@ -27,7 +27,7 @@ export function assistantPage() {
     clear(body).append(loading());
     let a; try { a = await loadAssistant(); } catch (e) { clear(body).append(errorBox(e, start)); return; }
     if (!a) {
-      clear(body).append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), can.manage ? button('Assistenten anlegen', { onclick: async () => { try { await post('/assistants', { name: 'Mein Telefonassistent' }); start(); } catch (e) { toast(e.message, 'err'); } } }) : h('p', { class: 'muted', text: 'Bitte wenden Sie sich an einen Administrator.' }));
+      clear(body).append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), can.manage ? button('Assistenten anlegen', { onclick: async () => { try { await post('/assistants', { name: 'Mein Telefonassistent' }); start(); } catch (e) { toast(errText(e), 'err'); } } }) : h('p', { class: 'muted', text: 'Bitte wenden Sie sich an einen Administrator.' }));
       return;
     }
     clear(body); editor(body, a, start);
@@ -69,7 +69,7 @@ function editor(host, a, reload) {
   // Name
   const nameF = textField({ label: 'Name des Assistenten', value: a.name, max: 120, disabled: !can.edit, hint: 'Nur für Sie sichtbar; wird nicht am Telefon genannt.' });
   const nameBtn = button('Namen speichern', { variant: 'secondary', sm: true, disabled: !can.edit });
-  nameBtn.addEventListener('click', busy(nameBtn, async () => { try { await api('PATCH', `/assistants/${id}`, { body: { name: nameF.input.value } }); nameF.setError(''); toast('Name gespeichert.'); } catch (e) { nameF.setError(e.message); } }));
+  nameBtn.addEventListener('click', busy(nameBtn, async () => { try { await api('PATCH', `/assistants/${id}`, { body: { name: nameF.input.value } }); nameF.setError(''); toast('Name gespeichert.'); } catch (e) { nameF.setError(errText(e)); } }));
   sect('name', 'Name', null, nameF.el, nameBtn);
 
   // Unternehmen
@@ -168,7 +168,7 @@ function editor(host, a, reload) {
   async function rollback(v) {
     if (state.dirty) { toast('Bitte speichern Sie Ihre Änderungen zuerst oder laden Sie die Seite neu.', 'err'); return; }
     if (!(await confirmDialog(`Version ${v} wiederherstellen?`, `Version ${v} wird als neue Version veröffentlicht und löst die aktive Version ab. Ein offener Entwurf bleibt erhalten.`, 'Wiederherstellen'))) return;
-    try { const r = await post(`/assistants/${id}/rollback`, { version: v }); toast(`Version ${v} ist wiederhergestellt (neue Version ${r.version}).`); reload(); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await post(`/assistants/${id}/rollback`, { version: v }); toast(`Version ${v} ist wiederhergestellt (neue Version ${r.version}).`); reload(); } catch (e) { toast(errText(e), 'err'); }
   }
   sect('versionen', 'Versionen', 'Jede Veröffentlichung ist eine unveränderliche Version. Beim Wiederherstellen wird eine ältere Version als neue Version veröffentlicht.', vers);
 
@@ -198,7 +198,7 @@ function editor(host, a, reload) {
         return true;
       } catch (e) {
         if (e instanceof ApiError && (e.status === 412 || e.status === 428)) { conflicted = true; await conflict(e.details?.current); conflicted = false; return false; }
-        if (auto) { status.textContent = 'Automatisches Speichern fehlgeschlagen. Bitte speichern Sie manuell.'; return false; }
+        if (auto) { status.textContent = e instanceof ApiError && e.status === 401 ? 'Automatisches Speichern nicht möglich: Ihre Sitzung ist abgelaufen. Beim Speichern werden Sie zur Anmeldung geleitet.' : 'Automatisches Speichern fehlgeschlagen. Bitte speichern Sie manuell.'; return false; }
         clear(summary).append(errorBox(e)); summary.scrollIntoView({ block: 'center' }); return false;
       }
     })();

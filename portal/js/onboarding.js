@@ -1,5 +1,5 @@
 /* Einrichtung: vollautomatischer Weg von der Konfiguration bis zur freigegebenen Aktivierung (Backend: /assistants/:id/onboarding, /documents). */
-import { h, clear, state, get, post, api, upload, ApiError, can, banner, errorBox, button, busy, toast, confirmDialog, loading, dt, icon, nextId, onLeave } from './core.js';
+import { planName, h, clear, state, get, post, api, upload, ApiError, can, banner, errorBox, button, busy, toast, confirmDialog, loading, dt, icon, nextId, onLeave, errText } from './core.js';
 
 const WORKER = ['submitted', 'validating', 'provisioning', 'testing', 'activating'];
 const TERMINAL = ['active', 'sandbox_complete', 'canceled'];
@@ -11,6 +11,11 @@ const DOC_STATUS = { eingegangen: 'Text ausgelesen – wird bei der Einrichtung 
 const LEVEL = { info: 'Hinweis', warn: 'Warnung', error: 'Fehler' };
 const mb = (n) => `${(n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 const size = (n) => (n >= 1048576 ? mb(n) : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Hinweistext eines Schritts; Tarif-IDs des Servers werden als Tarifname angezeigt. */
+/** Technische Servertexte im Verlauf kundengerecht darstellen. */
+const histMsg = (m) => (/^Wartet auf den Vertrag/.test(m) ? 'Wir warten auf die Bestätigung Ihres Vertrags.' : m);
+const stepHint = (s) => String(s.hint).replace(/^Gewählt: (\w+)/, (m, id) => `Gewählt: ${planName(id)}`);
 
 export const STAGE_PILL = (s) => (s === 'active' ? 'pill pill--ok' : s === 'failed' ? 'pill pill--bad' : 'pill');
 
@@ -58,7 +63,7 @@ export function einrichtung() {
   /** Aktion mit Rückmeldung; bei 409 (Zustand hat sich geändert) wird neu geladen. */
   const act = (fn, okText) => async () => {
     try { await fn(); if (okText) toast(okText); }
-    catch (e) { toast(e instanceof ApiError && e.status === 409 ? `${e.message} Die Ansicht wurde aktualisiert.` : e.message, 'err'); }
+    catch (e) { toast(e instanceof ApiError && e.status === 409 ? `${errText(e)} Die Ansicht wurde aktualisiert.` : errText(e), 'err'); }
     await refresh({ force: true });
   };
 
@@ -74,9 +79,12 @@ export function einrichtung() {
       if (WORKER.includes(stage)) head.append(h('p', { class: 'muted', text: 'Das läuft automatisch. Sie müssen nichts tun; diese Seite aktualisiert sich selbst.' }));
       if (job.attempts > 1) head.append(h('p', { class: 'muted', text: `Versuch ${job.attempts}` }));
     }
-    if (job?.error && stage !== 'active') head.append(stage === 'blocked'
+    if (job?.error && stage !== 'active') head.append(job.error.code === 'wartet_auf_vertrag'
+      ? banner('info', h('p', null, h('strong', { text: 'Wir warten auf die Bestätigung Ihres Vertrags. ' }), 'Sobald sie vorliegt, wird Ihr Assistent automatisch aktiviert. Sie müssen dafür nichts weiter tun.'), h('p', null, 'Den Stand Ihres Tarifs sehen Sie unter ', h('a', { href: '#/plan', text: 'Tarif und Abo' }), '.'))
+      : stage === 'blocked'
       ? banner('info', h('p', null, h('strong', { text: 'Wir warten auf eine Voraussetzung. ' }), job.error.message), h('p', { text: 'Telvo wurde informiert. Es ist nichts weiter von Ihnen zu tun; die Einrichtung läuft von selbst weiter, sobald die Voraussetzung erfüllt ist.' }))
-      : banner(stage === 'failed' ? 'err' : 'warn', h('p', null, job.error.message), h('p', { class: 'muted', text: `Fehlercode: ${job.error.code}` })));
+      : stage === 'failed' ? banner('err', h('p', { text: 'Ein Schritt der Einrichtung konnte auch nach mehreren automatischen Versuchen nicht abgeschlossen werden.' }), h('p', { class: 'muted', text: 'Sie können die Einrichtung erneut starten. Bleibt das Problem bestehen, meldet sich Telvo bei Ihnen.' }))
+      : banner('warn', h('p', { text: job.error.message }), h('p', { class: 'muted', text: 'Das ist nichts, was Sie beheben müssten.' })));
     if (sim && stage !== 'canceled') head.append(banner('warn', h('p', null, h('strong', { text: 'Testmodus – der Assistent wird NICHT aktiviert. ' }), 'Der Telefonieanbieter ist noch nicht live angebunden. Alle Schritte laufen vollständig, enden aber im Testbetrieb; es wird keine echte Rufnummer geschaltet und es erfolgt kein echter Anruf.')));
     if (stage === 'active') head.append(banner('ok', h('p', { text: 'Ihr Assistent ist aktiv und nimmt Anrufe an.' })));
     f.append(head);
@@ -99,7 +107,7 @@ export function einrichtung() {
     } else if (stage === 'awaiting_approval') {
       acts.append(h('p', { text: 'Ihr Assistent ist eingerichtet und automatisch getestet. Prüfen Sie ein simuliertes Testgespräch und geben Sie den Assistenten danach frei.' }), row);
       const tb = button('Testgespräch simulieren', { variant: 'secondary', disabled: !can.edit }); tb.dataset.fk = 'test';
-      tb.addEventListener('click', busy(tb, async () => { try { const r = await post(`/assistants/${assistantId}/onboarding/test`); showScript(r); await refresh({ force: true }); } catch (e) { toast(e.message, 'err'); } }));
+      tb.addEventListener('click', busy(tb, async () => { try { const r = await post(`/assistants/${assistantId}/onboarding/test`); showScript(r); await refresh({ force: true }); } catch (e) { toast(errText(e), 'err'); } }));
       const ab = button('Prüfen und freigeben …', { disabled: !can.manage }); ab.dataset.fk = 'approve';
       ab.addEventListener('click', () => approveDialog(d, ab));
       row.append(tb, ab);
@@ -125,7 +133,7 @@ export function einrichtung() {
         const ln = STEP_HREF[s.id] && (s.state === 'todo' || s.state === 'current') ? STEP_HREF[s.id] : s.id === 'dokumente' ? ['#/einrichtung', 'Dokumente'] : null;
         return h('li', { class: `is-${s.state}`, ...(s.state === 'current' ? { 'aria-current': 'step' } : {}) },
           h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon(s.state === 'done' ? 'check' : s.state === 'blocked' ? 'alert' : s.state === 'current' ? 'info' : 'list')),
-          h('div', null, h('strong', { text: s.label }), ' ', h('span', { class: `pill pill--${s.state}`, text: STATE_TXT[s.state] || s.state }), s.hint && h('p', { class: 'muted', text: s.hint }),
+          h('div', null, h('strong', { text: s.label }), ' ', h('span', { class: `pill pill--${s.state}`, text: STATE_TXT[s.state] || s.state }), s.hint && h('p', { class: 'muted', text: stepHint(s) }),
             ln && h('a', { href: s.id === 'dokumente' ? '#/einrichtung' : ln[0], text: ln[1], onclick: s.id === 'dokumente' ? (e) => { e.preventDefault(); document.getElementById('onb-docs')?.scrollIntoView({ block: 'start' }); document.getElementById('onb-docs')?.focus({ preventScroll: true }); } : undefined })));
       }))));
 
@@ -157,7 +165,7 @@ export function einrichtung() {
 
     /* Verlauf */
     f.append(h('section', { class: 'card', 'aria-labelledby': 'onb-hist' }, h('h2', { id: 'onb-hist', text: 'Verlauf' }),
-      d.history.length ? h('ul', { class: 'vlist' }, d.history.map((e) => h('li', null, h('div', null, h('strong', { text: `${LEVEL[e.level] || e.level}: ${e.message}` }), h('p', { class: 'muted', text: `${dt(e.at)}${e.code ? ` · ${e.code}` : ''}` })))))
+      d.history.length ? h('ul', { class: 'vlist' }, d.history.map((e) => h('li', null, h('div', null, h('strong', { text: `${LEVEL[e.level] || e.level}: ${histMsg(e.message)}` }), h('p', { class: 'muted', text: dt(e.at) })))))
         : h('p', { class: 'muted', text: 'Noch keine Einträge. Der Verlauf erscheint nach dem Start der Einrichtung.' })));
   }
 
@@ -185,7 +193,7 @@ export function einrichtung() {
       if (!pw.value) { err.textContent = 'Bitte geben Sie zur Bestätigung Ihr Passwort ein.'; bad = true; }
       if (bad) { (cb.checked ? pw : cb).focus(); return; }
       try { await post(`/assistants/${assistantId}/onboarding/approve`, { confirm: true, password: pw.value }); pw.value = ''; close(); toast(sim ? 'Freigegeben. Testmodus: Der Assistent wird nicht aktiviert.' : 'Freigegeben. Die Aktivierung läuft.'); await refresh({ force: true }); }
-      catch (e) { if (e.code === 'passwort_falsch' || e.status === 401 || e.status === 403) { err.textContent = e.message; pw.focus(); } else if (e.status === 409) { close(); toast(`${e.message} Die Ansicht wurde aktualisiert.`, 'err'); await refresh({ force: true }); } else { err.textContent = e.message; } }
+      catch (e) { if (e.code === 'passwort_falsch' || e.status === 401 || e.status === 403) { err.textContent = errText(e); pw.focus(); } else if (e.status === 409) { close(); toast(`${errText(e)} Die Ansicht wurde aktualisiert.`, 'err'); await refresh({ force: true }); } else { err.textContent = errText(e); } }
     });
     ok.addEventListener('click', submit);
     dlg.append(h('h2', { id: 'ap-t', text: 'Assistenten freigeben' }), h('div', { class: 'dlg__body stack' },
@@ -212,7 +220,7 @@ export function einrichtung() {
         x.status === 'extraktion_fehlgeschlagen' && h('p', { class: 'muted', text: 'Die Datei bleibt gespeichert. Sie können sie löschen und den Inhalt stattdessen als Textdatei hochladen.' })),
       can.edit && h('button', { class: 'btn btn--secondary btn--sm', type: 'button', text: 'Löschen', 'aria-label': `${x.filename} löschen`, disabled: locked, 'data-fk': `del-${x.id}`, onclick: async (ev) => {
         if (!(await confirmDialog('Dokument löschen?', `„${x.filename}“ wird dauerhaft gelöscht.`, 'Löschen', true))) { ev.target.focus(); return; }
-        try { await api('DELETE', `/assistants/${assistantId}/documents/${x.id}`); toast('Dokument gelöscht.'); } catch (e) { toast(e.message, 'err'); }
+        try { await api('DELETE', `/assistants/${assistantId}/documents/${x.id}`); toast('Dokument gelöscht.'); } catch (e) { toast(errText(e), 'err'); }
         await refresh({ force: true }); } })))) : h('p', { class: 'muted', text: 'Noch keine Dokumente hochgeladen.' }));
     if (locked) sec.append(banner('info', h('p', { text: 'Während der laufenden Einrichtung können Dokumente nicht geändert werden.' })));
     else if (!can.edit) sec.append(h('p', { class: 'muted', text: 'Mit Ihrer Rolle können Sie Dokumente nur ansehen.' }));
@@ -227,7 +235,7 @@ export function einrichtung() {
           for (const file of files) {
             const ext = (file.name.split('.').pop() || '').toLowerCase(); let bad = '';
             if (!LIM.exts.includes(ext)) bad = 'Dateityp nicht erlaubt.'; else if (!file.size) bad = 'Die Datei ist leer.'; else if (file.size > LIM.maxFileBytes) bad = `Größer als ${mb(LIM.maxFileBytes)}.`; else if (n >= LIM.maxFiles) bad = `Höchstens ${LIM.maxFiles} Dateien.`; else if (total + file.size > LIM.maxTotalBytes) bad = `Gesamtgröße über ${mb(LIM.maxTotalBytes)}.`;
-            if (!bad) { try { await upload(`/assistants/${assistantId}/documents?name=${encodeURIComponent(file.name)}`, file); n++; total += file.size; out.push([true, file.name, 'hochgeladen']); } catch (e) { bad = e.message; } }
+            if (!bad) { try { await upload(`/assistants/${assistantId}/documents?name=${encodeURIComponent(file.name)}`, file); n++; total += file.size; out.push([true, file.name, 'hochgeladen']); } catch (e) { bad = errText(e); } }
             if (bad) out.push([false, file.name, bad]);
           }
         } finally { busyUp = false; }

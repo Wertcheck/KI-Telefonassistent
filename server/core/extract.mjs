@@ -10,7 +10,7 @@ export const EXTRACT_LIMITS = {
   maxTextChars: 200000, maxPages: 100, maxObjects: 20000, maxStreams: 3000,
   maxInflateBytes: 8 * 1048576, maxInflateTotal: 48 * 1048576,        // je Stream / insgesamt (PDF)
   zip: { maxEntries: 2000, maxEntryBytes: 24 * 1048576, maxRatio: 200, ratioFloor: 1048576, maxDeclaredTotal: 512 * 1048576 },
-  deadlineMs: 6000, workerTimeoutMs: 10000, workerMemoryMb: 256, maxParallel: 2,
+  deadlineMs: 6000, workerTimeoutMs: 10000, workerMemoryMb: 256, maxParallel: 2, maxWaitPerTenant: 2, maxQueue: 20,
 };
 
 export class ExtractError extends Error {
@@ -21,10 +21,25 @@ const fail = (code, msg) => { throw new ExtractError(code, msg); };
 function makeClock(ms) { const end = Date.now() + ms; let n = 0; return () => { if ((++n & 255) === 0 && Date.now() > end) fail('zu_komplex', 'Die Datei ist zu umfangreich, um sie automatisch auszulesen.'); }; }
 
 /* ── Text normalisieren ── */
+/** Entfernt Leerzeichen/Tabs am Zeilenende und kürzt Leerzeilen auf höchstens eine – bewusst OHNE Regex (lineare Laufzeit; die frühere Regex /[ \t]+\n/ war quadratisch: ReDoS). */
+function squeezeLines(t) {
+  const lines = t.split('\n'), out = []; let blank = 0;
+  for (const l of lines) {
+    let e = l.length; while (e > 0) { const c = l.charCodeAt(e - 1); if (c === 32 || c === 9) e--; else break; }
+    if (e === 0) { if (++blank > 1) continue; out.push(''); } else { blank = 0; out.push(e === l.length ? l : l.slice(0, e)); }
+  }
+  return out.join('\n');
+}
+const endsWs = (s) => { const c = s.charCodeAt(s.length - 1); return c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11 || c === 0xa0 || c === 0xfeff || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0x1680; };
+/** Textblöcke zwischen zwei Markierungen ohne Regex (kein Rücksetzen/Backtracking, Fortschritt je Schritt garantiert). */
+function* blocksBetween(text, start, end) {
+  let i = 0;
+  while (true) { const a = text.indexOf(start, i); if (a < 0) return; const from = a + start.length; const b = text.indexOf(end, from); if (b < 0) return; yield text.slice(from, b); i = b + end.length; }
+}
 export function normalizeText(s, warnings = []) {
   let t = String(s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff\ufffe\uffff]/g, '');
   try { t = t.normalize('NFC'); } catch { /* nie */ }
-  t = t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  t = squeezeLines(t).trim();
   if (t.length > EXTRACT_LIMITS.maxTextChars) { t = t.slice(0, EXTRACT_LIMITS.maxTextChars); warnings.push(`Der Text wurde nach ${EXTRACT_LIMITS.maxTextChars.toLocaleString('de-DE')} Zeichen gekürzt.`); }
   return t;
 }
@@ -156,7 +171,7 @@ function balanced(s, start, open, close) {
   }
   return -1;
 }
-const refs = (v) => (v ? [...v.matchAll(/(\d+)\s+\d+\s+R\b/g)].map((m) => Number(m[1])) : []);
+const refs = (v) => (v ? [...v.matchAll(/(\d{1,10})\s{1,10}\d{1,5}\s{1,10}R\b/g)].map((m) => Number(m[1])) : []);
 
 function inflateLimited(data, max, state) {
   if (state.total > EXTRACT_LIMITS.maxInflateTotal) fail('zu_komplex', 'Die Datei ist zu umfangreich, um sie automatisch auszulesen.');
@@ -180,9 +195,9 @@ function parseCMap(text, clock) {
   const hexStr = (h) => { const b = Buffer.from(h.length % 2 ? h + '0' : h, 'hex'); return b.length % 2 === 0 && b.length ? b.toString('utf16le').replace(/./gs, (c) => c) : String.fromCharCode(...b); };
   const u16be = (h) => { const b = Buffer.from(h.length % 2 ? h + '0' : h, 'hex'); let s = ''; for (let i = 0; i + 1 < b.length; i += 2) s += String.fromCharCode(b.readUInt16BE(i)); if (b.length === 1) s = String.fromCharCode(b[0]); return s; };
   void hexStr;
-  for (const blk of text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const m of blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]*)>/g)) { clock(); width = Math.max(width, m[1].length / 2); if (map.size < 70000) map.set(parseInt(m[1], 16), u16be(m[2])); }
-  for (const blk of text.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-    for (const m of blk[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:<([0-9a-fA-F]*)>|\[([^\]]*)\])/g)) {
+  for (const blk of blocksBetween(text, 'beginbfchar', 'endbfchar')) for (const m of blk.matchAll(/<([0-9a-fA-F]{1,64})>\s{0,64}<([0-9a-fA-F]{0,64})>/g)) { clock(); width = Math.max(width, m[1].length / 2); if (map.size < 70000) map.set(parseInt(m[1], 16), u16be(m[2])); }
+  for (const blk of blocksBetween(text, 'beginbfrange', 'endbfrange')) {
+    for (const m of blk.matchAll(/<([0-9a-fA-F]{1,64})>\s{0,64}<([0-9a-fA-F]{1,64})>\s{0,64}(?:<([0-9a-fA-F]{0,512})>|\[([^\]]{0,4096})\])/g)) {
       clock(); const lo = parseInt(m[1], 16), hi = Math.min(parseInt(m[2], 16), lo + 65535); width = Math.max(width, m[1].length / 2);
       if (m[3] !== undefined) { const base = u16be(m[3]); for (let c = lo; c <= hi && map.size < 70000; c++) { const last = base.charCodeAt(base.length - 1) + (c - lo); map.set(c, base.slice(0, -1) + String.fromCharCode(last & 0xffff)); } }
       else { const items = [...m[4].matchAll(/<([0-9a-fA-F]*)>/g)].map((x) => u16be(x[1])); for (let k = 0; k < items.length && lo + k <= hi; k++) map.set(lo + k, items[k]); }
@@ -319,10 +334,10 @@ function interpret(src, fonts, fontInfo, clock, budget) {
       case 'Tj': if (last?.t === 's') show(last.v); break;
       case "'": nl(); if (last?.t === 's') show(last.v); break;
       case '"': nl(); if (last?.t === 's') show(last.v); break;
-      case 'TJ': if (last?.t === 'a') for (const e of last.v) { if (e.t === 's') show(e.v); else if (e.t === 'd' && e.v < -250 && out && !/\s$/.test(out)) emit(' '); } break;
-      case 'Td': case 'TD': if (last?.t === 'd' && Math.abs(last.v) > 0.01) nl(); else if (out && !/\s$/.test(out)) emit(' '); break;
+      case 'TJ': if (last?.t === 'a') for (const e of last.v) { if (e.t === 's') show(e.v); else if (e.t === 'd' && e.v < -250 && out && !endsWs(out)) emit(' '); } break;
+      case 'Td': case 'TD': if (last?.t === 'd' && Math.abs(last.v) > 0.01) nl(); else if (out && !endsWs(out)) emit(' '); break;
       case 'T*': nl(); break;
-      case 'Tm': { if (last?.t === 'd') { if (lastY !== null && Math.abs(last.v - lastY) > 0.5) nl(); else if (out && !/\s$/.test(out)) emit(' '); lastY = last.v; } break; }
+      case 'Tm': { if (last?.t === 'd') { if (lastY !== null && Math.abs(last.v - lastY) > 0.5) nl(); else if (out && !endsWs(out)) emit(' '); lastY = last.v; } break; }
       case 'ET': nl(); break;
       case 'BI': { const e = src.indexOf('EI', i); i = e < 0 ? n : e + 2; break; }
       default: break;
@@ -362,11 +377,25 @@ export function extractSync(ext, buf, { deadlineMs = EXTRACT_LIMITS.deadlineMs }
 }
 
 /* ── Worker-Variante: hartes Zeit- und Speicherlimit, begrenzte Parallelität ── */
-let running = 0; const waiters = [];
-const acquire = () => (running < EXTRACT_LIMITS.maxParallel ? (running++, Promise.resolve()) : new Promise((r) => waiters.push(r)));
-const release = () => { const w = waiters.shift(); if (w) w(); else running--; };
-export async function extractDocument(ext, buf, { timeoutMs = EXTRACT_LIMITS.workerTimeoutMs } = {}) {
-  await acquire();
+/* Fairness: höchstens maxParallel Auslesungen gleichzeitig; je Mandant höchstens 1 laufende + maxWaitPerTenant wartende; globale Warteschlange begrenzt (maxQueue).
+   Überschreitung → ExtractError('ueberlastet') (die API antwortet 503/429 mit verständlicher Meldung) statt unbegrenzt zu warten. Freie Plätze gehen reihum an den ältesten Wartenden eines Mandanten ohne laufende Auslesung. */
+let running = 0; const runningBy = new Map(); const waiters = [];
+export const extractQueueState = () => ({ running, waiting: waiters.length });
+const startFor = (t) => { running++; runningBy.set(t, (runningBy.get(t) || 0) + 1); };
+const acquire = (tenant) => {
+  const t = tenant ? String(tenant) : Symbol('anonym'), L = EXTRACT_LIMITS;   // ohne Mandant (interne Aufrufe/Tests) keine Mandantengrenze, nur die globale
+  if (running < L.maxParallel && !runningBy.get(t) && !waiters.some((w) => w.t === t)) { startFor(t); return Promise.resolve(t); }
+  if (waiters.filter((w) => w.t === t).length >= L.maxWaitPerTenant) fail('ueberlastet', 'Es werden gerade bereits mehrere Dokumente von Ihnen ausgelesen. Bitte warten Sie einen Moment und laden Sie die Datei dann erneut hoch.');
+  if (waiters.length >= L.maxQueue) fail('ueberlastet', 'Das Auslesen von Dokumenten ist gerade stark ausgelastet. Bitte versuchen Sie es in einigen Minuten erneut.');
+  return new Promise((resolve) => waiters.push({ t, resolve: () => { startFor(t); resolve(t); } }));
+};
+const release = (t) => {
+  running--; const n = (runningBy.get(t) || 1) - 1; if (n > 0) runningBy.set(t, n); else runningBy.delete(t);
+  const k = waiters.findIndex((w) => !runningBy.get(w.t));
+  if (k >= 0 && running < EXTRACT_LIMITS.maxParallel) waiters.splice(k, 1)[0].resolve();
+};
+export async function extractDocument(ext, buf, { timeoutMs = EXTRACT_LIMITS.workerTimeoutMs, tenant = null } = {}) {
+  const slot = await acquire(tenant);
   try {
     return await new Promise((resolve, reject) => {
       let done = false; let w;
@@ -379,5 +408,5 @@ export async function extractDocument(ext, buf, { timeoutMs = EXTRACT_LIMITS.wor
       w.once('error', () => end(reject, new ExtractError('zu_komplex', 'Die Datei ist zu umfangreich, um sie automatisch auszulesen.')));
       w.once('exit', () => end(reject, new ExtractError('beschaedigt', 'Die Datei konnte nicht gelesen werden.')));
     });
-  } finally { release(); }
+  } finally { release(slot); }
 }

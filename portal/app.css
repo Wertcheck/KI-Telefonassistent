@@ -222,3 +222,8 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .dlg .field{margin:0}
 .card .vlist .btn{flex:0 0 auto}
 @media (min-width:900px){.card--hero{grid-column:1/-1}}
+
+/* Runde 4: Touch-Ziele (summary, Dateiauswahl) */
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+input[type=file]{display:block;width:100%;max-width:100%;min-height:48px;padding:.7rem .85rem;font:inherit;color:var(--text);background:var(--white);border:1.5px solid #8a8f8b;border-radius:var(--r-sm)}
+input[type=file]::file-selector-button{min-height:36px;margin-right:.8rem;padding:.3rem .9rem;border-radius:var(--r-pill);border:1.5px solid var(--green-strong);background:var(--white);color:var(--dark);font:inherit;font-weight:700;cursor:pointer}

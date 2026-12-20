@@ -8,7 +8,7 @@
    Zahlungsereignisse werden gegen die Erwartung geprüft (Betrag, Währung, Plan, Intervall); bei Abweichung wird NICHT aktiviert (Flag „abweichend“).
    Kartendaten werden nie verarbeitet oder gespeichert. Eine echte Anbindung (z. B. Checkout-Seite eines Anbieters + signierte Webhooks) ersetzt nur den Adapter. */
 import { ApiError } from './identity.mjs';
-import { amountCents, yearlyView, prorationCents, acceptableAmounts, paymentMismatches, invoiceNumber, CURRENCY } from './pricing.mjs';
+import { amountCents, yearlyView, prorationCents, acceptableAmounts, paymentMismatches, invoiceNumber, eventMac, CURRENCY } from './pricing.mjs';
 
 /** Erlaubte Statuswechsel – identisch zum Datenbank-Trigger subscriptions_guard (Migration 0003), der sie unabhängig vom Anwendungscode erzwingt. */
 export const TRANSITIONS = { ausgewaehlt: ['aktiv', 'beendet'], aktiv: ['zahlungsproblem', 'gekuendigt', 'beendet'], zahlungsproblem: ['aktiv', 'gekuendigt', 'beendet'], gekuendigt: ['aktiv', 'beendet'], beendet: ['ausgewaehlt', 'aktiv'] };
@@ -25,10 +25,12 @@ export function createBilling({ db, config, notify, audit, payment }) {
   const planView = (p) => ({ id: p.id, name: p.name, version: p.version, priceConfirmed: p.price_confirmed, yearly: yearly(p), monthlyCents: p.monthly_cents, setupCents: p.setup_cents, setupFrom: p.setup_from, includedMinutes: p.included_minutes, features: p.features, selectable: p.selectable, currency: CURRENCY });
   /** Zahlungsstatus in Kundensprache (ohne Technikbegriffe): ausstehend | aktiv | problem | gekuendigt | abweichend | beendet */
   const paymentState = (s) => !s ? null : s.payment_flag ? 'abweichend' : { ausgewaehlt: 'ausstehend', aktiv: 'aktiv', zahlungsproblem: 'problem', gekuendigt: 'gekuendigt', beendet: 'beendet' }[s.status];
-  const subView = (s, pv = null) => s && ({ planId: s.plan_id, planVersion: s.plan_version, status: s.status, paymentState: paymentState(s), paymentMismatch: Boolean(s.payment_flag), billingInterval: s.billing_interval, provider: s.provider, simulated: s.simulated, sandbox: s.provider === 'sandbox', periodStart: s.period_start, periodEnd: s.period_end, graceUntil: s.grace_until, cancelRequestedAt: s.cancel_requested_at, pendingPlanId: s.pending_plan_id,
+  const subView = (s, pv = null, pendingName = null) => s && ({ planId: s.plan_id, planVersion: s.plan_version, status: s.status, paymentState: paymentState(s), paymentMismatch: Boolean(s.payment_flag), billingInterval: s.billing_interval, provider: s.provider, simulated: s.simulated, sandbox: s.provider === 'sandbox', periodStart: s.period_start, periodEnd: s.period_end, graceUntil: s.grace_until, cancelRequestedAt: s.cancel_requested_at, pendingPlanId: s.pending_plan_id,
+    pendingPlan: s.pending_plan_id ? { id: s.pending_plan_id, name: pendingName, effectiveFrom: s.period_end } : null, effectiveFrom: s.pending_plan_id ? s.period_end : null,   // „gilt ab …“: Planwechsel wirkt erst zur Verlängerung
     priceCents: pvPrice(pv, s.billing_interval), priceConfirmed: pv ? pv.price_confirmed : null, currency: CURRENCY });
   const moveTo = (s, to) => { if (s.status !== to && !TRANSITIONS[s.status].includes(to)) throw new ApiError(409, 'zustand', `Der Wechsel von „${s.status}“ nach „${to}“ ist nicht möglich.`); };
   const pvOf = async (c, s) => s ? (await c.query('SELECT * FROM plan_versions WHERE plan_id = $1 AND version = $2', [s.plan_id, s.plan_version])).rows[0] || null : null;
+  const pendingNameOf = async (c, s) => (s?.pending_plan_id ? (await c.query('SELECT name FROM plans WHERE id = $1', [s.pending_plan_id])).rows[0]?.name ?? null : null);
   const safeInt4 = (n) => (Number.isSafeInteger(n) && n >= 0 && n <= 2147483647 ? n : null);
   /** E-Mail des Inhabers (Empfänger der Zahlungsmitteilungen); nie ein Fehler nach außen. */
   const ownerOf = async (tenantId) => {
@@ -44,7 +46,7 @@ export function createBilling({ db, config, notify, audit, payment }) {
     capabilities: () => ({ driver, realPayments: driver === 'checkout', sandbox: driver === 'sandbox', graceDays: config.payment.graceDays,
       note: driver === 'checkout' ? 'Die Zahlung erfolgt über die Checkout-Seite unseres Zahlungsanbieters.' : driver === 'sandbox' ? 'SANDBOX: Dies ist eine Simulation. Es erfolgt keine echte Zahlung und es wird kein Vertrag geschlossen.' : driver === 'mock' ? 'Testmodus: Es erfolgt keine echte Zahlung.' : 'Zahlungsabwicklung ist noch nicht aktiviert. Eine Tarifwahl wird vorgemerkt; Telvo meldet sich zur Vertragsbestätigung.' }),
     async plans() { return db.system(async (c) => (await c.query('SELECT * FROM plans ORDER BY sort')).rows.map(planView)); },
-    async current(tenantId) { return T(tenantId, async (c) => { const s = (await c.query('SELECT * FROM subscriptions')).rows[0]; return s ? subView(s, await pvOf(c, s)) : null; }); },
+    async current(tenantId) { return T(tenantId, async (c) => { const s = (await c.query('SELECT * FROM subscriptions')).rows[0]; return s ? subView(s, await pvOf(c, s), await pendingNameOf(c, s)) : null; }); },
     /** Nur Sandbox/Checkout-Test: Referenz und erwarteter Betrag der offenen Checkout-Sitzung. */
     async checkoutInfo(tenantId) { return T(tenantId, async (c) => { const s = (await c.query('SELECT * FROM subscriptions')).rows[0]; return s ? { reference: s.provider_ref, planId: s.plan_id, interval: s.billing_interval, expectedAmountCents: s.expected_amount_cents, priceCents: pvPrice(await pvOf(c, s), s.billing_interval), status: s.status, provider: s.provider, simulated: s.simulated } : null; }); },
 
@@ -74,35 +76,42 @@ export function createBilling({ db, config, notify, audit, payment }) {
         if (s.plan_id === plan.id) {
           if (s.status === 'gekuendigt') { const r = (await c.query(`UPDATE subscriptions SET status='aktiv', cancel_requested_at=NULL, updated_at=now() WHERE id=$1 RETURNING *`, [s.id])).rows[0]; return { sub: r, change: 'fortgesetzt' }; }
           if (s.status === 'ausgewaehlt') { const r = (await c.query('UPDATE subscriptions SET plan_version = $1 WHERE id = $2 RETURNING *', [plan.version, s.id])).rows[0]; return { sub: await setIv(r), change: ivChange ? 'intervall_geaendert' : 'unveraendert' }; }
+          if (s.pending_plan_id) { const r = (await c.query('UPDATE subscriptions SET pending_plan_id = NULL, updated_at = now() WHERE id = $1 RETURNING *', [s.id])).rows[0]; return { sub: await setIv(r), change: 'wechsel_zurueckgenommen' }; }   // vorgemerkten Wechsel wieder verwerfen
           return { sub: await setIv(s), change: ivChange ? 'intervall_geaendert' : 'unveraendert' };
         }
         const cur = (await c.query('SELECT monthly_cents FROM plans WHERE id = $1', [s.plan_id])).rows[0];
-        const down = s.status === 'aktiv' && plan.monthly_cents < cur.monthly_cents;
-        if (down) { const r = (await c.query(`UPDATE subscriptions SET pending_plan_id=$1, updated_at=now() WHERE id=$2 RETURNING *`, [plan.id, s.id])).rows[0]; return { sub: r, change: 'downgrade_vorgemerkt' }; }
-        if (s.status === 'aktiv' && s.period_start && s.period_end) {   // Upgrade mitten im Zeitraum: Teilbetrag NUR berechnen/anzeigen
-          const oldV = await pvOf(c, s); const from = pvPrice(oldV, s.billing_interval), to = amountCents({ monthlyCents: plan.monthly_cents, yearlyDiscountPct: plan.yearly_discount_pct }, s.billing_interval);
-          if (from != null && to != null) upgrade = { ...prorationCents({ fromCents: from, toCents: to, periodStart: s.period_start, periodEnd: s.period_end }), currency: CURRENCY, charged: false,
-            note: simDriver || driver === 'none' ? 'Hinweis: Der Teilbetrag wird nur berechnet und angezeigt; es wird nichts abgebucht.' : 'Hinweis: Der Teilbetrag wird nach Bestätigung durch den Zahlungsanbieter abgerechnet.' };
+        // M4: Bei bestehendem Vertrag (aktiv, Zahlungsproblem, gekündigt) wirkt JEDER Planwechsel erst zur Verlängerung (pending_plan_id): ein Upgrade gewährt nie höhere Leistung ohne Zahlung.
+        // Der Wechsel wird mit der Verlängerungszahlung (Preis des neuen Tarifs, vom Webhook gegen die Erwartung geprüft) wirksam; bis dahin gelten Preis und Kontingent des bisherigen Tarifs.
+        if (['aktiv', 'zahlungsproblem', 'gekuendigt'].includes(s.status)) {
+          const up = plan.monthly_cents > cur.monthly_cents;
+          const r = (await c.query(`UPDATE subscriptions SET pending_plan_id=$1, updated_at=now() WHERE id=$2 RETURNING *`, [plan.id, s.id])).rows[0];
+          if (up && s.status === 'aktiv' && s.period_start && s.period_end) {   // Teilbetrag NUR berechnen/anzeigen (Information; es wird nichts abgebucht)
+            const oldV = await pvOf(c, s); const from = pvPrice(oldV, s.billing_interval), to = amountCents({ monthlyCents: plan.monthly_cents, yearlyDiscountPct: plan.yearly_discount_pct }, s.billing_interval);
+            if (from != null && to != null) upgrade = { ...prorationCents({ fromCents: from, toCents: to, periodStart: s.period_start, periodEnd: s.period_end }), currency: CURRENCY, charged: false, effectiveFrom: s.period_end,
+              note: 'Hinweis: Der Wechsel gilt erst ab der nächsten Verlängerung. Bis dahin bleiben Preis und Leistungsumfang Ihres bisherigen Tarifs bestehen; es wird nichts abgebucht.' };
+          }
+          return { sub: await setIv(r), change: up ? 'upgrade_vorgemerkt' : 'downgrade_vorgemerkt' };
         }
+        // Noch kein bezahlter Vertrag (ausgewaehlt): reine Tarifwahl ohne Anspruch, sofort änderbar
         const r = (await c.query(`UPDATE subscriptions SET plan_id=$1, plan_version=$2, pending_plan_id=NULL, updated_at=now() WHERE id=$3 RETURNING *`, [plan.id, plan.version, s.id])).rows[0];
         return { sub: await setIv(r), change: 'gewechselt' };
       });
       if (out.change !== 'unveraendert') {
         await audit.log({ tenantId, actor: `user:${userId}`, action: `abo.${out.change}`, detail: { plan: plan.id, simulated: out.sub.simulated } });
-        await notify.send({ template: 'subscription_changed', to: email, userId, tenantId, data: { simulated: out.sub.simulated, title: out.sub.status === 'aktiv' ? 'Ihr Tarif' : 'Ihre Tarifwahl', text: out.sub.status === 'aktiv' ? `Ihr Tarif „${plan.name}“ ist ${out.sub.simulated ? '(im Testmodus) ' : ''}aktiv.` : `Wir haben Ihre Tarifwahl „${plan.name}“ vorgemerkt. Es wurde keine Zahlung ausgelöst und noch kein Vertrag geschlossen; Telvo meldet sich zur Bestätigung.` } });
+        await notify.send({ template: 'subscription_changed', to: email, userId, tenantId, data: { simulated: out.sub.simulated, title: out.sub.status === 'aktiv' ? 'Ihr Tarif' : 'Ihre Tarifwahl', text: out.sub.pending_plan_id && out.change.endsWith('_vorgemerkt') ? `Wir haben den Wechsel auf „${plan.name}“ vorgemerkt. Er gilt ab ${out.sub.period_end ? new Date(out.sub.period_end).toLocaleDateString('de-DE') : 'der nächsten Verlängerung'}; bis dahin bleibt Ihr bisheriger Tarif bestehen.` : out.sub.status === 'aktiv' ? `Ihr Tarif „${plan.name}“ ist ${out.sub.simulated ? '(im Testmodus) ' : ''}aktiv.` : `Wir haben Ihre Tarifwahl „${plan.name}“ vorgemerkt. Es wurde keine Zahlung ausgelöst und noch kein Vertrag geschlossen; Telvo meldet sich zur Bestätigung.` } });
       }
       let checkoutUrl = null, sandbox = null;
       if (['checkout', 'sandbox'].includes(driver) && out.sub.status === 'ausgewaehlt') {   // Zahlung beim Anbieter bzw. in der Sandbox; der Abschluss kommt als signierter Webhook zurück
         const ref = `tv_${out.sub.id}`;   // Referenz zuerst speichern: ein früher Webhook wird sonst nicht zugeordnet
         const planNow = await db.system(async (c) => (await c.query('SELECT * FROM plans WHERE id = $1', [plan.id])).rows[0]);
         const amount = amountCents({ monthlyCents: planNow.monthly_cents, yearlyDiscountPct: planNow.yearly_discount_pct }, out.sub.billing_interval);
-        await T(tenantId, (c) => c.query('UPDATE subscriptions SET provider_ref = $1, expected_amount_cents = $2, plan_version = $3, payment_flag = NULL, payment_flag_at = NULL WHERE id = $4', [ref, amount, planNow.version, out.sub.id]));
+        await T(tenantId, (c) => c.query('UPDATE subscriptions SET provider_ref = $1, expected_amount_cents = $2, plan_version = $3 WHERE id = $4', [ref, amount, planNow.version, out.sub.id]));
         const co = await payment.createCheckout({ reference: ref, plan: planNow, email, interval: out.sub.billing_interval, amountCents: amount, currency: CURRENCY });
         checkoutUrl = co?.url || null; if (co?.sandbox) sandbox = { reference: ref, amountCents: amount, currency: CURRENCY, interval: out.sub.billing_interval };
         out.sub = await T(tenantId, async (c) => (await c.query('SELECT * FROM subscriptions')).rows[0]);
       }
-      const pv = await T(tenantId, (c) => pvOf(c, out.sub));
-      return { subscription: subView(out.sub, pv), change: out.change, driver, ...(checkoutUrl ? { checkoutUrl } : {}), ...(sandbox ? { sandbox } : {}), ...(upgrade ? { upgrade } : {}) };
+      const [pv, pendingName] = await T(tenantId, async (c) => [await pvOf(c, out.sub), await pendingNameOf(c, out.sub)]);
+      return { subscription: subView(out.sub, pv, pendingName), change: out.change, driver, ...(checkoutUrl ? { checkoutUrl } : {}), ...(sandbox ? { sandbox } : {}), ...(upgrade ? { upgrade } : {}) };
     },
 
     /** Webhook-Auflösung: Anbieter-Referenz → Mandant (nur die ID, über SECURITY-DEFINER-Funktion). */
@@ -129,8 +138,11 @@ export function createBilling({ db, config, notify, audit, payment }) {
       const at = ev.occurredAt && Number.isFinite(Date.parse(ev.occurredAt)) ? new Date(ev.occurredAt) : null;
       const side = { mismatch: null, failed: false, recovered: false, sub: null };
       const out = await T(tenantId, async (c) => {
-        const ins = await c.query('INSERT INTO billing_events (event_id, tenant_id, type, result, amount_cents, currency, plan_id, billing_interval, sig_verified) VALUES ($1, app_tenant(), $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (tenant_id, event_id) DO NOTHING',
-          [id, type, 'angewendet', safeInt4(ev.amountCents), typeof ev.currency === 'string' ? ev.currency.slice(0, 3) : null, typeof ev.planId === 'string' ? ev.planId.slice(0, 40) : null, typeof ev.interval === 'string' ? ev.interval.slice(0, 10) : null, Boolean(verified)]);
+        // M1: Der Ereigniskern wird gespeichert; nur der Webhook-Pfad (verified) bindet ihn mit einem HMAC (Schlüssel kennt die Datenbank nicht). sig_verified setzt niemand mehr.
+        const core = { event_id: id, type, amount_cents: safeInt4(ev.amountCents), currency: typeof ev.currency === 'string' ? ev.currency.slice(0, 3) : null, plan_id: typeof ev.planId === 'string' ? ev.planId.slice(0, 40) : null, billing_interval: typeof ev.interval === 'string' ? ev.interval.slice(0, 10) : null };
+        const mac = verified && config.payment.eventKey ? eventMac(config.payment.eventKey, tenantId, core) : null;
+        const ins = await c.query('INSERT INTO billing_events (event_id, tenant_id, type, result, amount_cents, currency, plan_id, billing_interval, sig_mac) VALUES ($1, app_tenant(), $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (tenant_id, event_id) DO NOTHING',
+          [id, type, 'angewendet', core.amount_cents, core.currency, core.plan_id, core.billing_interval, mac]);
         if (ins.rowCount === 0) return { duplicate: true };
         const s = (await c.query('SELECT * FROM subscriptions FOR UPDATE')).rows[0];
         const mark = (result, detail) => c.query('UPDATE billing_events SET result=$1, detail=$2 WHERE event_id=$3 AND tenant_id = app_tenant()', [result, detail ? String(detail).slice(0, 300) : null, id]);
@@ -165,6 +177,7 @@ export function createBilling({ db, config, notify, audit, payment }) {
               side.mismatch = { reasons: bad, expected: amounts, got: ev.amountCents ?? null };
               return { applied: false, mismatch: true, reasons: bad };
             }
+            if (s.payment_flag) return ignore('zahlung_ungeklaert');   // N7: eine Zahlungsabweichung hebt nur der Betreiber auf (operator_payment_flag_clear); auch eine passende Folgezahlung aktiviert/verlängert bis dahin nichts
             const fresh = s.status === 'ausgewaehlt';
             await c.query(`UPDATE subscriptions SET status='aktiv', payment_flag=NULL, payment_flag_at=NULL, grace_until=NULL, period_start = CASE WHEN $2 OR period_end IS NULL OR period_end <= now() THEN now() ELSE period_start END, period_end = CASE WHEN $2 OR period_end IS NULL OR period_end <= now() THEN now() + ${IV_SQL} ELSE period_end END WHERE id=$1`, [s.id, fresh]);
             if (!ev.invoice && (s.simulated || config.payment.selfInvoice)) {   // eigener fortlaufender Beleg (Sandbox immer; echter Anbieter nur mit TELVO_PAYMENT_SELF_INVOICE=1)
@@ -217,7 +230,7 @@ export function createBilling({ db, config, notify, audit, payment }) {
       });
       await audit.log({ tenantId, actor: `user:${userId}`, action: 'abo.gekuendigt', detail: {} });
       await notify.send({ template: 'subscription_changed', to: email, userId, tenantId, data: { simulated: sub.simulated, title: 'Kündigung vorgemerkt', text: 'Wir haben Ihre Kündigung vorgemerkt. Der Tarif läuft bis zum Ende des aktuellen Abrechnungszeitraums.' } });
-      return { subscription: subView(sub, await T(tenantId, (c) => pvOf(c, sub))) };
+      return { subscription: subView(sub, ...(await T(tenantId, async (c) => [await pvOf(c, sub), await pendingNameOf(c, sub)]))) };
     },
   };
 }

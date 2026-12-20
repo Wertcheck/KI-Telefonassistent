@@ -3,7 +3,7 @@
    Aufrufer: scripts/operator.mjs (Produktion) und – nur lokal/Test mit TELVO_DEV_OPERATOR=1 – die Dev-Endpunkte. */
 import { ApiError } from './identity.mjs';
 import { isUuid } from '../db/index.mjs';
-import { validatePlanChanges } from './pricing.mjs';
+import { validatePlanChanges, eventMac } from './pricing.mjs';
 
 const map = (e) => {
   if (e.code === 'TV001') return new ApiError(409, 'zustand', e.message.replace(/^.*?: ?/, '') || 'Zustandswechsel nicht zulässig.');
@@ -12,7 +12,7 @@ const map = (e) => {
   if (e.code === 'TV004') return new ApiError(422, 'validierung', e.message);
   return e;
 };
-export function createOperator({ db }) {
+export function createOperator({ db, eventKey = '' }) {
   const need = (...ids) => { for (const i of ids) if (!isUuid(i)) throw new ApiError(422, 'validierung', 'Ungültige ID.'); };
   const e164 = (d) => { if (!/^\+[1-9][0-9]{6,14}$/.test(String(d))) throw new ApiError(422, 'validierung', 'Rufnummer im E.164-Format erwartet.'); };
   const mail = (m) => { if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(String(m))) throw new ApiError(422, 'validierung', 'Ungültige E-Mail-Adresse.'); };
@@ -58,7 +58,13 @@ export function createOperator({ db }) {
       const r = (await run('SELECT operator_plan_set($1,$2::jsonb,$3) AS v', [planId, JSON.stringify(v.values), actor]))[0]; return { planId, version: r.v };
     },
     /** Betreibernachweis der Zahlung (nur echte, nicht simulierte Anbieterabos; die Datenbank gleicht Betrag/Währung/Plan/Intervall erneut ab). */
-    async verifyPayment(tenantId, eventId, actor) { need(tenantId); return { verified: (await run('SELECT operator_verify_payment($1,$2,$3) AS v', [tenantId, String(eventId || '').slice(0, 200), actor]))[0].v }; },
+    async verifyPayment(tenantId, eventId, actor) {
+      need(tenantId); if (!eventKey) throw new ApiError(409, 'konfiguration', 'TELVO_PAYMENT_EVENT_KEY fehlt: ohne den Schlüssel kann kein Zahlungsereignis geprüft werden.');
+      const id = String(eventId || '').slice(0, 200);
+      const ev = (await run('SELECT * FROM operator_payment_event($1,$2)', [tenantId, id]))[0];   // Ereigniskern aus der Datenbank; der HMAC wird HIER (mit dem Schlüssel, den die Datenbank nie kennt) neu berechnet
+      const mac = ev?.sig_mac ? eventMac(eventKey, tenantId, ev) : '';   // ohne gespeicherten HMAC (nie über den Webhook geprüft) weist die Datenbank mit der passenden Meldung ab
+      return { verified: (await run('SELECT operator_verify_payment($1,$2,$3,$4) AS v', [tenantId, id, actor, mac]))[0].v };
+    },
     pendingPaymentVerifications: () => run('SELECT * FROM operator_pending_payment_verifications()'),
     async clearPaymentFlag(tenantId, note, actor) { need(tenantId); return { cleared: (await run('SELECT operator_payment_flag_clear($1,$2,$3) AS v', [tenantId, String(note || ''), actor]))[0].v }; },
     /** Automatischer Abgleich (TELVO_PAYMENT_AUTOVERIFY=1, Standard AUS): setzt den Nachweis nur, wenn die Datenbank die Prüfung besteht; Fehler eines Mandanten stoppen die übrigen nicht. */
