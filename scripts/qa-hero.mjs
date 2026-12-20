@@ -35,7 +35,7 @@ for (const [w, h] of VIEWPORTS) {
   ok((await p.locator('.hero .bullets li svg').count()) === 3, 'Bullets: drei Häkchen-Icons', P);
   const bullets = await p.locator('.hero .bullets li').allInnerTexts();
   ok(JSON.stringify(bullets) === JSON.stringify(['Nimmt Anrufe an, auch außerhalb der Geschäftszeiten.', 'Beantwortet Fragen mit Ihrem Wissen, sonst gibt es einen Rückruf.', 'Erfasst Anliegen und Terminwünsche für Ihr Team.']), `Bullets: ${bullets}`, P);
-  const ctas = await p.locator('.hero__cta .btn').all(); if (ctas.length !== 2) { P(`erwartet 2 CTAs, gefunden ${ctas.length}`); await ctx.close(); continue; } ok(ctas.length === 2 && (await ctas[0].innerText()).trim() === 'Jetzt selbst einrichten' && (await ctas[1].innerText()).trim() === 'Jetzt Anruf erhalten', 'zwei CTAs', P);
+  const ctas = await p.locator('.hero__cta .btn').all(); if (ctas.length !== 2) { P(`erwartet 2 CTAs, gefunden ${ctas.length}`); await ctx.close(); continue; } ok(ctas.length === 2 && (await ctas[0].innerText()).trim() === 'Jetzt einrichten' && (await ctas[1].innerText()).trim() === 'Jetzt Anruf erhalten', 'zwei CTAs', P);
   ok(!(await ctas[0].locator('.btn__icon').count()), 'Primär-CTA enthält ein Icon (soll ohne Icon sein)', P);
   for (const c of ctas) { const r = await c.boundingBox(); ok(r && r.x >= 0 && r.x + r.width <= w + 0.5, `CTA ragt seitlich heraus: ${await c.innerText()}`, P); }
   const lastCta = await ctas[1].boundingBox(); log.push(`${tag}: letzter CTA endet bei y=${Math.round(lastCta.y + lastCta.height)} (Viewport ${h})`);

@@ -121,7 +121,7 @@ for (const [w, h] of [[360, 640], [390, 844], [1280, 800]]) {
   const t = await open(w, h, base + '/');
   const q = (js) => t.ev(`(() => { ${js} })()`);
   const d = await q(`const p = document.querySelector('[data-phone]'); const cta = [...document.querySelectorAll('.hero__cta .btn')].map((b) => [b.innerText.trim(), Math.round(b.getBoundingClientRect().bottom)]); const checks = document.querySelectorAll('.hero__checks li').length; const crop = document.querySelector('.phone-crop').getBoundingClientRect(); const chips = document.querySelectorAll('[data-ph-pick]').length; const title = document.querySelector('.hero__title'); const em = getComputedStyle(title.querySelector('em')).color; return { cta, checks, crop: [Math.round(crop.top), Math.round(crop.height), Math.round(crop.width)], chips, em, hasSub: !!document.querySelector('.hero__sub'), badge: document.querySelector('.hero__badge').textContent };`);
-  if (d.cta.length !== 2 || d.cta[0][0] !== 'Jetzt selbst einrichten' || d.cta[1][0] !== 'Jetzt Anruf erhalten') P('CTAs: ' + JSON.stringify(d.cta));
+  if (d.cta.length !== 2 || d.cta[0][0] !== 'Jetzt einrichten' || d.cta[1][0] !== 'Jetzt Anruf erhalten') P('CTAs: ' + JSON.stringify(d.cta));
   if (d.checks !== 3) P('Nutzenpunkte: ' + d.checks);
   if (d.hasSub) P('Unterzeile vorhanden');
   if (d.badge !== 'Telvo KI-Telefonassistent') P('Kennzeichnung: ' + d.badge);

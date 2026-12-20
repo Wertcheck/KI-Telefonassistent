@@ -13,14 +13,11 @@ npm run qa      # Playwright-QA → artifacts/qa/telvo/ (PLAYWRIGHT_PATH setzen,
 - `src/styles/` – `tokens.css` (alle Farben/Typo/Radien/Schatten), `base`, `components`, `sections`, `responsive`
 - `public/` – selbst gehostete Schriften (Manrope), Bilder, Favicon
 
-## Selbsteinrichtung (`/einrichtung.html`)
-Fünf-Schritte-Assistent, der komplett im Browser läuft (Quellen: `src/components/onboarding.mjs`, `src/js/onboarding.js`, `src/styles/onboarding.css`).
-Er erzeugt ein ZIP-Einrichtungspaket (`konfiguration.json`, `wissensbasis.md`, `begruessung.txt`, hochgeladene Dokumente). Entwürfe liegen nur in `localStorage`.
-Übermittlung über `onboarding.transport` in `site.config.mjs`:
-- `download` (Standard, Übergang): Download plus vorbereitete E-Mail, sobald `company.email` gesetzt ist. Anhänge kann `mailto:` nicht mitsenden, der Kunde hängt die Datei selbst an.
-- `endpoint`: zusätzlich Direktversand per `multipart/form-data` (`paket` = ZIP, `konfiguration` = JSON) an `onboarding.endpoint`. Für den späteren eigenen Server vorgesehen, der Server muss CORS erlauben.
-Nicht enthalten: Konten, Rufnummernvergabe, automatische Aktivierung des Assistenten. Das braucht ein Backend.
-`npm run` Tests: `node scripts/qa-wizard.mjs` (End-to-End), `node scripts/contrast.mjs [/pfad]`.
+## Einrichtungsassistent (`/einrichtung.html`)
+Sechs-Schritte-Assistent für die Erstaufnahme (anonym, im Browser; Quellen: `src/components/onboarding.mjs`, `src/js/onboarding.js`, `src/styles/onboarding.css`). Entwürfe liegen nur in `localStorage`. Es gibt keinen ZIP-Download, keinen Dateiupload und keine E-Mail-Vorlage.
+Am Ende übergibt der Assistent die Angaben per `POST {portal.apiUrl}/onboarding/handover` (mit Einwilligung, Bot-Schutz wie im Portal) und leitet auf `{portal.url}#/register?handover=<Token>` weiter; Konto, Tarif, Dokument-Upload, automatische Einrichtung, Test, Freigabe und Aktivierung laufen im Kundenportal.
+Konfiguration: `portal: { url, apiUrl }` in `site.config.mjs` (leer = nicht angeschlossen; der Assistent meldet das ehrlich und übergibt nichts). Env-Overrides für lokale Tests: `TELVO_PORTAL_URL`, `TELVO_API_URL`.
+Tests: `node scripts/qa-wizard-cdp.mjs` (Chrome per DevTools-Protokoll; mit `WIZ_API=<Dev-API>` zusätzlich Live-Übergabe), `node scripts/qa-cdp.mjs`, `node scripts/test-model.mjs`.
 
 ## Noch zu konfigurieren (`site.config.mjs`)
 | Schlüssel | Wirkung solange `null` |
@@ -44,7 +41,7 @@ Bei eigener Domain: `siteUrl` in `site.config.mjs` setzen und `BASE_PATH` im Wor
 
 ## Einrichtungsassistent v2 (Entwicklungsstand, ungetestet im Browser)
 
-- Sechs Schritte, zwei Wege: Selbst einrichten und Einrichtung mit Unterstützung (`/einrichtung.html?weg=telvo`).
+- Sechs Schritte, ein Weg (Assistent → Portal); der frühere „Weg mit Unterstützung“ und der ZIP-Export sind entfernt.
 - Gemeinsames Datenmodell: `src/js/telvo-model.js` (Schema v3, Patch-Whitelist mit Bestätigung kritischer Felder).
 - Modelltest ohne Build: `node scripts/test-model.mjs`.
 - Demo: `demo.examples` in `site.config.mjs` sind Beispiel-Skripte, keine Aufnahmen.
