@@ -56,7 +56,7 @@
   /** Bot-Schutz wie src/js/onboarding.js: Token vorab laden, Mindestwartezeit einhalten (nur öffentlicher Modus). */
   function botHelper(apiBase) {
     let bot = null;
-    const warm = () => { if (!apiBase) return null; if (!bot || Date.now() - bot.at > 3600e3) { const at = Date.now(); bot = { at, p: root.fetch(apiBase + '/botcheck', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) }; } return bot; };
+    const warm = () => { if (!apiBase) return null; if (!bot || Date.now() - bot.at > 3600e3) { const at = Date.now(); bot = { at, p: (async () => { for (let i = 0; i < 12; i++) { try { const r = await root.fetch(apiBase + '/botcheck', { cache: 'no-store' }); if (r.ok) return await r.json(); if (![502, 503, 504].includes(r.status)) return null; } catch (_) { /* Kaltstart des Gratis-Hostings: wiederholen */ } await new Promise((x) => setTimeout(x, 5000)); } return null; })() }; } return bot; };
     return { warm, reset() { bot = null; }, async fields() { const b = warm(); const j = b && await b.p; if (!j || !j.mode) return {}; const wait = b.at + (j.minDelayMs || 2000) + 150 - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); return { bt: j.token, website: '' }; } };
   }
 
@@ -74,7 +74,7 @@
       try { root.dispatchEvent(new root.CustomEvent('telvo:assist-applied', { detail })); } catch { /* ignorieren */ }
       if (options.onApplied) { try { options.onApplied(detail); } catch { /* ignorieren */ } }
     };
-    const ctl = wired ? core.createController({ mode, apiBase, getContext, botFields: bot ? () => bot.fields() : null, onBotRefresh: bot ? () => bot.reset() : null, onUnauthorized: options.onUnauthorized, onApplied: emitApplied, storage: sessionStore() }) : null;
+    const ctl = wired ? core.createController({ mode, apiBase, getContext, wakeTries: options.wakeTries ?? (options.preview ? 12 : 0), botFields: bot ? () => bot.fields() : null, onBotRefresh: bot ? () => bot.reset() : null, onUnauthorized: options.onUnauthorized, onApplied: emitApplied, storage: sessionStore() }) : null;
 
     /* --- Gerüst --- */
     const host = h('div', 'tva tva--' + mode + (options.lift ? ' tva--lift' : ''));
@@ -94,6 +94,7 @@
     modes.append(mText, mVoice);
     const body = h('div', 'tva-body');
     const notice = h('p', 'tva-notice');
+    if (wired && (options.preview || options.demo)) notice.append(h('strong', null, 'Demo – simulierte Anbieter, keine echten Daten eingeben. '));
     notice.append('KI-Assistent: Antworten können Fehler enthalten. ' + (portal ? 'Änderungen an Ihrem Entwurf werden nur nach Ihrer ausdrücklichen Bestätigung übernommen. ' : 'Bitte geben Sie keine sensiblen Daten ein. '));
     if (options.privacyUrl) { const a = h('a', 'tva-link', 'Datenschutzhinweise', { href: options.privacyUrl }); notice.append(a, '.'); }
     const voiceNote = h('p', 'tva-voicenote', null, { hidden: true });

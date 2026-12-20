@@ -2,6 +2,63 @@
 export const cfg = window.TELVO_PORTAL || {};
 const API = String(cfg.api || '').replace(/\/$/, '');
 
+/* ---------- Demo / Bearer-Sitzung ----------
+   Produktion: Cookie-Sitzung (SameSite=Lax, gleiche registrierbare Domain für Portal und API). Demo-Vorschau (config.js: demo/bearer): Portal (github.io) und API (onrender.com) sind cross-site,
+   Drittanbieter-Cookies werden von Safari/Firefox/Chrome zunehmend blockiert → Bearer-Geräte-Sitzung (POST /auth/device/login: kurzlebiges Zugriffs-Token + rotierendes Refresh-Token,
+   nur in sessionStorage dieses Tabs; kein Cookie, daher kein CSRF-Vektor). Ein fetch-Wrapper hängt das Token an alle Anfragen an die API-URL (auch Assist/Sprache) und erneuert es bei 401 einmal. */
+export const demo = cfg.demo === true;
+const bearer = cfg.bearer === true;
+const BKEY = 'telvo-bearer';
+let tok = null; try { tok = JSON.parse(sessionStorage.getItem(BKEY) || 'null'); } catch { tok = null; }
+const setTok = (t) => { tok = t; try { if (t) sessionStorage.setItem(BKEY, JSON.stringify(t)); else sessionStorage.removeItem(BKEY); } catch { /* ignorieren */ } };
+const deviceId = () => { try { let d = localStorage.getItem('telvo-device'); if (!d) { d = 'web-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('telvo-device', d); } return d; } catch { return 'web-unbekannt'; } };
+let refreshing = null;
+const nativeFetch = window.fetch.bind(window);
+async function refreshTok(api) {
+  if (!tok?.rt) return false;
+  refreshing ||= (async () => {
+    try {
+      const r = await nativeFetch(api + '/auth/token/refresh', { method: 'POST', credentials: 'omit', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ refreshToken: tok.rt }) });
+      if (!r.ok) { setTok(null); return false; }
+      const j = await r.json(); setTok({ at: j.accessToken, rt: j.refreshToken }); return true;
+    } catch { return false; } finally { setTimeout(() => { refreshing = null; }, 0); }
+  })();
+  return refreshing;
+}
+/* Kaltstart des Gratis-Hostings: Hinweis oben einblenden, solange wir auf das Backend warten. */
+let wakeEl = null;
+export function showWaking(on) {
+  if (on && !wakeEl) { wakeEl = document.createElement('div'); wakeEl.className = 'demo-wake'; wakeEl.setAttribute('role', 'status'); wakeEl.textContent = 'Das Demo-Backend wird gestartet (Gratis-Hosting, bis zu einer Minute) – bitte einen Moment Geduld …'; document.body.prepend(wakeEl); }
+  if (!on && wakeEl) { wakeEl.remove(); wakeEl = null; }
+}
+const COLD = new Set([502, 503, 504]);
+async function coldFetch(url, init) {
+  for (let i = 0; ; i++) {
+    let res = null, err = null;
+    try { res = await nativeFetch(url, init); } catch (e) { err = e; }
+    /* Kalt = Netzfehler (Gateway ohne CORS-Header) oder Gateway-5xx ohne unseren Versions-Header; echte 503 der API (ausgelastet …) tragen ihn und werden nicht wiederholt. */
+    const cold = !res || (COLD.has(res.status) && !res.headers.get('x-telvo-api-version'));
+    if (!cold) { showWaking(false); return res; }
+    if (!demo || i >= 12 || (init.signal && init.signal.aborted)) { showWaking(false); if (err) throw err; return res; }
+    showWaking(true); await new Promise((r) => setTimeout(r, 5000));
+  }
+}
+if (cfg.api && (bearer || demo)) {
+  const base = String(cfg.api).replace(/\/$/, '');
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!url.startsWith(base)) return nativeFetch(input, init);
+    const withAuth = () => { if (!bearer) return init; const hd = new Headers(init.headers || {}); if (tok?.at && !hd.has('authorization')) hd.set('authorization', 'Bearer ' + tok.at); return { ...init, credentials: 'omit', headers: hd }; };
+    let res = await coldFetch(input, withAuth());
+    if (bearer && res.status === 401 && tok?.rt && !/\/auth\/(device\/login|token\/refresh|login)/.test(url) && await refreshTok(base)) res = await coldFetch(input, withAuth());
+    return res;
+  };
+}
+if (demo) {
+  const addBanner = () => { const b = document.createElement('div'); b.className = 'demo-banner'; b.setAttribute('role', 'note'); b.innerHTML = ''; const s = document.createElement('strong'); s.textContent = 'Demo'; b.append(s, ' – simulierte Anbieter (keine echten Zahlungen, Anrufe oder Rufnummern). Bitte keine echten Daten eingeben; Testkonten werden nach wenigen Tagen gelöscht.'); document.body.prepend(b); };
+  if (document.body) addBanner(); else document.addEventListener('DOMContentLoaded', addBanner);
+}
+
 /* ---------- DOM ---------- */
 /* append() ignoriert false/null/undefined (sonst würde „false“ als Text erscheinen). */
 { const orig = Element.prototype.append; Element.prototype.append = function (...k) { return orig.apply(this, k.flat(Infinity).filter((x) => x != null && x !== false)); }; }
@@ -95,6 +152,9 @@ const FALLBACK = { 401: 'Bitte melden Sie sich an.', 403: 'Dafür fehlt Ihnen di
 const busyMsg = (data, res) => `Gerade viel los. Bitte versuchen Sie es in etwa ${waitText(data?.details?.retryAfterSec ?? res.headers.get('retry-after') ?? 5)} erneut.`;
 export async function api(method, path, { body, headers, quiet } = {}) {
   if (body !== undefined && BOT_PATHS.has(path)) body = { ...body, ...(await botFields()) };
+  const wasLogin = bearer && path === '/auth/login', wasLogout = bearer && path === '/auth/logout';
+  if (wasLogin) { path = '/auth/device/login'; body = { ...body, device: { name: 'Kundenportal (Demo)', platform: 'web', appVersion: 'demo', deviceId: deviceId() } }; }
+  if (wasLogout) path = '/auth/device/logout';
   let res;
   try {
     res = await fetch(API + path, { method, credentials: 'include', cache: 'no-store',
@@ -102,6 +162,8 @@ export async function api(method, path, { body, headers, quiet } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch { throw new ApiError(0, 'netzwerk', 'Der Server ist nicht erreichbar. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.'); }
   const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { /* kein JSON */ }
+  if (wasLogout) setTok(null);
+  if (wasLogin && res.ok && data?.accessToken) { setTok({ at: data.accessToken, rt: data.refreshToken }); data = { user: data.user, memberships: data.memberships, mfaRestricted: data.mfaRestricted, expiresAt: data.expiresAt }; }
   if (!res.ok) {
     const e = new ApiError(res.status, data?.error || 'fehler', data?.message || FALLBACK[res.status] || FALLBACK.default, data?.details);
     if (res.status === 503 && data?.error === 'ausgelastet') e.message = busyMsg(data, res);

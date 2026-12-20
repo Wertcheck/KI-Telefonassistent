@@ -270,3 +270,8 @@ input[type=file]::file-selector-button{min-height:36px;margin-right:.8rem;paddin
   .calls td.calls__act{text-align:right}
 }
 .callbox{display:grid;gap:.2rem}
+
+/* Demo-Hinweise (nur mit config.js demo:true) */
+.demo-banner{position:sticky;top:0;z-index:80;padding:.35rem .75rem;background:#1b1b1b;color:#FFE9A8;font-size:.78rem;line-height:1.3;text-align:center;border-bottom:2px solid #FFC83D}
+.demo-banner strong{color:#fff}
+.demo-wake{position:sticky;top:0;z-index:81;padding:.5rem .75rem;background:#FFF4D6;color:#3a2e00;font-size:.85rem;text-align:center;border-bottom:1px solid #FFC83D}

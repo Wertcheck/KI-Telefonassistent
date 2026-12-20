@@ -23,9 +23,13 @@ export function loadConfig(env = process.env) {
   // N2: Nur eindeutige Werte. Abweichende Schreibweisen (Production, prod, …) würden sonst stillschweigend wie „nicht Produktion“ behandelt und Schutzschalter aushebeln.
   if (env.NODE_ENV !== undefined && env.NODE_ENV !== '' && !['production', 'development', 'test'].includes(env.NODE_ENV)) throw new Error('NODE_ENV muss „production“, „development“ oder „test“ sein (oder leer).');
   const production = env.NODE_ENV === 'production';
-  const provider = env.TELVO_PROVIDER || (production ? '' : 'mock');
+  /** Demo-Profil (TELVO_ENV=demo): öffentlich erreichbare Vorschau mit simulierten Anbietern. Läuft als gehärtetes Produktionsprofil (NODE_ENV=production: Secure-Cookies, HSTS, starke Geheimnisse, Origin-Pflicht, Bot-Schutz),
+      erlaubt aber ausschließlich Sandbox/Fake-Treiber und verweigert den Start, sobald ein echter Anbieter-Zugang konfiguriert ist (demoGuard am Dateiende). */
+  const demo = env.TELVO_ENV === 'demo';
+  if (demo && !production) throw new Error('TELVO_ENV=demo verlangt NODE_ENV=production (gehärtetes Profil).');
+  const provider = env.TELVO_PROVIDER || (production && !demo ? '' : 'mock');
   if (!['mock', 'sipgate'].includes(provider)) throw new Error('TELVO_PROVIDER muss „mock“ oder „sipgate“ sein.');
-  if (production && provider === 'mock' && env.TELVO_ALLOW_MOCK_IN_PRODUCTION !== '1')
+  if (production && !demo && provider === 'mock' && env.TELVO_ALLOW_MOCK_IN_PRODUCTION !== '1')
     throw new Error('Mock-Provider ist in Produktion nicht erlaubt (TELVO_ALLOW_MOCK_IN_PRODUCTION=1 nur bewusst setzen).');
 
   const hashSecret = env.TELVO_HASH_SECRET || '';
@@ -38,7 +42,7 @@ export function loadConfig(env = process.env) {
 
   const cfg = {
     port: int(env.PORT, 8787, 1, 65535),
-    production,
+    production, demo,
     provider,
     mock: provider === 'mock',
     origins,
@@ -69,7 +73,7 @@ export function loadConfig(env = process.env) {
       healthPath: env.SIPGATE_HEALTH_PATH || '',   // Pfad der Erreichbarkeitsprüfung; bewusst ohne Vorgabe (keine erfundene API)
     },
   };
-  cfg.env = ['local', 'test', 'staging', 'production'].includes(env.TELVO_ENV) ? env.TELVO_ENV : (production ? 'production' : 'local');
+  cfg.env = ['local', 'test', 'staging', 'production', 'demo'].includes(env.TELVO_ENV) ? env.TELVO_ENV : (production ? 'production' : 'local');
   if (cfg.env === 'production' && !production) throw new Error('TELVO_ENV=production verlangt NODE_ENV=production.');
   /** Datenbank (PostgreSQL, Laufzeitrolle telvo_app). Ohne Angabe läuft nur der Rückruf-Dienst im Speicher; Voice bleibt aus. */
   cfg.db = { url: env.TELVO_DATABASE_URL || '', configured: Boolean(env.TELVO_DATABASE_URL), statementTimeoutMs: int(env.TELVO_DB_STATEMENT_TIMEOUT_MS, 5000, 100, 60000), poolMax: int(env.TELVO_DB_POOL_MAX, 10, 1, 100) };
@@ -95,8 +99,8 @@ export function loadConfig(env = process.env) {
     },
   };
   /** Telvo Assist (Produkt-/Einrichtungsassistent, Text). Eigene Freigabe/Modellvariable; gemeinsamer OPENAI_API_KEY (docs/telvo-assist.md). */
-  cfg.assist = assistConfig(env, { production, voice: cfg.voice });
-  cfg.assist.voice = assistVoiceConfig(env, { production, assist: cfg.assist, voice: cfg.voice });   // Sprachmodus von Assist (eigene Grenzen)
+  cfg.assist = assistConfig(env, { production: production && !demo, voice: cfg.voice });   // Demo: fake erlaubt (Echt-Zugänge verbietet demoGuard)
+  cfg.assist.voice = assistVoiceConfig(env, { production: production && !demo, assist: cfg.assist, voice: cfg.voice });   // Sprachmodus von Assist (eigene Grenzen)
   /** Konto-/Portal-API. Zahlungstreiber: none (Standard) oder mock (nur Test, nie in Produktion). Mailtreiber: outbox (nur Datenbank-Ausgang, kein Versand). */
   cfg.paymentDriver = env.TELVO_PAYMENT_DRIVER || 'none';
   if (!['none', 'mock', 'sandbox', 'checkout'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“, „mock“, „sandbox“ oder „checkout“ sein.');
@@ -118,7 +122,7 @@ export function loadConfig(env = process.env) {
     cfg.payment.eventKey = cfg.payment.webhookSecret.length >= 32 ? createHmac('sha256', cfg.payment.webhookSecret).update('telvo-payment-event-key-v1').digest('hex') : randomBytes(32).toString('hex');   // nur außerhalb der Produktion
   }                           // Betreiber-Worker setzt den Betreibernachweis automatisch (Standard AUS)
   if (cfg.paymentDriver === 'sandbox') {   // Sandbox: nie Produktion; eigenes, nur im Prozess bekanntes Geheimnis, wenn keines gesetzt ist
-    if (production) throw new Error('Zahlungstreiber „sandbox“ ist in Produktion nicht erlaubt.');
+    if (production && !demo) throw new Error('Zahlungstreiber „sandbox“ ist in Produktion nicht erlaubt.');
     if (cfg.payment.webhookSecret.length < 32) cfg.payment.webhookSecret = randomBytes(32).toString('hex');
   }
   cfg.mailDriver = env.TELVO_MAIL_DRIVER || 'outbox';
@@ -144,7 +148,7 @@ export function loadConfig(env = process.env) {
   cfg.dataKeys = dataKeys(env);        // aktuell + vorherige (Entschlüsselung während einer Rotation)
   cfg.hashSecretPrev = (env.TELVO_HASH_SECRET_PREV || '').split(',').map((s) => s.trim()).filter((s) => s.length >= 32);   // frühere Geheimnisse: alte Abmeldelinks bleiben gültig
   cfg.accountLimitScale = int(env.TELVO_ACCOUNT_LIMIT_SCALE, 1, 1, 1000);
-  if (cfg.accountLimitScale !== 1 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test erlaubt.');   // nur für Tests erhöhen
+  if (cfg.accountLimitScale !== 1 && !['local', 'test', 'demo'].includes(cfg.env)) throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test/demo erlaubt.');   // nur für Tests erhöhen
   cfg.accountMinMs = int(env.TELVO_ACCOUNT_MIN_MS, 600, 0, 5000);   // N1: Mindestantwortzeit für Registrierung/Passwort-Reset/Erneut-senden
   if (cfg.accountMinMs !== 600 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_MIN_MS ist nur in local/test änderbar.');
   cfg.db.operatorUrl = env.TELVO_OPERATOR_DATABASE_URL || '';   // Rolle telvo_operator, nur für scripts/operator.mjs bzw. lokale Dev-Endpunkte
@@ -160,7 +164,7 @@ export function loadConfig(env = process.env) {
   /** H1: Die Sitzung ist ein SameSite=Lax-Cookie. Das funktioniert (und ist CSRF-seitig sicher) nur, wenn Portal und API zur selben registrierbaren Domain
       gehören (portal.telvo.de ↔ api.telvo.de). In Produktion wird das beim Start erzwungen; TELVO_API_PUBLIC_URL ist dort Pflicht. */
   cfg.apiPublicUrl = env.TELVO_API_PUBLIC_URL || '';
-  if (cfg.accounts.enabled && production) {
+  if (cfg.accounts.enabled && production && !demo) {   // Demo: Pages-Origin und Render-API sind bewusst cross-site → Bearer-Geräte-Sitzung statt Cookie (docs/online-vorschau.md)
     if (!cfg.apiPublicUrl) throw new Error('TELVO_API_PUBLIC_URL fehlt (z. B. https://api.telvo.de).');
     const bad = sameSiteProblems(cfg.apiPublicUrl, [cfg.portalBase, ...origins]);
     if (bad.length) throw new Error('Portal/API nicht same-site oder ohne HTTPS: ' + bad.join(', '));
@@ -168,13 +172,13 @@ export function loadConfig(env = process.env) {
   // Telefonie (Einrichtung): none | sandbox | sipgate (vorbereitet) | test-live (nur Test)
   const telDriver = env.TELVO_TELEPHONY_DRIVER || 'none';
   if (!['none', 'sandbox', 'sipgate', 'test-live'].includes(telDriver)) throw new Error('TELVO_TELEPHONY_DRIVER muss none, sandbox oder sipgate sein.');
-  if (production && telDriver === 'sandbox' && env.TELVO_ALLOW_TELEPHONY_SANDBOX_IN_PRODUCTION !== '1') throw new Error('Der Telefonie-Sandbox-Treiber ist in Produktion nicht erlaubt (Ausnahme nur bewusst mit TELVO_ALLOW_TELEPHONY_SANDBOX_IN_PRODUCTION=1).');
+  if (production && !demo && telDriver === 'sandbox' && env.TELVO_ALLOW_TELEPHONY_SANDBOX_IN_PRODUCTION !== '1') throw new Error('Der Telefonie-Sandbox-Treiber ist in Produktion nicht erlaubt (Ausnahme nur bewusst mit TELVO_ALLOW_TELEPHONY_SANDBOX_IN_PRODUCTION=1).');
   if (production && telDriver === 'test-live') throw new Error('Der Telefonie-Testtreiber ist in Produktion nicht erlaubt.');
   if (production && telDriver === 'sipgate' && env.TELVO_TELEPHONY_LIVE_APPROVED !== '1') throw new Error('Echter Telefonieanbieter in Produktion nur mit TELVO_TELEPHONY_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
   const SANDBOX_MODES = ['ok', 'provider_timeout', 'number_busy', 'routing_unreachable'];
   const sandboxMode = env.TELVO_TELEPHONY_SANDBOX_MODE || 'ok';
   if (!SANDBOX_MODES.includes(sandboxMode)) throw new Error('TELVO_TELEPHONY_SANDBOX_MODE muss ' + SANDBOX_MODES.join(', ') + ' sein.');
-  if (production && sandboxMode !== 'ok') throw new Error('TELVO_TELEPHONY_SANDBOX_MODE ist nur außerhalb der Produktion erlaubt.');
+  if (production && !demo && sandboxMode !== 'ok') throw new Error('TELVO_TELEPHONY_SANDBOX_MODE ist nur außerhalb der Produktion erlaubt.');
   const telWebhookSecret = env.TELVO_TELEPHONY_WEBHOOK_SECRET || '';
   if (telWebhookSecret && telWebhookSecret.length < 32) throw new Error('TELVO_TELEPHONY_WEBHOOK_SECRET braucht mindestens 32 Zeichen.');
   cfg.telephony = { driver: telDriver, routingConfirmed: env.TELVO_TELEPHONY_ROUTING_CONFIRMED === '1', sandboxMode, webhookSecret: telWebhookSecret };
@@ -194,6 +198,8 @@ export function loadConfig(env = process.env) {
   if (devOn && production) throw new Error('Dev-Endpunkte (TELVO_DEV_OUTBOX/TELVO_DEV_OPERATOR) sind mit NODE_ENV=production nicht erlaubt.');
   cfg.host = env.TELVO_HOST || (devOn ? '127.0.0.1' : '');
   if (devOn && !['127.0.0.1', '::1', 'localhost'].includes(cfg.host)) throw new Error('Dev-Endpunkte verlangen die Bindung an localhost (TELVO_HOST=127.0.0.1).');
+  if (demo) demoGuard(cfg, env);
+  cfg.demoRetentionDays = demo ? int(env.TELVO_DEMO_RETENTION_DAYS, 7, 1, 60) : 0;   // Demo-Mandanten älter als N Tage entfernt scripts/render-bootstrap.mjs (cleanup)
   validateSecrets(cfg, env);   // Produktion: schwache/fehlende/wiederverwendete Geheimnisse verweigern den Start
   return cfg;
 }
@@ -210,4 +216,22 @@ export function sameSiteProblems(apiUrl, others) {
   if (api.protocol !== 'https:') out.push(apiUrl);
   for (const o of others) { try { const u = new URL(o); if (u.protocol !== 'https:' || registrableDomain(u.hostname) !== registrableDomain(api.hostname)) out.push(o); } catch { out.push(String(o)); } }
   return out;
+}
+
+/** Demo-Startschutz: kein echter Anbieter, kein Mailversand, keine Betreiber-/Dev-Funktionen, keine Echt-Schlüssel. Meldungen nennen nur Variablennamen, nie Werte. */
+export function demoGuard(cfg, env) {
+  const bad = [];
+  for (const k of ['OPENAI_API_KEY', 'OPENAI_WEBHOOK_SECRET', 'OPENAI_BASE_URL', 'OPENAI_ASSIST_MODEL', 'SIPGATE_TOKEN', 'SIPGATE_API_BASE', 'SIPGATE_FLOW_ID', 'TELVO_PAYMENT_API_KEY', 'TELVO_PAYMENT_CHECKOUT_URL', 'TELVO_SMTP_HOST', 'TELVO_SMTP_PASS', 'TELVO_TURNSTILE_SECRET'])
+    if (env[k]) bad.push(k + ' darf im Demo-Profil nicht gesetzt sein');
+  if (cfg.provider !== 'mock') bad.push('TELVO_PROVIDER muss mock sein');
+  if (cfg.assist.provider === 'openai') bad.push('TELVO_ASSIST_PROVIDER darf nicht openai sein (fake oder none)');
+  if (cfg.assist.voice?.provider === 'openai') bad.push('Assist-Sprachtreiber darf nicht openai sein');
+  if (!['none', 'sandbox'].includes(cfg.paymentDriver)) bad.push('TELVO_PAYMENT_DRIVER nur sandbox (oder none)');
+  if (cfg.payment.autoVerify) bad.push('TELVO_PAYMENT_AUTOVERIFY ist im Demo-Profil nicht erlaubt');
+  if (!['none', 'sandbox'].includes(cfg.telephony.driver)) bad.push('TELVO_TELEPHONY_DRIVER nur sandbox (oder none)');
+  if (cfg.mailDriver !== 'outbox') bad.push('TELVO_MAIL_DRIVER nur outbox (kein Mailversand)');
+  if (cfg.devOperator || cfg.devOutbox) bad.push('Dev-Endpunkte sind im Demo-Profil nicht erlaubt');
+  if (cfg.db.operatorUrl) bad.push('TELVO_OPERATOR_DATABASE_URL darf im Demo-Profil nicht gesetzt sein (keine Betreiberfunktionen)');
+  if (!cfg.origins.length || cfg.origins.some((o) => !/^(https:\/\/[^/*:]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(o))) bad.push('TELVO_ALLOWED_ORIGINS: nur konkrete https-Origins');
+  if (bad.length) throw new Error('Demo-Startschutz: ' + bad.join('; '));
 }

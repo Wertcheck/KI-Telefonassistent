@@ -31,7 +31,7 @@ function assistArea() {
 function assistSync(path) {
   const ok = !!(state.me && !state.me.mfaRestricted && !PUBLIC.has(path) && path !== 'mfa' && path !== 'invite' && window.TelvoAssist?.mount);
   if (!ok) { if (assist) { assist.destroy(); assist = null; } return; }
-  if (!assist) assist = window.TelvoAssist.mount({ mode: 'portal', apiBase: window.TELVO_PORTAL.api, getContext: () => ({ area: assistArea(), tenantId: state.tenantId }), isDirty: () => state.dirty, onUnauthorized: () => hooks.onSessionLost() });
+  if (!assist) assist = window.TelvoAssist.mount({ mode: 'portal', demo: window.TELVO_PORTAL.demo === true, wakeTries: window.TELVO_PORTAL.demo === true ? 12 : 0, apiBase: window.TELVO_PORTAL.api, getContext: () => ({ area: assistArea(), tenantId: state.tenantId }), isDirty: () => state.dirty, onUnauthorized: () => hooks.onSessionLost() });
   else assist.refresh();
 }
 /* Übernahme eines Assist-Vorschlags: Editor neu laden, damit Entwurf/Revision konsistent sind (keine eigene Schreiblogik). */

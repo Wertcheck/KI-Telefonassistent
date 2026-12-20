@@ -252,7 +252,8 @@
   const portalTarget = (token) => { const u = new URL(cfg.portalUrl, location.href); u.hash = '#/register?handover=' + encodeURIComponent(token); return u.href; };
   /* Bot-Schutz wie im Portal: botcheck vorab laden; bei aktivem Modus Token + leeres Honeypot-Feld senden und die Mindestwartezeit einhalten. */
   let bot = null;
-  const warmBot = () => { if (!cfg.apiUrl) return null; if (!bot || Date.now() - bot.at > 3600e3) { const at = Date.now(); bot = { at, p: fetch(cfg.apiUrl + '/botcheck', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) }; } return bot; };
+  const warmBot = () => { if (!cfg.apiUrl) return null; if (!bot || Date.now() - bot.at > 3600e3) { const at = Date.now(); bot = { at, p: (async () => { for (let i = 0; i < 12; i++) { try { const r = await fetch(cfg.apiUrl + '/botcheck', { cache: 'no-store' }); if (r.ok) return await r.json(); if (![502, 503, 504].includes(r.status)) return null; } catch (_) { /* Kaltstart des Gratis-Hostings (Vorschau): wiederholen */ } if (cfg.preview && !bot.waiting) { bot.waiting = true; if (waitHint) waitHint(); } await new Promise((x) => setTimeout(x, 5000)); } return null; })() }; } return bot; };
+  let waitHint = null;
   const botFields = async () => { const b = warmBot(); const j = b && await b.p; if (!j || !j.mode) return {}; const wait = b.at + (j.minDelayMs || 2000) + 150 - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); return { bt: j.token, website: '' }; };
   const HANDOVER_ERR = { 413: 'Ihre Angaben sind zu umfangreich. Bitte kürzen Sie lange Texte.', 429: 'Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.', 503: 'Der Server ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.' };
   const handover = async () => {
@@ -261,9 +262,18 @@
     if (Object.keys(all).length) { say('Es fehlen noch Angaben. Bitte gehen Sie mit „Zurück“ zu den markierten Feldern.', 'error'); return; }
     if (!cfg.apiUrl || !cfg.portalUrl) { say(`${cfg.preview ? 'Portal und Server sind in dieser Vorschau nicht angeschlossen' : 'Portal und Server sind derzeit nicht angeschlossen'} – Ihre Angaben bleiben in diesem Browser gespeichert.`, 'info'); return; }
     const btn = $('[data-handover]'); btn.disabled = true; say('Ihre Angaben werden übergeben …', 'info');
+    waitHint = () => say('Das Demo-Backend wird gestartet (Gratis-Hosting, bis zu einer Minute). Ihre Angaben werden danach automatisch übergeben …', 'info');
+    if (bot && bot.waiting) waitHint();
     try {
       let r;
-      try { r = await fetch(cfg.apiUrl + '/onboarding/handover', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ model: read(), ...(await botFields()) }) }); }
+      try {
+        const body = JSON.stringify({ model: read(), ...(await botFields()) });
+        for (let i = 0; ; i++) {   // Vorschau: Kaltstart des Gratis-Hostings überbrücken (Netzfehler/502–504 wiederholen)
+          try { r = await fetch(cfg.apiUrl + '/onboarding/handover', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body }); if (![502, 503, 504].includes(r.status) || !cfg.preview || i >= 10) break; }
+          catch (err) { if (!cfg.preview || i >= 10) throw err; }
+          if (waitHint) waitHint(); await new Promise((x) => setTimeout(x, 5000));
+        }
+      }
       catch (_) { throw { msg: 'Der Server ist nicht erreichbar. Ihre Angaben bleiben in diesem Browser gespeichert. Bitte versuchen Sie es später erneut.' }; }
       let j = null; try { j = await r.json(); } catch (_) { /* kein JSON */ }
       if (r.status === 201 && j && j.token) { changed(); say('Übergabe erfolgreich. Sie werden zur Registrierung weitergeleitet …', 'ok'); location.assign(portalTarget(j.token)); return; }

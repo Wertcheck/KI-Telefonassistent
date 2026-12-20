@@ -36,6 +36,7 @@
   /* ---------- Texte ---------- */
   const T = {
     offline: 'Keine Verbindung. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.',
+    waking: 'Das Demo-Backend wird gestartet (Gratis-Hosting, das dauert bis zu einer Minute) – der Assistent meldet sich gleich automatisch.',
     unreachable: 'Telvo Assist ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.',
     notWired: 'Telvo Assist ist hier nicht angeschlossen.',
     disabled: 'Telvo Assist ist vorübergehend abgeschaltet. Bitte versuchen Sie es später erneut oder wenden Sie sich an den Support.',
@@ -232,7 +233,18 @@
       subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
       async refreshStatus() {
         try {
-          const st = await client.status(); s.status = st; s.simulated = !!st.simulated;
+          let st;
+          /* Kaltstart des Gratis-Hostings (Demo/Vorschau): Netz-/Gateway-Fehler bis zu opts.wakeTries Mal im 6-s-Takt wiederholen und dabei verständlich anzeigen. */
+          for (let i = 0; ; i++) {
+            try { st = await client.status(); break; }
+            catch (e) {
+              const info = e && e.info; const cold = info && (info.kind === 'offline' || info.code === 'netzwerk') && !e.aborted;
+              if (!cold || i >= (opts.wakeTries || 0)) throw e;
+              s.phase = 'offline'; s.unavailable = { state: 'offline', text: T.waking }; emit();
+              await new Promise((r) => setTimeout(r, opts.wakeDelayMs || 6000));
+            }
+          }
+          s.status = st; s.status = st; s.simulated = !!st.simulated;
           s.voice = { available: !!(st.voice && st.voice.available === true), message: (st.voice && st.voice.message) || null, simulated: !!(st.voice && st.voice.simulated) };
           if (!st.available) {
             const txt = { deaktiviert: T.disabled, nicht_konfiguriert: T.notConfigured, nicht_freigegeben: T.notReleased }[st.state] || T.unreachable;

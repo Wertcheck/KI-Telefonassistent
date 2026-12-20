@@ -54,8 +54,9 @@ export function register(handoverParam = '') {
     chk(company, company.input.value.trim() ? '' : 'Bitte geben Sie Ihre Firma an.');
     termsErr.textContent = terms.checked ? '' : 'Bitte stimmen Sie den AGB und der Datenschutzerklärung zu.'; if (!terms.checked) bad = true;
     if (bad) { f.querySelector('[aria-invalid="true"], #terms')?.focus(); return; }
+    let regRes = null;
     try {
-      await post('/auth/register', { email: email.input.value.trim(), password: pw.input.value, name: name.input.value.trim(), company: company.input.value.trim(), acceptTerms: true, marketingConsent: mk.checked, ...(handover ? { handover } : draft ? { draft } : {}) });
+      regRes = await post('/auth/register', { email: email.input.value.trim(), password: pw.input.value, name: name.input.value.trim(), company: company.input.value.trim(), acceptTerms: true, marketingConsent: mk.checked, ...(handover ? { handover } : draft ? { draft } : {}) });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422 && e.details?.fields) {
         const fl = e.details.fields; let first = null;
@@ -68,6 +69,7 @@ export function register(handoverParam = '') {
     }
     if (draft || handover) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignorieren */ } }   // erst nach 202
     handoverToken = '';
+    if (regRes && regRes.demo) { toast('Demo: Es wird keine E-Mail versendet – Ihr Konto ist sofort aktiv. Bitte melden Sie sich jetzt an.'); go('#/login'); return; }
     pendingEmail = email.input.value.trim(); go('#/check-email');
   }, { extra: [strength, termsRow, mkRow] });
   return layout('Konto anlegen', 'Telvo Kundenportal: Richten Sie Ihren Telefonassistenten ein und verwalten Sie ihn.',

@@ -3,7 +3,8 @@ name: Preview (nicht produktiv)
 # Manuelle Vorschau der Website auf GitHub Pages. Läuft NIE automatisch (kein push/pull_request-Trigger).
 # Das Ergebnis ist eine Entwicklungs-/Vorschauversion: Banner auf jeder Seite, noindex, Rechtstexte ungeprüft.
 # Es ist NICHT die Produktion: telvo.de ist an dieses Repository nicht angeschlossen (kein DNS, kein CNAME).
-# Das Kundenportal und die API sind nicht Teil der Vorschau (kein Backend-Hosting freigegeben).
+# Website unter /<repo>/ UND Kundenportal unter /<repo>/portal/ (statisch). Das Backend (Node-API + PostgreSQL, Demo-Profil mit Sandbox-/Fake-Anbietern) läuft getrennt auf Render
+# (render.yaml, Anleitung docs/online-vorschau.md). Die API-Adresse kommt aus der Repository-Variable PREVIEW_API_URL (Settings → Secrets and variables → Actions → Variables).
 on:
   workflow_dispatch:
 
@@ -29,17 +30,28 @@ jobs:
       - run: npm ci
       - name: Tests (ohne Datenbank)
         run: node --test server/test/*.test.mjs
-      - name: Build (Vorschau-Modus)
-        run: npm run build
+      - name: Build Website + Portal (Vorschau-Modus, Demo-Backend)
+        run: |
+          npm run build
+          node scripts/build-portal.mjs
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
           TELVO_PREVIEW: "1"
+          TELVO_DEMO: "1"
+          TELVO_API_URL: ${{ vars.PREVIEW_API_URL || 'https://telvo-preview-api.onrender.com/api/v1' }}
+          TELVO_PORTAL_URL: ${{ steps.pages.outputs.base_url }}/portal/
       - name: Vorschau-Schutz prüfen (Banner, noindex, kein Canonical)
         run: |
           grep -q 'name="robots" content="noindex' dist/index.html
           grep -qi 'Vorschau' dist/index.html
           ! grep -q 'rel="canonical"' dist/index.html
           grep -q '^Disallow: /' dist/robots.txt
+          grep -q 'name="robots" content="noindex' dist/portal/index.html
+          grep -q '"demo":true,"bearer":true' dist/portal/config.js
+          grep -q 'https://' dist/portal/config.js
+          grep -q 'portal/#/login' dist/index.html
+      - name: Zugangsdaten-Schutz (keine Schlüssel im Artefakt)
+        run: "! grep -rEl '(sk-[A-Za-z0-9]{20,}|OPENAI_API_KEY|TELVO_DEMO_MASTER_SECRET|postgres://)' dist"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

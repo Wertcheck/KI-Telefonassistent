@@ -108,6 +108,10 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       const model = initialModel(draft, { email, name: cleanName(name), company: cleanName(company).slice(0, 200) || '' });
       const ids = await db.withUser(user.id, async (c) => (await c.query('SELECT * FROM register_account($1,$2,$3)', [user.id, model.unternehmen.name || company || email, JSON.stringify(model)])).rows[0]);
       await audit.log({ tenantId: ids.tenant_id, actor: `user:${user.id}`, action: 'konto.registriert', detail: { termsVersion: TERMS_VERSION } });
+      if (config.demo) {   // Demo (TELVO_ENV=demo): kein Postfach, kein Mailversand → Konto sofort bestätigt (nur Testdaten; docs/online-vorschau.md)
+        await db.system((c) => c.query('UPDATE users SET email_verified_at = now() WHERE id = $1', [user.id]));
+        return { ok: true, autoVerified: true };
+      }
       const token = await issueEmailToken(user.id, 'verify', 24);
       await notify.send({ template: 'verify_email', to: email, userId: user.id, tenantId: ids.tenant_id, data: { name: cleanName(name), link: notify.links.verify(token) } });
       if (marketingConsent === true) await notify.requestMarketingConsent(email, { source: 'registrierung', textVersion: TERMS_VERSION });

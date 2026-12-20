@@ -17,4 +17,12 @@ for (const f of ['assist-core.js', 'assist-widget.js', 'assist-widget.css']) awa
 if (existsSync(path.join(root, 'src/assist/assist-voice.js'))) await cp(path.join(root, 'src/assist/assist-voice.js'), path.join(out, 'assist-voice.js'));
 { const idx = path.join(out, 'index.html'); const html = await readFile(idx, 'utf8'); await writeFile(idx, html.replace('<!--ASSIST-VOICE-->', existsSync(path.join(out, 'assist-voice.js')) ? '<script src="assist-voice.js"></script>' : '')); }
 await cp(path.join(root, 'public/fonts'), path.join(out, 'fonts'), { recursive: true });
+/* config.js aus der Umgebung: TELVO_API_URL (https:// oder http://localhost) überschreibt die API-Adresse; TELVO_DEMO=1 aktiviert Demo-Banner, Kaltstart-Wiederholung und die Bearer-Geräte-Sitzung
+   (Portal und API liegen in der Demo auf verschiedenen Sites; siehe docs/online-vorschau.md). Ohne Variablen bleibt portal/config.js unverändert (Produktion/lokal). */
+if (process.env.TELVO_API_URL) {
+  const api = process.env.TELVO_API_URL.replace(/\/+$/, ''); let u; try { u = new URL(api); } catch { throw new Error('TELVO_API_URL ist keine gültige URL.'); }
+  if (!(u.protocol === 'https:' || (u.protocol === 'http:' && /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i.test(u.hostname)))) throw new Error('TELVO_API_URL: nur https:// (oder http://localhost).');
+  const demo = process.env.TELVO_DEMO === '1';
+  await writeFile(path.join(out, 'config.js'), '/* Erzeugt von scripts/build-portal.mjs */\nwindow.TELVO_PORTAL = ' + JSON.stringify({ api, ...(demo ? { demo: true, bearer: true } : {}) }) + ';\n');
+}
 console.log('Portal gebaut →', path.relative(root, out));

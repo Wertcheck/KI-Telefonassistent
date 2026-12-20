@@ -8019,6 +8019,10 @@
           },
           "deprecations": {
             "type": "array"
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "true im Demo-Profil (TELVO_ENV=demo): simulierte Anbieter, Konten sofort bestätigt, Bearer-Anmeldung empfohlen (docs/online-vorschau.md)."
           }
         },
         "required": [

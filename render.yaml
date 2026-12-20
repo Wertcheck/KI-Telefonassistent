@@ -1,0 +1,68 @@
+# Render-Blueprint für die ONLINE-DEMO der Telvo-Vorschau (nicht produktiv, nur Testdaten, nur Sandbox-/Fake-Anbieter).
+# Anleitung: docs/online-vorschau.md. Backend = Node-API + PostgreSQL; Website und Portal liegen statisch auf GitHub Pages.
+# Alle Geheimnisse entstehen aus EINEM von Render erzeugten Wert (TELVO_DEMO_MASTER_SECRET), siehe scripts/render-bootstrap.mjs.
+# Es gibt hier bewusst KEINE Zugangsdaten für echte Anbieter (OpenAI, Zahlung, Telefonie, Mail): TELVO_ENV=demo verweigert den Start, wenn welche gesetzt sind.
+services:
+  - type: web
+    name: telvo-preview-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: claude/telvo-website-redesign-ws2pls
+    autoDeployTrigger: commit
+    healthCheckPath: /healthz
+    buildCommand: npm ci --omit=dev
+    startCommand: node scripts/render-bootstrap.mjs --start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TELVO_ENV
+        value: demo
+      - key: DATABASE_URL
+        fromDatabase:
+          name: telvo-preview-db
+          property: connectionString
+      - key: TELVO_DEMO_MASTER_SECRET
+        generateValue: true
+      # Browser-Origin der Vorschau (nur die Origin, ohne Pfad). Bei einem anderen GitHub-Konto anpassen.
+      - key: TELVO_ALLOWED_ORIGINS
+        value: https://wertcheck.github.io
+      - key: TELVO_TRUST_PROXY_HOPS
+        value: "1"
+      - key: TELVO_ACCOUNT_LIMIT_SCALE   # Render-Proxy: viele Besucher teilen sich ggf. eine Absenderadresse → Kontolimits großzügiger (nur im Demo-Profil erlaubt)
+        value: "5"
+      - key: TELVO_BOTCHECK
+        value: basic
+      # Sandbox-/Fake-Treiber (alles Echte ist im Demo-Profil verboten)
+      - key: TELVO_PAYMENT_DRIVER
+        value: sandbox
+      - key: TELVO_TELEPHONY_DRIVER
+        value: sandbox
+      - key: TELVO_ASSIST_PROVIDER
+        value: fake
+      - key: TELVO_MAIL_DRIVER
+        value: outbox
+      - key: TELVO_PROVISIONING_WORKER
+        value: "1"
+      # kleine Kontingente für Telvo Assist und Aufbewahrung der Testdaten
+      - key: TELVO_ASSIST_PUBLIC_PER_MIN
+        value: "6"
+      - key: TELVO_ASSIST_PUBLIC_DAY_NET
+        value: "30"
+      - key: TELVO_ASSIST_PUBLIC_DAY_GLOBAL
+        value: "300"
+      - key: TELVO_ASSIST_USER_DAY
+        value: "40"
+      - key: TELVO_ASSIST_TENANT_DAY
+        value: "80"
+      - key: TELVO_DEMO_RETENTION_DAYS
+        value: "7"
+
+databases:
+  - name: telvo-preview-db
+    plan: free
+    region: frankfurt
+    databaseName: telvo
+    user: telvo_render_admin

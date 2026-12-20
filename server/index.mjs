@@ -37,4 +37,9 @@ if (config.voice.configured) {
 for (const i of (await import('./integrations.mjs')).integrationReport(config)) logger.info('integration', i);
 const app = createApp({ config, provider, logger, voice, api });
 app.server.listen(config.port, config.host || undefined, () => logger.info('server.start', { port: config.port, provider: provider.name, mode: config.mock ? 'simulation' : 'live' }));
+if (config.demo && process.env.TELVO_DEMO_CLEANUP === '1') {   // Demo: alte Testmandanten regelmäßig entfernen (Kindprozess mit eigener Verbindung; der Server selbst hat keine Löschrechte)
+  const { spawn } = await import('node:child_process');
+  const run = () => { const c = spawn(process.execPath, ['scripts/render-bootstrap.mjs', 'cleanup'], { stdio: 'inherit', cwd: new URL('..', import.meta.url) }); c.on('error', (e) => logger.error('demo.cleanup', { message: e.message })); };
+  setInterval(run, 6 * 3600e3).unref();
+}
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { app.close(); if (voice) await voice.shutdown(); if (db) await db.close(); process.exit(0); });

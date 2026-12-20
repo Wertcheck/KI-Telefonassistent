@@ -69,3 +69,8 @@ Nichts davon implementiert. Beschlossen (CTO): PostgreSQL lokal und produktiv, `
 
 ## Nachtrag 2026-12-19: Beispiel-Telefonate
 Skripte, Pipeline (`scripts/audio-build.mjs`) und Website-Player sind umgesetzt; die echten Audiodateien sind noch nicht produziert (kein lokaler Schlüssel in der Cloud-Sitzung). Details: `docs/entwicklungsstand.md`.
+
+## Nachtrag 2026-12-20: Online-Vorschau mit Backend (Demo)
+- Neu (nicht committet bis Freigabe): `render.yaml` (Blueprint Web-Service + Postgres, Frankfurt, Free), `scripts/render-bootstrap.mjs` (Rollen, Migrationen, Aufräumen, Start), Demo-Profil `TELVO_ENV=demo` (`server/config.mjs`: Sandbox/Fake erlaubt, Startschutz gegen echte Zugänge), Demo-Registrierung ohne Mailversand, Bearer-Geräte-Sitzung im Portal (cross-site Pages ↔ Render), Kaltstart-Wartehinweise (Portal, Widget, Wizard), `preview.yml` baut Website + Portal (`vars.PREVIEW_API_URL`).
+- Anleitung/Entscheidungen/Grenzen: `docs/online-vorschau.md`. Tests: `server/test/demo.test.mjs`; Browser-QA: `scripts/qa-online-demo.mjs`, `scripts/qa-online-coldstart.mjs`.
+- Offen: erster echter Render-Deploy (Rollenrechte des Render-DB-Benutzers, TLS intern, Client-IP hinter Proxy), Safari/Firefox ungeprüft; Free-Postgres läuft nach 30 Tagen ab.

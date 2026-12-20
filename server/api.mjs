@@ -139,7 +139,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       // ── öffentlich ──
       if (r === '/openapi.json' && method === 'GET') { send(req, res, 200, openapi); return true; }
       if (r === '/meta' && method === 'GET') {   // ohne Anmeldung: Version, Mindest-App-Version, Funktionsstand, Server-Zeit (Uhr-Abgleich)
-        send(req, res, 200, { apiVersion: API_VERSION, serverTime: new Date().toISOString(),
+        send(req, res, 200, { demo: Boolean(config.demo), apiVersion: API_VERSION, serverTime: new Date().toISOString(),
           minClientVersion: { ios: config.platform?.minClientVersion?.ios || null, android: config.platform?.minClientVersion?.android || null },
           auth: { accessTokenMinutes: DEVICE.accessMin, refreshTokenDays: DEVICE.refreshDays, tokenPrefixes: { access: DEVICE.atPrefix, refresh: DEVICE.rtPrefix } },
           capabilities: ['device_sessions', 'etag', 'sync_changes', 'idempotency_key', 'push_registration'],
@@ -169,7 +169,8 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         rate('reg:' + ip, 5, 3600e3); const b = await readJson(req);
         if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true; }
         rate('regmail:' + normEmail(b.email), 3, 3600e3);
-        await identity.register({ email: str(b.email, 254), password: str(b.password, 300), name: str(b.name, 200), company: str(b.company, 200), acceptTerms: b.acceptTerms, marketingConsent: b.marketingConsent === true, handover: typeof b.handover === 'string' ? b.handover.slice(0, 200) : null, draft: b.draft && typeof b.draft === 'object' ? b.draft : null, ip, ua: req.headers['user-agent'] });
+        const reg = await identity.register({ email: str(b.email, 254), password: str(b.password, 300), name: str(b.name, 200), company: str(b.company, 200), acceptTerms: b.acceptTerms, marketingConsent: b.marketingConsent === true, handover: typeof b.handover === 'string' ? b.handover.slice(0, 200) : null, draft: b.draft && typeof b.draft === 'object' ? b.draft : null, ip, ua: req.headers['user-agent'] });
+        if (config.demo) { send(req, res, 202, { ok: true, demo: true, message: 'Demo: Es wird keine E-Mail versendet. Falls die Adresse neu ist, ist das Konto sofort aktiv – Sie können sich jetzt anmelden.' }); return true; }
         send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true;
       }
       if (r === '/auth/login' && method === 'POST') {

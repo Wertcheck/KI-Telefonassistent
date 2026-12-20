@@ -1,6 +1,6 @@
 # Vollständige lokale Vorschau (Website + Portal + Backend)
 
-Die öffentliche Vorschau (GitHub Pages) enthält **nur die statische Website**; Portal und API laufen dort nicht (der Assistent meldet ehrlich „nicht angeschlossen“). Den kompletten Ablauf – Wizard → Registrierung → Tarif (Zahlungs-Sandbox) → Dokumente → Einrichtung → Test → Freigabe → Aktivierung – sehen Sie lokal gegen das echte Backend:
+Die öffentliche Vorschau (GitHub Pages) enthält Website und Portal; das Backend läuft als Demo auf Render – siehe [online-vorschau.md](online-vorschau.md). Den kompletten Ablauf – Wizard → Registrierung → Tarif (Zahlungs-Sandbox) → Dokumente → Einrichtung → Test → Freigabe → Aktivierung – sehen Sie lokal gegen das echte Backend:
 
 Voraussetzungen: Node ≥ 22, PostgreSQL (Windows: WSL-Testcluster `scripts/test-pg.sh start`), keine Zugangsdaten nötig. Alle Anbieter sind Sandbox/Simulation, E-Mails landen in der lokalen Outbox.
 
