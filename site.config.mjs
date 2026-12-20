@@ -36,7 +36,7 @@ const withAudio = (e) => {
 };
 
 const config = {
-  siteUrl: null, // z. B. "https://www.telvo.de" – für Canonical & Open-Graph-Bild
+  siteUrl: process.env.TELVO_SITE_URL || null, // z. B. "https://www.telvo.de" – für Canonical & Open-Graph-Bild
   lang: 'de',
   brand: {
     name: 'Telvo',
@@ -54,7 +54,17 @@ const config = {
     social: [], // [{ label: 'LinkedIn', href: 'https://…' }]
   },
 
-  /** Konto-Login – nur anzeigen, wenn es ihn wirklich gibt. */
+  /**
+   * Kundenportal (Registrierung/Login). `null` = Portal noch nicht verfügbar: Der Einstieg bleibt der
+   * Einrichtungs-Wizard (einrichtung.html), es werden keine Konto-/Login-Links angezeigt.
+   * Gesetzt (z. B. "https://app.telvo.de"): "Konto erstellen" führt zu portalUrl + signupPath,
+   * "Anmelden" zu loginUrl bzw. portalUrl + loginPath.
+   */
+  portalUrl: process.env.TELVO_PORTAL_URL || null,   // Env nur für lokale Tests des Konto-Flows
+  signupPath: '/registrieren',
+  loginPath: '/anmelden',
+
+  /** Konto-Login – optional eigene URL; sonst portalUrl + loginPath. Nur anzeigen, wenn es ihn wirklich gibt. */
   loginUrl: null,
 
   /** Formular-Versand: bevorzugt Endpoint (z. B. Formspree/eigene API), sonst mailto an company.email. */
@@ -124,7 +134,7 @@ const config = {
   },
 
   /** Rechtstexte: URLs auf externe, rechtlich geprüfte Seiten – sonst werden Platzhalterseiten erzeugt. */
-  legal: { imprintUrl: null, privacyUrl: null, termsUrl: null },
+  legal: { imprintUrl: null, privacyUrl: null, termsUrl: null, reviewed: false /* erst true, wenn Impressum/Datenschutz/AGB anwaltlich geprüft sind (Release-Check) */ },
   links: { about: null },
 
   trust: [
@@ -165,6 +175,10 @@ const config = {
   pricing: {
     currency: '€',
     annual: null,
+    /** Vertragslaufzeit/Kündigung: erst setzen, wenn vom Inhaber festgelegt (z. B. 'Monatlich kündbar.'). null = keine Aussage auf der Seite. */
+    contractNote: null,
+    /** Vertragslaufzeit/Kündigung: erst setzen, wenn vom Inhaber festgelegt (z. B. 'Monatlich kündbar.'). null = keine Aussage auf der Seite. */
+    contractNote: null,
     extraCostsNote:
       'Nicht enthalten sind Telefonie- und KI-Nutzungskosten über das Inklusivvolumen hinaus sowie Kosten für Drittsysteme. Was bei Ihrem Anrufvolumen anfällt, nennen wir Ihnen vorab im Angebot. Alle Preise netto zzgl. gesetzlicher USt., sofern nicht anders angegeben.',
     plans: [

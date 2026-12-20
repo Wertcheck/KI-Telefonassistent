@@ -1,5 +1,5 @@
 import { LOGOS } from './logos.mjs';
-import { esc, icon, logo, button, picture, sectionHead, demoCall, demoListen } from './ui.mjs';
+import { esc, icon, logo, button, picture, sectionHead, demoCall, demoListen, startCta, loginHref, hasPortal, minMonthly, signupHref } from './ui.mjs';
 
 const wave = (n = 34, cls = '') =>
   `<span class="wave ${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => {
@@ -17,14 +17,14 @@ export const header = (c) => `
         <li><a href="/#produkt">Produkt</a></li>
         <li><a href="/#branchen">Branchen</a></li>
         <li><a href="/#preise">Preise</a></li>
-        <li><a href="/#so-funktionierts">So funktioniert’s</a></li>
-        <li><a href="/einrichtung.html">Einrichten</a></li>
+        <li><a href="/#demo">Beispielgespräche</a></li>
+        <li><a href="/#so-funktionierts">So starten Sie</a></li>
         <li><a href="/#faq">FAQ</a></li>
       </ul>
     </nav>
     <div class="header__actions">
-      ${c.loginUrl ? `<a class="nav__login" href="${esc(c.loginUrl)}">Anmelden</a>` : ''}
-      ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'primary', className: 'btn--sm header__cta' })}
+      ${loginHref(c) ? `<a class="nav__login" href="${esc(loginHref(c))}">Anmelden</a>` : ''}
+      ${button({ label: hasPortal(c) ? 'Konto erstellen' : 'Jetzt einrichten', href: startCta(c).href, variant: 'primary', className: 'btn--sm header__cta' })}
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" data-menu-toggle>
         <span class="sr-only">Menü öffnen</span>${icon('menu', 'i-open')}${icon('close', 'i-close')}
       </button>
@@ -36,12 +36,12 @@ export const header = (c) => `
         <li><a href="/#produkt">Produkt</a></li>
         <li><a href="/#branchen">Branchen</a></li>
         <li><a href="/#preise">Preise</a></li>
-        <li><a href="/#so-funktionierts">So funktioniert’s</a></li>
-        <li><a href="/einrichtung.html">Einrichten</a></li>
+        <li><a href="/#demo">Beispielgespräche</a></li>
+        <li><a href="/#so-funktionierts">So starten Sie</a></li>
         <li><a href="/#faq">FAQ</a></li>
-        ${c.loginUrl ? `<li><a href="${esc(c.loginUrl)}">Anmelden</a></li>` : ''}
+        ${loginHref(c) ? `<li><a href="${esc(loginHref(c))}">Anmelden</a></li>` : ''}
       </ul>
-      ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'primary', className: 'btn--block' })}
+      ${button({ label: hasPortal(c) ? 'Konto erstellen' : 'Jetzt selbst einrichten', href: startCta(c).href, variant: 'primary', className: 'btn--block' })}
     </nav>
   </div>
 </header>`;
@@ -56,17 +56,20 @@ export const hero = (c) => {
   <div class="container hero__grid">
     <div class="hero__copy">
       <p class="hero__badge">${icon('spark')}KI-Telefonassistent</p>
-      <h1 id="hero-title" class="h1 hero__title"><span class="sr-only">KI-Telefonassistent: </span>In wenigen Minuten <em>eingerichtet.</em></h1>
-      <p class="hero__sub">Der digitale Telefonassistent für Ihr Unternehmen.</p>
+      <h1 id="hero-title" class="h1 hero__title"><span class="sr-only">KI-Telefonassistent: </span>Ihr Telefon ist besetzt. <em>Telvo geht ran.</em></h1>
+      <p class="hero__sub">Telvo ist ein KI-Telefonassistent für Unternehmen: Er nimmt Anrufe rund um die Uhr an, beantwortet Fragen und gibt jedes Anliegen strukturiert an Ihr Team weiter – damit kein Anruf mehr ungenutzt bleibt.</p>
       <ul class="bullets">
-        <li>Nimmt Anrufe entgegen.</li>
-        <li>Versteht Ihre Kunden.</li>
-        <li>Erledigt Aufgaben automatisch.</li>
+        <li>Nimmt Anrufe an – auch außerhalb der Geschäftszeiten.</li>
+        <li>Beantwortet Fragen anhand Ihres Wissens, sonst: Rückruf statt Raterei.</li>
+        <li>Erfasst Termin- und Anfragewünsche, die Ihr Team bestätigt.</li>
       </ul>
       <div class="hero__cta">
-        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', className: 'hero__cta-main' })}
-        ${button({ label: 'Jetzt Anruf erhalten', variant: 'secondary', ic: 'phone', type: 'button', attrs: 'data-open-callback' })}
+        ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'primary', className: 'hero__cta-main' })}
+        ${c.callback.endpoint
+          ? button({ label: 'Jetzt Anruf erhalten', variant: 'secondary', ic: 'phone', type: 'button', attrs: 'data-open-callback' })
+          : button({ label: 'Beispielgespräch anhören', variant: 'secondary', ic: 'play', href: '/#demo' })}
       </div>
+      <p class="hero__facts">${minMonthly(c) != null ? `Pakete ab ${minMonthly(c)} € / Monat (netto) zzgl. einmaliger Einrichtung. ` : ''}Einrichtung in sechs Schritten: Angaben erfassen, Vorschau prüfen, Paket an Telvo senden – dann testen Sie, bevor es live geht.</p>
     </div>
     <div class="hero__visual">
       <div class="phone" data-phone data-examples="${esc(JSON.stringify(ex))}" role="group" aria-label="Telvo-Produktdemo: Beispielgespräch auf dem Smartphone">
@@ -99,12 +102,12 @@ export const hero = (c) => {
 
 /* 3 – Branchen-Leiste */
 const INDUSTRIES = [
-  { id: 'handwerk', name: 'Handwerk', icon: 'hammer', text: 'Anfragen, Rückrufe, Termine' },
-  { id: 'praxen', name: 'Arztpraxen', strip: 'Praxen', icon: 'pulse', text: 'Termine, Rezepte, Fragen' },
-  { id: 'kanzleien', name: 'Kanzleien', icon: 'scale', text: 'Erstanfragen, Termine' },
-  { id: 'immobilien', name: 'Immobilien', icon: 'home', text: 'Interessenten, Besichtigungen' },
-  { id: 'onlineshops', name: 'Onlineshops', icon: 'cart', text: 'Bestellung, Lieferung, Produkte' },
-  { id: 'dienstleister', name: 'Dienstleister', icon: 'briefcase', text: 'Anliegen, Termine' },
+  { id: 'handwerk', name: 'Handwerk', icon: 'hammer', text: 'Auf der Baustelle kein Anruf verpasst: Anfragen, Dringlichkeit und Adresse erfasst, Rückruf angekündigt.' },
+  { id: 'praxen', name: 'Arztpraxen', strip: 'Praxen', icon: 'pulse', text: 'Terminwünsche und häufige Fragen am Telefon aufgenommen – die Praxis bestätigt. Keine medizinische Beratung.' },
+  { id: 'kanzleien', name: 'Kanzleien', icon: 'scale', text: 'Erstanfragen mit Anliegen und Frist erfasst. Der Assistent gibt keine Rechtsberatung.' },
+  { id: 'immobilien', name: 'Immobilien', icon: 'home', text: 'Besichtigungswünsche und Interessentendaten aufgenommen, Ihr Team bestätigt den Termin.' },
+  { id: 'onlineshops', name: 'Onlineshops', icon: 'cart', text: 'Fragen zu Bestellung und Lieferung aufgenommen und an den Kundenservice übergeben.' },
+  { id: 'dienstleister', name: 'Dienstleister', icon: 'briefcase', text: 'Anliegen und Terminwünsche rund um die Uhr erfasst, strukturiert weitergegeben.' },
 ];
 const STRIP = ['handwerk', 'praxen', 'immobilien', 'kanzleien', 'onlineshops', 'dienstleister'];
 
@@ -115,6 +118,20 @@ export const industryStrip = () => `
   </ul></div>
 </section>`;
 
+
+/* 3a – Vertrauen: nur Aussagen, die dem Produktverhalten bzw. der Konfiguration entsprechen (keine Kundenzahlen/Logos/Bewertungen) */
+export const trust = () => `
+<section class="section trust" aria-labelledby="trust-title">
+  <div class="container">
+    <h2 id="trust-title" class="h2">Klare Regeln am Telefon.</h2>
+    <ul class="trust__grid">
+      <li>${icon('headset')}<h3 class="h4">Als KI erkennbar</h3><p>In den Beispielgesprächen meldet sich der Assistent ausdrücklich als digitaler Assistent. Anrufer wissen, mit wem sie sprechen.</p></li>
+      <li>${icon('shield')}<h3 class="h4">Keine Aufzeichnung als Standard</h3><p>Gespräche werden standardmäßig nicht aufgezeichnet. Datenverarbeitung nach DSGVO, Details in der Datenschutzerklärung.</p></li>
+      <li>${icon('info')}<h3 class="h4">Rückruf statt Raten</h3><p>Weiß der Assistent etwas nicht sicher, nimmt er das Anliegen auf und veranlasst je nach Einrichtung einen Rückruf.</p></li>
+      <li>${icon('check')}<h3 class="h4">Sie behalten die Kontrolle</h3><p>Wissen, Ton und Aufgaben legen Sie fest. Vor dem Livegang testen Sie den Assistenten.</p></li>
+    </ul>
+  </div>
+</section>`;
 
 /* 3 – Einrichtungswege */
 export const ways = () => `
@@ -238,25 +255,30 @@ export const demo = (c) => {
 </section>`;
 };
 
-/* 7 – So funktioniert's */
-const STEPS = [
-  ['01', 'Eckdaten erfassen', 'Branche, Wissen, Ton, Aufgaben'],
-  ['02', 'Vorschau prüfen', 'Gespräch aus Ihren Angaben'],
-  ['03', 'Paket senden', 'Wir richten ein, Sie testen und geben frei'],
-];
-export const how = (c) => `
+/* 7 – So starten Sie: nur Schritte, die es gibt, als „Verfügbar“; der Rest ehrlich markiert */
+export const how = (c) => {
+  const portal = hasPortal(c);
+  const STEPS = [
+    ['01', 'Einrichtungs-Wizard', 'Branche, Wissen, Ton und Aufgaben in sechs kurzen Schritten festlegen; Gespräch aus Ihren Angaben als Vorschau prüfen.', 'ok', 'Verfügbar'],
+    ['02', 'Einrichtungspaket senden', 'Ihre Angaben gehen als Paket an Telvo. Telvo richtet den Assistenten für Sie ein und meldet sich bei Rückfragen.', 'ok', 'Verfügbar'],
+    ['03', 'Kundenkonto & Portal', portal ? 'Konto erstellen und Ihre Konfiguration im Kundenportal ansehen und anpassen.' : 'Konto, Anmeldung und Konfiguration im Portal. Bis dahin läuft alles über den Wizard und persönlichen Kontakt.', portal ? 'ok' : 'soon', portal ? 'Verfügbar' : 'In Vorbereitung'],
+    ['04', 'Testen', 'Sie prüfen den eingerichteten Assistenten, bevor er echte Anrufe annimmt. Termin und Ablauf stimmen wir persönlich ab.', 'ask', 'Auf Anfrage'],
+    ['05', 'Aktivierung', 'Nach Ihrer Freigabe schalten wir Rufumleitung bzw. Anbindung scharf. Was bei Ihrer Telefonanlage möglich ist, klären wir vorab.', 'ask', 'Auf Anfrage'],
+  ];
+  return `
 <section class="section how" id="so-funktionierts" aria-labelledby="how-title">
   <div class="container how__grid">
     <div>
-      ${sectionHead({ eyebrow: 'So funktioniert’s', title: 'Von den Eckdaten zum Assistenten.', id: 'how-title' })}
-      <ol class="steps">
-        ${STEPS.map(([n, t, d]) => `<li><span class="steps__n">${n}</span><h3 class="h4">${t}</h3><p>${d}</p></li>`).join('')}
+      ${sectionHead({ eyebrow: 'So starten Sie', title: 'Vom Wizard zum aktiven Assistenten.', id: 'how-title' })}
+      <ol class="steps steps--list">
+        ${STEPS.map(([n, t, d, st, lab]) => `<li><span class="steps__n">${n}</span><h3 class="h4">${t} <span class="chip chip--${st}">${lab}</span></h3><p>${d}</p></li>`).join('')}
       </ol>
-      <div class="how__cta">${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow' })}</div>
+      <div class="how__cta">${button({ label: startCta(c).label, href: startCta(c).href, variant: 'primary', ic: 'arrow' })}</div>
     </div>
     <figure class="how__img">${picture(c.images.howto, { sizes: '(min-width:1024px) 34vw, 90vw' })}</figure>
   </div>
 </section>`;
+};
 
 /* 8 – Preise */
 export const pricing = (c) => {
@@ -269,7 +291,7 @@ export const pricing = (c) => {
   <div class="container">
     <div class="split-head">
       ${sectionHead({ eyebrow: 'Einfach. Transparent. Planbar.', title: 'Unsere Pakete.', id: 'price-title' })}
-      <p class="lead">Transparent. Flexibel. Planbar.</p>
+      <p class="lead">Monatlicher Paketpreis plus einmalige Einrichtung. Zusatzkosten nennen wir vorab.</p>
     </div>
     ${toggle}
     <ul class="plans">
@@ -281,9 +303,21 @@ export const pricing = (c) => {
         <p class="plan__setup"><span>Einrichtung</span> ${pl.setup}</p>
         <p class="plan__limit">${icon('clock')}${pl.limit}</p>
         <ul class="plan__features">${pl.features.map((f) => `<li>${icon('arrow')}${f}</li>`).join('')}</ul>
-        ${button({ label: pl.cta, variant: pl.featured ? 'primary' : 'secondary', ic: null, attrs: `data-open-contact="${pl.id}"`, className: 'btn--block' })}
+        ${hasPortal(c) && pl.id !== 'enterprise'
+          ? button({ label: pl.name + ' starten', href: signupHref(c, '?plan=' + pl.id), variant: pl.featured ? 'primary' : 'secondary', ic: null, className: 'btn--block' })
+          : button({ label: pl.cta, variant: pl.featured ? 'primary' : 'secondary', ic: null, attrs: `data-open-contact="${pl.id}"`, className: 'btn--block' })}
       </li>`).join('')}
     </ul>
+    <div class="pricing-explain">
+      <h3 class="h4">Was Sie zahlen – und was nicht enthalten ist</h3>
+      <dl>
+        <div><dt>Monatlicher Paketpreis</dt><dd>Laufende Nutzung im jeweiligen Paket, inklusive des genannten Gesprächsvolumens.</dd></div>
+        <div><dt>Einrichtung</dt><dd>Einmalig, für Konfiguration und Inbetriebnahme Ihres Assistenten.</dd></div>
+        <div><dt>Zusatzkosten</dt><dd>Telefonie- und KI-Nutzung über das Inklusivvolumen hinaus sowie Kosten für Drittsysteme. Was bei Ihrem Anrufvolumen anfällt, nennen wir Ihnen vorab im Angebot.</dd></div>
+        <div><dt>Steuern</dt><dd>Alle Preise netto zzgl. gesetzlicher USt., sofern nicht anders angegeben.</dd></div>
+        ${p.contractNote ? `<div><dt>Laufzeit &amp; Kündigung</dt><dd>${esc(p.contractNote)}</dd></div>` : ''}
+      </dl>
+    </div>
     <p class="note">${icon('shield')}<span>${esc(p.extraCostsNote)}</span></p>
   </div>
 </section>`;
@@ -310,7 +344,7 @@ export const integrations = (c) => {
 };
 
 /* 10 – FAQ */
-const FAQ = [
+export const FAQ = [
   ['Wie funktioniert ein KI-Telefonassistent?', 'Ein eingehender Anruf wird vom Assistenten angenommen. Er versteht das Anliegen, beantwortet Fragen anhand des hinterlegten Unternehmenswissens, vereinbart auf Wunsch Termine und erfasst alle wichtigen Angaben strukturiert für Ihr Team.'],
   ['Brauche ich einen Onlineshop?', 'Nein. Telvo ist unabhängig von einem Onlineshop einsetzbar – etwa für Handwerksbetriebe, Praxen, Kanzleien oder Dienstleister. Shopsysteme sind nur eine von mehreren möglichen Anbindungen.'],
   ['Kann Telvo meine bestehende Telefonnummer verwenden?', 'Das hängt von Ihrem Telefonanbieter und Ihrer Telefonanlage ab, etwa über eine Rufumleitung oder Anbindung. Wir prüfen im Erstgespräch gemeinsam, welche Lösung für Sie passt.'],
@@ -319,10 +353,23 @@ const FAQ = [
   ['Was passiert bei schwierigen Fragen?', 'Kann der Assistent eine Frage nicht sicher beantworten, erfindet er keine Antwort. Stattdessen nimmt er das Anliegen auf und sorgt – je nach Einrichtung – für einen Rückruf oder die Weiterleitung an Sie.'],
   ['Funktioniert Telvo auch außerhalb der Geschäftszeiten?', 'Ja, der Assistent kann rund um die Uhr Anrufe annehmen. Welche Zeiten gelten und wie außerhalb der Geschäftszeiten verfahren wird, legen Sie bei der Einrichtung fest.'],
   ['Wie lange dauert die Einrichtung?', 'Das hängt vom Umfang der Gesprächsabläufe und der gewünschten Integrationen ab. Im Erstgespräch nennen wir Ihnen einen konkreten Zeitplan.'],
+  ['Was kostet Telvo?', 'Die Pakete beginnen bei {{min}} € pro Monat, hinzu kommt eine einmalige Einrichtung (Details in der Preisübersicht). Alle Preise sind netto. Telefonie- und KI-Nutzung über das Inklusivvolumen sowie Drittsysteme können zusätzlich anfallen – das nennen wir vorab im Angebot.'],
   ['Welche laufenden Kosten entstehen?', 'Es fällt die monatliche Paketgebühr an. Darüber hinaus können Telefonie- und KI-Nutzungskosten oberhalb des Inklusivvolumens entstehen. Was bei Ihnen zu erwarten ist, nennen wir transparent vorab im Angebot.'],
+  ['Wissen Anrufer, dass sie mit einer KI sprechen?', 'In den Beispielgesprächen meldet sich der Assistent ausdrücklich als digitaler Assistent. Die Begrüßung legen Sie bei der Einrichtung fest; wir empfehlen, die KI klar zu kennzeichnen. Welche Hinweispflichten für Ihren Einsatz gelten, sollten Sie rechtlich prüfen lassen.'],
+  ['Werden Gespräche aufgezeichnet?', 'Standardmäßig nicht. Eine Aufzeichnung ist keine Voreinstellung. Würde sie eingerichtet, wäre dafür ein Hinweis an die Anrufer und eine rechtliche Grundlage erforderlich.'],
+  ['Wie leite ich meine Rufnummer auf Telvo um?', 'Über eine Rufumleitung bei Ihrem Telefonanbieter oder Ihrer Telefonanlage, zum Beispiel bei Besetzt, bei Nichtmelden oder außerhalb der Geschäftszeiten. Ihre Nummer bleibt bei Ihnen. Die Umleitung schalten Sie erst nach dem Test frei.'],
+  ['Wie starte ich?', 'Über den Einrichtungs-Wizard: Eckdaten eingeben, Vorschau prüfen und das Einrichtungspaket an Telvo senden. Wer Unterstützung möchte, übergibt nur die Eckdaten. Das Kundenportal mit Konto ist in Vorbereitung.'],
   ['Wie werden Gesprächsdaten verarbeitet?', 'Gesprächsdaten werden nur zum Zweck der vereinbarten Leistung und nach den Vorgaben der DSGVO verarbeitet. Details zu Speicherdauer, Dienstleistern und Auftragsverarbeitung finden Sie in der Datenschutzerklärung und im Beratungsgespräch.'],
 ];
-export const faq = () => `
+/** FAQ-Einträge inkl. konfigurationsabhängiger Antworten (Preis, Kündigung nur falls in config gesetzt). */
+export const faqItems = (c) => {
+  const min = minMonthly(c);
+  const base = FAQ.filter(([q]) => min != null || q !== 'Was kostet Telvo?').map(([q, a]) => [q, a.replace('{{min}}', min)]);
+  return c.pricing.contractNote ? [...base, ['Wie lange läuft der Vertrag, wie kann ich kündigen?', c.pricing.contractNote]] : base;
+};
+export const faq = (c) => {
+  const items = faqItems(c);
+  return `
 <section class="section section--sand" id="faq" aria-labelledby="faq-title">
   <div class="container faq__grid">
     <div class="faq__intro">
@@ -331,7 +378,7 @@ export const faq = () => `
       ${button({ label: 'Frage stellen', variant: 'secondary', ic: 'mail', attrs: 'data-open-contact="faq"' })}
     </div>
     <div class="accordion" data-accordion>
-      ${FAQ.map(([q, a], i) => `
+      ${items.map(([q, a], i) => `
       <div class="acc">
         <h3><button type="button" class="acc__btn" id="acc-btn-${i}" aria-expanded="false" aria-controls="acc-panel-${i}"><span>${q}</span>${icon('chevron')}</button></h3>
         <div class="acc__panel" id="acc-panel-${i}" role="region" aria-labelledby="acc-btn-${i}" hidden><p>${a}</p></div>
@@ -339,9 +386,10 @@ export const faq = () => `
     </div>
   </div>
 </section>`;
+};
 
 /* 11 – Final CTA */
-export const finalCta = () => `
+export const finalCta = (c) => `
 <section class="final" aria-labelledby="final-title">
   <svg class="final__botanic" viewBox="0 0 320 420" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
     <path d="M60 420C70 300 90 200 150 20"/>
@@ -352,11 +400,12 @@ export const finalCta = () => `
   <div class="container final__inner">
     <div class="final__copy">
       <h2 id="final-title" class="h2">Ihr nächster Anruf könnte schon von Telvo übernommen werden.</h2>
-      
+      <p class="lead">Starten Sie mit dem Wizard, hören Sie vorher ein Beispielgespräch oder sprechen Sie mit uns über Ihren Einsatz.</p>
       <div class="stack">
-        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'green' })}
-        ${button({ label: 'Demo ausprobieren', href: '/#demo', variant: 'glass' })}
+        ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'green' })}
+        ${button({ label: 'Beispielgespräch anhören', href: '/#demo', variant: 'glass' })}
         ${button({ label: 'Mit Unterstützung einrichten', href: '/einrichtung.html?weg=telvo', variant: 'glass' })}
+        ${button({ label: 'Beratung anfragen', variant: 'glass', attrs: 'data-open-contact="beratung"' })}
       </div>
     </div>
   </div>
@@ -376,7 +425,7 @@ export const footer = (c) => {
       <p class="footer__copy">© ${new Date().getFullYear()} ${esc(co.legalName || c.brand.name)}. Alle Rechte vorbehalten.</p>
     </div>
     <nav aria-label="Produkt"><h3 class="footer__h">Produkt</h3><ul>
-      <li><a href="/#produkt">Funktionen</a></li><li><a href="/#branchen">Branchen</a></li><li><a href="/#preise">Preise</a></li><li><a href="/#so-funktionierts">So funktioniert’s</a></li><li><a href="/einrichtung.html">Selbst einrichten</a></li><li><a href="/#faq">FAQ</a></li></ul></nav>
+      <li><a href="/#produkt">Funktionen</a></li><li><a href="/#branchen">Branchen</a></li><li><a href="/#preise">Preise</a></li><li><a href="/#so-funktionierts">So funktioniert’s</a></li><li><a href="/einrichtung.html">Selbst einrichten</a></li>${hasPortal(c) ? `<li><a href="${esc(signupHref(c))}">Konto erstellen</a></li>${loginHref(c) ? `<li><a href="${esc(loginHref(c))}">Anmelden</a></li>` : ''}` : ''}<li><a href="/#faq">FAQ</a></li></ul></nav>
     <nav aria-label="Unternehmen"><h3 class="footer__h">Unternehmen</h3><ul>
       ${c.links.about ? `<li><a href="${esc(c.links.about)}">Über uns</a></li>` : ''}
       <li><button type="button" class="linklike" data-open-contact="kontakt">Kontakt</button></li></ul></nav>

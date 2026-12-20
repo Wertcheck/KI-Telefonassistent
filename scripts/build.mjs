@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import config from '../site.config.mjs';
-import { esc, icon } from '../src/components/ui.mjs';
+import { esc, icon, minMonthly } from '../src/components/ui.mjs';
 import * as S from '../src/components/sections.mjs';
 import { wizardPage } from '../src/components/onboarding.mjs';
 
@@ -25,6 +25,17 @@ const rebase = (html) =>
     .replace(/(href|src)="\/(?!\/)/g, `$1="${base}/`)
     .replace(/srcset="([^"]+)"/g, (_, v) => `srcset="${v.replace(/(^|, )\//g, `$1${base}/`)}"`);
 
+/* Strukturierte Daten nur aus echten, auf der Seite sichtbaren Daten: FAQPage immer; Organization nur mit Firmenname + siteUrl; Offers nur mit siteUrl. */
+const jsonLd = (path) => {
+  if (path !== '/') return '';
+  const g = [{ '@type': 'FAQPage', mainEntity: S.faqItems(c).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+  if (c.siteUrl && c.company.legalName) {
+    const co = c.company;
+    g.push({ '@type': 'Organization', name: co.legalName, url: c.siteUrl, ...(co.email ? { email: co.email } : {}), ...(co.phone ? { telephone: co.phone.tel } : {}), ...(co.address ? { address: { '@type': 'PostalAddress', streetAddress: co.address.street, postalCode: co.address.zip, addressLocality: co.address.city, addressCountry: 'DE' } } : {}) });
+  }
+  if (c.siteUrl) g.push({ '@type': 'Product', name: 'Telvo – KI-Telefonassistent', description: c.brand.description, ...(c.images.hero ? { image: abs(c.images.hero.src) } : {}), offers: c.pricing.plans.filter((p) => /^\d+$/.test(p.monthly)).map((p) => ({ '@type': 'Offer', name: p.name, price: p.monthly, priceCurrency: 'EUR', url: abs('/#preise') })) });
+  return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': g }).replace(/</g, '\\u003c')}</script>`;
+};
 const abs = (p) => (c.siteUrl ? c.siteUrl.replace(/\/$/, '') + p : p);
 const head = ({ title, description, path: pth = '/', noindex = false, og = true, css: extraCss = '', preloadHero = false, cover = false }) => `<!doctype html>
 <html lang="${c.lang}">
@@ -38,8 +49,11 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}
 ${c.siteUrl ? `<link rel="canonical" href="${esc(abs(pth))}">` : ''}
 <meta property="og:type" content="website"><meta property="og:locale" content="de_DE"><meta property="og:site_name" content="Telvo">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
-${og && c.images.hero ? `<meta property="og:image" content="${esc(abs(c.images.hero.src))}">` : ''}
-<meta name="twitter:card" content="summary_large_image">
+${og && c.images.hero && c.siteUrl ? `<meta property="og:image" content="${esc(abs(c.images.hero.src))}"><meta property="og:image:width" content="${c.images.hero.width}"><meta property="og:image:height" content="${c.images.hero.height}"><meta property="og:image:alt" content="${esc(c.images.hero.alt)}">` : ''}
+${c.siteUrl ? `<meta property="og:url" content="${esc(abs(pth))}">` : ''}
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}">
+${og && c.images.hero && c.siteUrl ? `<meta name="twitter:image" content="${esc(abs(c.images.hero.src))}"><meta name="twitter:image:alt" content="${esc(c.images.hero.alt)}">` : ''}
+${jsonLd(pth)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 ${preloadHero && c.images.heroMobile ? `<link rel="preload" as="image" media="(max-width:640px)" href="${esc(c.images.heroMobile.src)}" imagesrcset="${esc(c.images.heroMobile.srcset)}" imagesizes="100vw" fetchpriority="high">` : ''}
@@ -67,8 +81,8 @@ ${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 </body></html>`;
 
 const home = page(
-  `<main id="main">${[S.hero(c), S.industryStrip(), S.ways(), S.features(), S.followup(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(), S.finalCta()].join('\n')}</main>`,
-  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: c.brand.description, path: '/', totop: true, phone: true },
+  `<main id="main">${[S.hero(c), S.industryStrip(), S.trust(), S.ways(), S.features(), S.followup(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(c), S.finalCta(c)].join('\n')}</main>`,
+  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: `KI-Telefonassistent für Unternehmen: nimmt Anrufe rund um die Uhr an, beantwortet Fragen und erfasst Anliegen${minMonthly(c) != null ? `. Pakete ab ${minMonthly(c)} € pro Monat` : ''}. Beispielgespräche anhören, selbst einrichten.`, path: '/', totop: true, phone: true },
 );
 
 const wizard = page(wizardPage(c), {
@@ -106,5 +120,6 @@ await writeFile(path.join(dist, 'einrichtung.html'), rebase(ver(wizard)));
 await writeFile(path.join(dist, 'impressum.html'), rebase(ver(legal('impressum', 'Impressum'))));
 await writeFile(path.join(dist, 'datenschutz.html'), rebase(ver(legal('datenschutz', 'Datenschutzerklärung'))));
 await writeFile(path.join(dist, 'agb.html'), rebase(ver(legal('agb', 'Allgemeine Geschäftsbedingungen'))));
+if (c.siteUrl) await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', '/einrichtung.html'].map((u) => `  <url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
 await writeFile(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n${c.siteUrl ? `Sitemap: ${c.siteUrl}/sitemap.xml\n` : ''}`);
 console.log('Build fertig →', path.relative(root, dist), '| Bilder:', c.images.hero ? 'Hero ok' : 'Hero fehlt');

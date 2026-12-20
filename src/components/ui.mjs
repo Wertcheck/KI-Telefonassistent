@@ -92,3 +92,13 @@ export const demoListen = (cfg, { variant = 'secondary' } = {}) =>
     variant, ic: 'play',
     attrs: 'data-demo-play' + ((cfg.demo.examples || []).some((e) => e.audioUrl) ? '' : ' data-unavailable'),
   });
+
+/** CTA-Logik: Mit portalUrl führt „Konto erstellen“ ins Portal, sonst bleibt der Einrichtungs-Wizard der Einstieg. */
+const join = (base, p = '') => String(base).replace(/\/$/, '') + (p ? (String(p).startsWith('/') ? p : '/' + p) : '');
+export const hasPortal = (c) => !!c.portalUrl;
+export const signupHref = (c, query = '') => (c.portalUrl ? join(c.portalUrl, c.signupPath || '/registrieren') + query : '/einrichtung.html');
+export const loginHref = (c) => c.loginUrl || (c.portalUrl ? join(c.portalUrl, c.loginPath || '/anmelden') : null);
+/** Primärer Einstieg: Label + Ziel. */
+export const startCta = (c) => (c.portalUrl ? { label: 'Konto erstellen', href: signupHref(c) } : { label: 'Jetzt selbst einrichten', href: '/einrichtung.html' });
+/** Günstigster Paketpreis aus der Konfiguration (nur Darstellung, nie erfunden). */
+export const minMonthly = (c) => { const v = c.pricing.plans.map((p) => Number(String(p.monthly).replace(/\./g, '').replace(',', '.'))).filter(Number.isFinite); return v.length ? Math.min(...v) : null; };

@@ -92,3 +92,12 @@
 .hero__grid>*,.how__grid>*,.demo__grid>*,.faq__grid>*,.split-head>*{min-width:0}
 @media (max-width:900px){.demo__grid,.how__grid,.faq__grid,.split-head{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1100px){.how__grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Tap-Ziele ≥ 44 px auf Touch-Geräten */
+@media (max-width:900px){
+  .logo{min-height:2.75rem}
+  .footer li>a,.footer .linklike{display:inline-flex;align-items:center;min-height:2.75rem}
+  .examples__tabs button{min-height:2.75rem}
+  .phone__scn button{min-height:2.75rem}
+  .strip a{min-height:2.75rem}
+}
