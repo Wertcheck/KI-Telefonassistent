@@ -45,14 +45,33 @@ const config = {
       'Telvo ist Ihr KI-Telefonassistent: Er nimmt Anrufe entgegen, beantwortet Fragen, koordiniert Termine und erfasst Kundenanliegen.',
   },
 
-  company: {
-    legalName: null, // Firmenname laut Impressum
-    address: null, // { street, zip, city }
-    location: null, // Kurzform für Footer, z. B. "Berlin, Deutschland"
-    email: null, // Kontakt-E-Mail
-    phone: null, // { display: '+49 30 …', tel: '+4930…' } – Demo- und Kontaktnummer
-    social: [], // [{ label: 'LinkedIn', href: 'https://…' }]
+  /**
+   * BETREIBER – einzige Quelle für alle Angaben zum Anbieter (Impressum, Footer, Kontakt, Rechtstexte, spätere Verträge).
+   * Aktuell Einzelunternehmen; Wechsel auf UG: `rechtsform` auf 'ug' stellen und die Felder ergänzen (docs/betreiberwechsel.md).
+   * `null` = nicht vorhanden/nicht freigegeben. Es werden NIE Werte erfunden: Fehlendes erscheint als „[PLATZHALTER: …]“.
+   */
+  operator: {
+    rechtsform: 'einzelunternehmen',      // 'einzelunternehmen' | 'ug'
+    name: null,                           // Einzelunternehmen: vollständiger Name der Inhaberin/des Inhabers (ggf. mit Handelsname); UG: Firma inkl. „(haftungsbeschränkt)“
+    handelsname: null,                    // optional: Geschäftsbezeichnung (z. B. „Telvo“), nur wenn rechtlich zulässig/eingetragen
+    vertretung: null,                     // Einzelunternehmen: Inhaber:in (Name); UG: vertretungsberechtigte Geschäftsführer:in (Name)
+    anschrift: null,                      // { street, zip, city } – ladungsfähige Anschrift
+    standort: null,                       // Kurzform für Footer, z. B. „Berlin, Deutschland“
+    email: { info: null, kundenservice: null },   // z. B. info@…, kundenservice@… (Adressen erst eintragen, wenn Postfächer existieren)
+    telefon: null,                        // { display: '+49 …', tel: '+49…' }
+    ustIdNr: null,                        // USt-IdNr. nach § 27a UStG (falls vorhanden)
+    register: { gericht: null, nummer: null },    // nur UG: Handelsregister (Registergericht, HRB-Nummer)
+    aufsicht: null,                       // zuständige Aufsichtsbehörde bzw. Kammer/Berufsrecht, falls zutreffend
+    verantwortlichMStV: null,             // { name, anschrift } nach § 18 Abs. 2 MStV, falls journalistisch-redaktionelle Inhalte angeboten werden
+    datenschutzKontakt: null,             // { name, email } – Datenschutzbeauftragte:r oder Ansprechperson für Datenschutz
+    gueltigAb: null,                      // ISO-Datum, ab dem diese Betreiberangaben/Textfassung gelten (z. B. '2027-01-01')
+    rechtstexteFreigegeben: false,        // erst true, wenn Impressum/Datenschutz/AGB/AVV/KI-Hinweise fachlich geprüft UND alle Platzhalter ersetzt sind
+    textVersion: '0.1-entwurf',           // Versionsnummer der Rechtstexte (bei jedem Betreiber- oder Textwechsel erhöhen)
+    social: [],                           // [{ label: 'LinkedIn', href: 'https://…' }]
   },
+
+  /** Abgeleitete Sicht auf `operator` (Kompatibilität). Hier nichts pflegen – nur `operator` ändern. */
+  company: null,
 
   /**
    * Kundenportal (Registrierung/Login). `null` = Portal noch nicht verfügbar: Der Einstieg bleibt der
@@ -134,7 +153,7 @@ const config = {
   },
 
   /** Rechtstexte: URLs auf externe, rechtlich geprüfte Seiten – sonst werden Platzhalterseiten erzeugt. */
-  legal: { imprintUrl: null, privacyUrl: null, termsUrl: null, reviewed: false /* erst true, wenn Impressum/Datenschutz/AGB anwaltlich geprüft sind (Release-Check) */ },
+  legal: { imprintUrl: null, privacyUrl: null, termsUrl: null, reviewed: false /* abgeleitet aus operator.rechtstexteFreigegeben */ },
   links: { about: null },
 
   trust: [
@@ -177,8 +196,8 @@ const config = {
     annual: null,
     /** Vertragslaufzeit/Kündigung: erst setzen, wenn vom Inhaber festgelegt (z. B. 'Monatlich kündbar.'). null = keine Aussage auf der Seite. */
     contractNote: null,
-    /** Vertragslaufzeit/Kündigung: erst setzen, wenn vom Inhaber festgelegt (z. B. 'Monatlich kündbar.'). null = keine Aussage auf der Seite. */
-    contractNote: null,
+    /** Interner Status (nie öffentlich angezeigt): erst true, wenn der Inhaber die Preise ausdrücklich bestätigt hat (Release-Check). */
+    confirmed: false,
     extraCostsNote:
       'Nicht enthalten sind Telefonie- und KI-Nutzungskosten über das Inklusivvolumen hinaus sowie Kosten für Drittsysteme. Was bei Ihrem Anrufvolumen anfällt, nennen wir Ihnen vorab im Angebot. Alle Preise netto zzgl. gesetzlicher USt., sofern nicht anders angegeben.',
     plans: [
@@ -217,4 +236,19 @@ const config = {
   },
 };
 config.demo.examples = config.demo.examples.map(withAudio);
+
+/* company = abgeleitete Sicht auf operator (nichts doppelt pflegen). */
+{
+  const o = config.operator;
+  const email = o.email?.info || o.email?.kundenservice || null;
+  config.company = {
+    legalName: o.name || null,
+    address: o.anschrift || null,
+    location: o.standort || null,
+    email,
+    phone: o.telefon || null,
+    social: o.social || [],
+  };
+  config.legal.reviewed = o.rechtstexteFreigegeben === true;
+}
 export default config;

@@ -6,12 +6,18 @@ import config from '../site.config.mjs';
 import { esc, icon, minMonthly } from '../src/components/ui.mjs';
 import * as S from '../src/components/sections.mjs';
 import { wizardPage } from '../src/components/onboarding.mjs';
+import { renderLegal, LEGAL_PAGES } from '../src/components/legal.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const exists = (p) => access(p).then(() => true, () => false);
 
 const c = structuredClone(config);
+/* Vorschau-Modus (TELVO_PREVIEW=1): nicht produktiv, nicht indexierbar, ohne Canonical/Sitemap/Organisationsdaten. */
+const preview = process.env.TELVO_PREVIEW === '1';
+c.preview = preview;
+if (preview) c.siteUrl = null;
+const TITLE_SUFFIX = preview ? ' (Vorschau)' : '';
 // Bilder, die laut Konfiguration existieren sollen, aber nicht in public/ liegen, werden zu Platzhaltern.
 const check = async (img) => (img && (await exists(path.join(root, 'public', img.src))) ? img : null);
 c.images.hero = await check(c.images.hero);
@@ -42,10 +48,10 @@ const head = ({ title, description, path: pth = '/', noindex = false, og = true,
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${cover ? ', viewport-fit=cover' : ''}">
-<title>${esc(title)}</title>
+<title>${esc(title + TITLE_SUFFIX)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#F7F4EE">
-${noindex ? '<meta name="robots" content="noindex">' : ''}
+${preview ? '<meta name="robots" content="noindex,nofollow">' : noindex ? '<meta name="robots" content="noindex">' : ''}
 ${c.siteUrl ? `<link rel="canonical" href="${esc(abs(pth))}">` : ''}
 <meta property="og:type" content="website"><meta property="og:locale" content="de_DE"><meta property="og:site_name" content="Telvo">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
@@ -63,19 +69,20 @@ ${extraCss ? `<link rel="stylesheet" href="/${extraCss}">` : ''}
 </head>`;
 
 const page = (body, meta) => `${head(meta)}
-<body>
+<body${preview ? ' class="is-preview"' : ''}>
 <a class="skip" href="#main">Zum Inhalt springen</a>
+${preview ? '<div class="preview-banner" data-preview-banner role="note"><strong>Vorschau-/Entwicklungsversion – nicht produktiv</strong> <span>· Rechtstexte ungeprüft · keine echten Verträge</span></div>' : ''}
 <div class="scrollbar" aria-hidden="true"><span data-scrollbar></span></div>
 ${S.header(c)}
 ${body}
 ${S.footer(c)}
-${S.dialogs(c, { callback: !!meta.phone })}
+${S.dialogs(c, { callback: !!(meta.phone || meta.callback) })}
 ${meta.totop ? `<button type="button" class="totop" data-totop aria-label="Nach oben">${icon('arrow')}</button>` : ''}
 <script src="/main.js" defer></script>
 <script src="/motion.js" defer></script>
-${meta.phone ? `<script src="/telvo-phone.js" defer></script>
-<script src="/callback.js" defer></script>
-<script src="/hero-demo.js" defer></script>` : ''}
+${meta.phone || meta.callback ? `<script src="/telvo-phone.js" defer></script>
+<script src="/callback.js" defer></script>` : ''}
+${meta.phone ? `<script src="/hero-demo.js" defer></script>` : ''}
 ${meta.pre ? `<script src="/${meta.pre}" defer></script>` : ''}
 ${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 </body></html>`;
@@ -91,16 +98,17 @@ const wizard = page(wizardPage(c), {
   path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js', cover: true,
 });
 
-const legal = (file, title, c2 = c) => page(
-  `<main id="main" class="legal container"><h1 class="h2">${title}</h1>
-  <div class="legal__notice" role="note"><strong>Hinweis zur Konfiguration:</strong> Dieser Text wurde noch nicht hinterlegt. Bitte hier die rechtlich geprüfte Fassung ergänzen oder in <code>site.config.mjs</code> unter <code>legal</code> eine externe URL eintragen. Es werden bewusst keine Angaben erfunden.</div>
-  ${file === 'impressum' ? `<p>Anbieter: ${esc(c.company.legalName || '[Firmenname fehlt]')}<br>Anschrift: ${c.company.address ? esc(`${c.company.address.street}, ${c.company.address.zip} ${c.company.address.city}`) : '[Anschrift fehlt]'}<br>E-Mail: ${esc(c.company.email || '[E-Mail fehlt]')}</p>` : ''}
-  <p><a href="/">← Zurück zur Startseite</a></p></main>`,
-  { title: `${title} – Telvo`, description: `${title} von Telvo`, path: `/${file}.html`, noindex: true, og: false },
-);
+const legalReport = [];
+const legalPage = (key) => {
+  const r = renderLegal(c, key);
+  legalReport.push(`${r.file}: ${r.count} Platzhalter`);
+  /* Entwürfe nie indexierbar; kontakt.html ist normal indexierbar (im Vorschau-Modus ohnehin noindex). */
+  return page(r.html, { title: `${r.title} – Telvo`, description: r.desc, path: `/${r.file}`, noindex: !r.indexable && !c.operator.rechtstexteFreigegeben, og: false, callback: key === 'kontakt' });
+};
 
-await rm(dist, { recursive: true, force: true });
+/* dist leeren, aber den Portal-Build (dist/portal, eigenes Skript) unangetastet lassen. */
 await mkdir(dist, { recursive: true });
+for (const e of await readdir(dist)) if (e !== 'portal') await rm(path.join(dist, e), { recursive: true, force: true });
 await cp(path.join(root, 'public'), dist, { recursive: true });
 const css = [];
 for (const f of ['tokens', 'base', 'components', 'sections', 'hero', 'responsive', 'motion']) css.push(await readFile(path.join(root, 'src/styles', `${f}.css`), 'utf8'));
@@ -117,9 +125,12 @@ const v = createHash('sha1').update(css.join('') + js).digest('hex').slice(0, 8)
 const ver = (html) => html.replace(/(href|src)="\/([\w.-]+\.(?:css|js))"/g, `$1="/$2?v=${v}"`);
 await writeFile(path.join(dist, 'index.html'), rebase(ver(home)));
 await writeFile(path.join(dist, 'einrichtung.html'), rebase(ver(wizard)));
-await writeFile(path.join(dist, 'impressum.html'), rebase(ver(legal('impressum', 'Impressum'))));
-await writeFile(path.join(dist, 'datenschutz.html'), rebase(ver(legal('datenschutz', 'Datenschutzerklärung'))));
-await writeFile(path.join(dist, 'agb.html'), rebase(ver(legal('agb', 'Allgemeine Geschäftsbedingungen'))));
-if (c.siteUrl) await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', '/einrichtung.html'].map((u) => `  <url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
-await writeFile(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n${c.siteUrl ? `Sitemap: ${c.siteUrl}/sitemap.xml\n` : ''}`);
+for (const key of Object.keys(LEGAL_PAGES)) await writeFile(path.join(dist, LEGAL_PAGES[key].file), rebase(ver(legalPage(key))));
+/* Sitemap nur im Produktionsmodus mit siteUrl; Entwurfs-Rechtstexte sind nicht enthalten. */
+if (!preview && c.siteUrl) {
+  const urls = ['/', '/einrichtung.html', '/kontakt.html', ...(c.operator.rechtstexteFreigegeben ? Object.values(LEGAL_PAGES).map((d) => '/' + d.file).filter((u) => u !== '/kontakt.html') : [])];
+  await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
+}
+await writeFile(path.join(dist, 'robots.txt'), preview ? `User-agent: *\nDisallow: /\n` : `User-agent: *\nAllow: /\n${c.siteUrl ? `Sitemap: ${c.siteUrl}/sitemap.xml\n` : ''}`);
+console.log(`Modus: ${preview ? 'VORSCHAU (nicht produktiv)' : 'Produktion'} | Rechtsseiten: ${legalReport.join(', ')}`);
 console.log('Build fertig →', path.relative(root, dist), '| Bilder:', c.images.hero ? 'Hero ok' : 'Hero fehlt');

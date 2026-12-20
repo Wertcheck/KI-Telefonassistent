@@ -138,6 +138,7 @@ export const wizardPage = (c) => {
         </div>
         <div class="summary" data-summary></div>
         <div data-only="selbst">${more('Gesprächsvorschau', '<div class="preview" data-preview-host="full"></div>', 'more-preview')}</div>
+        ${c.preview && !ob.endpoint ? '<p class="wiz__preview" role="note"><strong>Vorschau:</strong> Es werden keine Daten an Telvo übermittelt. Das Einrichtungspaket wird nur lokal in Ihrem Browser erzeugt.</p>' : ''}
         <label class="opt-check opt-check--box"><input type="checkbox" name="consent" required><span>Ich bin einverstanden, dass meine Angaben und Dokumente zur Einrichtung verarbeitet werden. <a href="${esc(c.legal.privacyUrl || '/datenschutz.html')}">Datenschutz</a></span></label>
         <p class="err" id="consent-e" hidden></p>
         <div class="result" data-result hidden role="status"></div>

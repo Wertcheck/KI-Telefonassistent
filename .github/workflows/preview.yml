@@ -1,0 +1,54 @@
+name: Preview (nicht produktiv)
+
+# Manuelle Vorschau der Website auf GitHub Pages. Läuft NIE automatisch (kein push/pull_request-Trigger).
+# Das Ergebnis ist eine Entwicklungs-/Vorschauversion: Banner auf jeder Seite, noindex, Rechtstexte ungeprüft.
+# Es ist NICHT die Produktion: telvo.de ist an dieses Repository nicht angeschlossen (kein DNS, kein CNAME).
+# Das Kundenportal und die API sind nicht Teil der Vorschau (kein Backend-Hosting freigegeben).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Tests (ohne Datenbank)
+        run: node --test server/test/*.test.mjs
+      - name: Build (Vorschau-Modus)
+        run: npm run build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          TELVO_PREVIEW: "1"
+      - name: Vorschau-Schutz prüfen (Banner, noindex, kein Canonical)
+        run: |
+          grep -q 'name="robots" content="noindex' dist/index.html
+          grep -qi 'Vorschau' dist/index.html
+          ! grep -q 'rel="canonical"' dist/index.html
+          grep -q '^Disallow: /' dist/robots.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

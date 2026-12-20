@@ -14,11 +14,21 @@ const blockers = [], warnings = [], ok = [];
 const check = (cond, level, msg, hint = '') => { (cond ? ok : level === 'B' ? blockers : warnings).push(cond ? msg : hint ? `${msg} → ${hint}` : msg); };
 const dist = (f) => { try { return readFileSync(path.join(root, 'dist', f), 'utf8'); } catch { return null; } };
 
-// Firmendaten / Pflichtangaben (nie erfinden – müssen vom Inhaber kommen)
-check(!!c.company.legalName, 'B', 'company.legalName gesetzt', 'Firmenname laut Impressum fehlt');
-check(!!c.company.address?.street && !!c.company.address?.zip && !!c.company.address?.city, 'B', 'company.address vollständig', 'ladungsfähige Anschrift fehlt (Impressumspflicht, § 5 DDG)');
-check(!!c.company.email, 'B', 'company.email gesetzt', 'Kontakt-E-Mail fehlt (Impressum, Kontaktformular-Fallback, E-Mail-Vorlage)');
-check(!!c.company.phone, 'W', 'company.phone gesetzt', 'ohne Demo-/Kontaktnummer bleibt „Demo anrufen“ ein Kontaktformular');
+// Betreiber (operator) – Pflichtangaben, nie erfinden; alles kommt aus site.config.mjs → operator
+const o = c.operator;
+check(['einzelunternehmen', 'ug'].includes(o.rechtsform), 'B', `operator.rechtsform gültig (${o.rechtsform})`, "muss 'einzelunternehmen' oder 'ug' sein");
+check(!!o.name, 'B', 'operator.name gesetzt', 'Name/Firma laut Impressum fehlt');
+check(!!o.vertretung, 'B', `operator.vertretung (${o.rechtsform === 'ug' ? 'Geschäftsführer:in' : 'Inhaber:in'}) gesetzt`, 'vertretungsberechtigte Person fehlt');
+check(!!o.anschrift?.street && !!o.anschrift?.zip && !!o.anschrift?.city, 'B', 'operator.anschrift vollständig', 'ladungsfähige Anschrift fehlt (Impressumspflicht, § 5 DDG)');
+check(!!(o.email?.info || o.email?.kundenservice), 'B', 'operator.email (info@ oder kundenservice@) gesetzt', 'Kontakt-E-Mail fehlt (Impressum, Kontaktformular-Fallback, E-Mail-Vorlage)');
+check(!!o.email?.info && !!o.email?.kundenservice, 'W', 'operator.email.info und .kundenservice gesetzt', 'beide Adressen werden auf Kontakt-/Rechtsseiten genannt');
+check(!!o.datenschutzKontakt?.email, 'B', 'operator.datenschutzKontakt gesetzt', 'Datenschutz-Kontakt fehlt (Datenschutzerklärung)');
+check(!!o.gueltigAb, 'B', 'operator.gueltigAb gesetzt', 'Gültigkeitsdatum der Textfassung fehlt');
+if (o.rechtsform === 'ug') check(!!o.register?.gericht && !!o.register?.nummer, 'B', 'operator.register (Gericht, HRB) gesetzt', 'Registerangaben der UG fehlen');
+check(!!o.ustIdNr, 'W', 'operator.ustIdNr gesetzt', 'USt-IdNr. fehlt (oder Entfall im Impressum bestätigen)');
+check(!!o.telefon, 'W', 'operator.telefon gesetzt', 'ohne Demo-/Kontaktnummer bleibt „Demo anrufen“ ein Kontaktformular');
+check(o.rechtstexteFreigegeben === true, 'B', 'operator.rechtstexteFreigegeben = true', 'Rechtstexte sind nicht fachlich geprüft/freigegeben (Version ' + o.textVersion + ')');
+check(c.pricing.confirmed === true, 'B', 'Preise vom Inhaber bestätigt (pricing.confirmed)', 'Preisbestätigung ausstehend (Preise stehen aus site.config.mjs; nicht öffentlich vermerkt)');
 
 // Domain / SEO
 check(!!c.siteUrl, 'B', 'siteUrl gesetzt', 'ohne siteUrl: kein Canonical, kein og:image, keine sitemap.xml, keine Offer-/Organization-Daten (z. B. https://www.telvo.de)');
@@ -36,19 +46,19 @@ check(missingInd.length === 0, 'W', 'Branchenbilder vollständig', `Platzhalter 
 check(!!c.portalUrl, 'B', 'portalUrl gesetzt (Registrierung/Login/Kundenportal erreichbar)', 'Portal nicht angebunden: Website zeigt nur den Wizard-Einstieg, kein Konto/Login');
 check(!!(c.contact.formEndpoint || c.company.email), 'B', 'Kontaktformular hat ein Ziel (formEndpoint oder company.email)', 'Anfragen aus dem Kontaktdialog kämen nirgends an');
 check(!!c.onboarding.endpoint, 'W', 'Wizard sendet direkt (onboarding.endpoint)', 'derzeit nur Download-Paket + E-Mail-Vorlage');
-check(!!c.callback.endpoint, 'W', 'Testanruf-Dienst angebunden (callback.endpoint)', 'Hero zeigt statt „Anruf erhalten“ das Beispielgespräch; Testanruf nicht aktiv');
+check(!!c.callback.endpoint, 'W', 'Testanruf-Dienst angebunden (callback.endpoint)', '„Jetzt Anruf erhalten“ öffnet einen Dialog, der die Nichtverfügbarkeit offen nennt; Testanruf nicht aktiv');
 check(c.integrations.verified.length > 0, 'W', 'Mindestens eine Integration verifiziert', 'Integrationen werden korrekt nur als „mögliche Ziele“ dargestellt');
 check(!!c.pricing.contractNote, 'W', 'pricing.contractNote (Laufzeit/Kündigung) festgelegt', 'Seite macht keine Aussage zu Vertragslaufzeit/Kündigung; AGB nötig');
 
-// Rechtstexte
-check(!!c.legal.reviewed, 'B', 'Rechtstexte als rechtlich geprüft markiert (legal.reviewed)', 'Impressum, Datenschutzerklärung und AGB sind nicht rechtlich geprüft');
-for (const [k, label, file] of [['imprintUrl', 'Impressum', 'impressum.html'], ['privacyUrl', 'Datenschutzerklärung', 'datenschutz.html'], ['termsUrl', 'AGB', 'agb.html']]) {
+// Rechtstexte: alle Seiten müssen existieren, frei von Platzhaltern und ohne Entwurfsblock sein
+check(!!c.legal.reviewed, 'B', 'Rechtstexte als rechtlich geprüft markiert (operator.rechtstexteFreigegeben)', 'Impressum, Datenschutz, AGB, AVV und KI-Hinweise sind nicht rechtlich geprüft');
+for (const [label, file] of [['Impressum', 'impressum.html'], ['Datenschutzerklärung', 'datenschutz.html'], ['AGB', 'agb.html'], ['AVV', 'avv.html'], ['KI und Aufzeichnung', 'ki-und-aufzeichnung.html'], ['Kontakt', 'kontakt.html']]) {
   const html = dist(file);
-  const placeholder = !c.legal[k] && (!html || html.includes('noch nicht hinterlegt'));
-  check(!placeholder, 'B', `${label}: echter Text hinterlegt`, `${file} ist nur eine Platzhalterseite (legal.${k} nicht gesetzt)`);
+  const n = html ? (html.match(/data-placeholder/g) || []).length : -1;
+  const draft = html ? /data-legal-draft/.test(html) : true;
+  check(!!html && n === 0 && !draft, 'B', `${label}: vollständig, ohne Platzhalter und Entwurfsstatus`, !html ? `${file} fehlt im Build` : `${file}: ${n} offene Platzhalter${draft ? ', Entwurfsblock sichtbar' : ''}`);
 }
-const imp = dist('impressum.html');
-check(!!imp && !/\[(Firmenname|Anschrift|E-Mail) fehlt\]/.test(imp), 'B', 'Impressum ohne fehlende Pflichtangaben', 'Platzhalter „[… fehlt]“ im gebauten Impressum');
+check(!!dist('index.html') && /href="\/impressum\.html"/.test(dist('index.html')) && /href="\/ki-und-aufzeichnung\.html"/.test(dist('index.html')) && /href="\/avv\.html"/.test(dist('index.html')), 'B', 'Footer verlinkt alle Rechtsseiten', '');
 
 // Audio-Hinweise
 try {
@@ -57,9 +67,11 @@ try {
 } catch { check(false, 'W', 'public/audio/manifest.json lesbar'); }
 
 // Build-Ausgabe
+const isPreview = /data-preview-banner/.test(dist('index.html') || '');
+check(!isPreview, 'B', 'Build ist ein Produktionsbuild (ohne TELVO_PREVIEW)', 'dist/ ist ein Vorschau-Build: nicht produktiv, noindex, Vorschau-Banner');
 check(!!dist('index.html'), 'B', 'dist/index.html vorhanden', 'zuerst `node scripts/build.mjs` ausführen');
 const idx = dist('index.html') || '';
-check(!/data-open-callback/.test(idx) || !!c.callback.endpoint, 'W', 'Kein toter „Anruf erhalten“-Button', '');
+check(!/data-open-callback/.test(idx) || !!c.callback.endpoint, 'W', 'Kein toter „Anruf erhalten“-Button', 'Button sichtbar, aber ohne callback.endpoint nur mit Hinweisdialog');
 check(/<h1[ >]/.test(idx) && /<main /.test(idx) && /class="skip"/.test(idx), 'B', 'Grundstruktur: h1, main, Skip-Link', '');
 
 const line = (t, a) => a.forEach((x) => console.log(`  ${t} ${x}`));

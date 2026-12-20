@@ -201,3 +201,9 @@ $$('[data-billing]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 
+
+/* Vorschau-Banner: Höhe als CSS-Variable (sticky Header sitzt darunter) */
+{
+  const pb = document.querySelector('[data-preview-banner]');
+  if (pb) { const set = () => document.documentElement.style.setProperty('--banner-h', pb.offsetHeight + 'px'); set(); addEventListener('resize', set); document.fonts?.ready.then(set); }
+}
