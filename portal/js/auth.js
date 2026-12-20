@@ -25,9 +25,14 @@ const MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const pwHint = 'Mindestens 10 Zeichen, nicht zu einfach und nicht Ihre E-Mail-Adresse.';
 
 /* ---------- Registrierung ---------- */
-export function register() {
+/* Übergabe-Token aus dem Website-Assistenten: nur im Arbeitsspeicher (aus der URL entfernt), bleibt bei Neuladen der Registrierungsseite erhalten. */
+let handoverToken = '';
+export const keepHandover = (t) => { if (t && /^[\w-]{8,200}$/.test(t)) handoverToken = t; };
+export function register(handoverParam = '') {
+  keepHandover(handoverParam);
+  const handover = handoverToken;
   let draft = null;
-  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && d.modell && typeof d.modell === 'object') draft = d.modell; } catch { /* kein Entwurf */ }
+  if (!handover) try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && d.modell && typeof d.modell === 'object') draft = d.modell; } catch { /* kein Entwurf */ }
   const u = draft?.unternehmen || {};
   const email = textField({ label: 'E-Mail-Adresse', type: 'email', value: u.email || '', autocomplete: 'email', name: 'email' });
   const pw = textField({ label: 'Passwort', type: 'password', autocomplete: 'new-password', hint: pwHint, name: 'new-password' });
@@ -50,7 +55,7 @@ export function register() {
     termsErr.textContent = terms.checked ? '' : 'Bitte stimmen Sie den AGB und der Datenschutzerklärung zu.'; if (!terms.checked) bad = true;
     if (bad) { f.querySelector('[aria-invalid="true"], #terms')?.focus(); return; }
     try {
-      await post('/auth/register', { email: email.input.value.trim(), password: pw.input.value, name: name.input.value.trim(), company: company.input.value.trim(), acceptTerms: true, marketingConsent: mk.checked, ...(draft ? { draft } : {}) });
+      await post('/auth/register', { email: email.input.value.trim(), password: pw.input.value, name: name.input.value.trim(), company: company.input.value.trim(), acceptTerms: true, marketingConsent: mk.checked, ...(handover ? { handover } : draft ? { draft } : {}) });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422 && e.details?.fields) {
         const fl = e.details.fields; let first = null;
@@ -61,11 +66,13 @@ export function register() {
       }
       throw e;
     }
-    if (draft) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignorieren */ } }   // erst nach 202
+    if (draft || handover) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignorieren */ } }   // erst nach 202
+    handoverToken = '';
     pendingEmail = email.input.value.trim(); go('#/check-email');
   }, { extra: [strength, termsRow, mkRow] });
   return layout('Konto anlegen', 'Telvo Kundenportal: Richten Sie Ihren Telefonassistenten ein und verwalten Sie ihn.',
     inviteHint(),
+    handover && banner('info', h('p', { text: 'Ihre Angaben aus dem Einrichtungsassistenten werden übernommen. Sie können sie nach der Anmeldung ändern.' })),
     draft && (u.name || u.ansprechpartner || u.email) && banner('info', h('p', { text: `Ihre Angaben aus dem Einrichtungsassistenten${u.name ? ` (${u.name})` : ''} werden übernommen. Sie können sie nach der Anmeldung ändern.` })),
     f, h('p', { class: 'alt' }, 'Bereits ein Konto? ', h('a', { href: '#/login', text: 'Anmelden' })));
 }

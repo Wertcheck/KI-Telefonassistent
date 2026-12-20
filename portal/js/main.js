@@ -1,13 +1,14 @@
 /* Hash-Router und Anwendungsrahmen des Kundenportals. */
-import { warmBot, h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
+import { runLeave, warmBot, h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, confirmDialog, role, membership, selectTenant, syncTenant, can, pendingInvite, setPendingInvite, ROLE_LABEL } from './core.js';
 import { team } from './team.js';
 import * as auth from './auth.js';
 import { assistantPage } from './assistant.js';
 import * as pg from './pages.js';
+import { einrichtung } from './onboarding.js';
 
 const app = document.getElementById('app');
-const NAV = [['#/', 'Übersicht', 'home'], ['#/assistant', 'Assistent', 'mic'], ['#/telephony', 'Telefonie', 'phone'], ['#/plan', 'Tarif', 'card'], ['#/account', 'Konto', 'user']];
-const sideExtra = () => [['#/calls', 'Anrufe', 'list'], ...(can.manage ? [['#/team', 'Team', 'users']] : [])];
+const NAV = [['#/', 'Übersicht', 'home'], ['#/einrichtung', 'Einrichtung', 'check'], ['#/assistant', 'Assistent', 'mic'], ['#/plan', 'Tarif', 'card'], ['#/account', 'Konto', 'user']];
+const sideExtra = () => [['#/telephony', 'Telefonie', 'phone'], ['#/calls', 'Anrufe', 'list'], ...(can.manage ? [['#/team', 'Team', 'users']] : [])];
 const PUBLIC = new Set(['login', 'register', 'check-email', 'verify', 'forgot', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
 const TOKENED = new Set(['verify', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
 let lastHash = '', rendering = 0;
@@ -50,10 +51,11 @@ function shell(content, current) {
 }
 
 async function route() {
-  const my = ++rendering; warmBot();
+  const my = ++rendering; warmBot(); runLeave();
   let { path, query } = parse(location.hash);
   if (path === '') path = 'dash';
-  let token = '';
+  let token = '', handover = '';
+  if (path === 'register' && query.has('handover')) { handover = query.get('handover') || ''; auth.keepHandover(handover); history.replaceState(null, '', `${location.pathname}${location.search}#/register`); }   // Übergabe-Token sofort aus der URL
   if (path === 'invite' && query.has('token')) { setPendingInvite(query.get('token') || ''); history.replaceState(null, '', `${location.pathname}${location.search}#/invite`); }   // Einladungs-Token sofort aus der URL, nur sessionStorage
   if (TOKENED.has(path)) { token = query.get('token') || ''; if (query.has('token')) history.replaceState(null, '', `${location.pathname}${location.search}#/${path}`); }   // Token sofort aus der URL entfernen
   if (state.me === undefined || (state.me === null && !PUBLIC.has(path))) { if (state.me === undefined) await refreshMe().catch(() => { state.me = null; }); }
@@ -66,7 +68,7 @@ async function route() {
   }
   switch (path) {
     case 'login': node = auth.login(async (r) => { syncTenant(); const to = r.mfaRestricted ? '#/mfa' : afterAuth(); state.returnTo = ''; navigate(to); }); break;
-    case 'register': node = auth.register(); break;
+    case 'register': node = auth.register(handover); break;
     case 'check-email': node = auth.checkEmail(); break;
     case 'verify': node = auth.verify(token); break;
     case 'forgot': node = auth.forgot(); break;
@@ -75,6 +77,7 @@ async function route() {
     case 'newsletter/unsubscribe': node = auth.newsletter('unsubscribe', token); break;
     case 'mfa': node = auth.mfa(async () => { await refreshMe(); navigate(afterAuth()); }); break;
     case 'invite': node = auth.invite(async (r) => { await refreshMe(); if (r?.tenantId) selectTenant(r.tenantId); navigate('#/'); }, () => route()); break;
+    case 'einrichtung': node = shell(einrichtung(), (current = '#/einrichtung')); break;
     case 'dash': node = shell(pg.dashboard(), (current = '#/')); break;
     case 'assistant': node = shell(assistantPage(), (current = '#/assistant')); break;
     case 'telephony': node = shell(pg.telephony(), (current = '#/telephony')); break;

@@ -60,3 +60,31 @@ Je Seite zusätzlich wie in Runde 1: kein horizontales Scrollen, Touch-Ziele ≥
 - Einladungs-E-Mails werden ohne E-Mail-Dienst nicht versendet; der Link kommt nur aus dem Dev-Postausgang. Das Portal sagt das offen.
 - Newsletter-Status ist per API nicht abfragbar; die Seite kann daher nicht anzeigen, ob bereits eine Einwilligung besteht.
 - Entfernen/Rollenwechsel wirken serverseitig sofort; bereits geöffnete Portalseiten des betroffenen Benutzers merken es erst bei der nächsten Anfrage (dann 403 bzw. Hinweis).
+
+## Runde 3: automatisiertes Onboarding
+
+Stand: lokale Prüfung gegen die Dev-API (PostgreSQL-Testcluster, Mailversand nur im Dev-Postausgang, kein echter Anbieter, keine Zahlung, kein Anruf).
+
+### Umgesetzt (nur Portal; Server unverändert)
+- Neue Seite **Einrichtung** (`#/einrichtung`, `portal/js/onboarding.js`) in Navigation und Übersicht: Schrittliste mit Zuständen (erledigt/jetzt dran/offen/wartet/optional), Auftragsstatus, Fehler- und Wartemeldungen (blocked: „Telvo wurde informiert“), Verlauf, Telefonie/Weiterleitungshinweis, Dokumenten-Upload (Liste, Status, Löschen), „Einrichtung starten“, simuliertes Testgespräch, Testergebnisse, Freigabe-Dialog (Bestätigung + Passwort), Wiederholen, Abbrechen, Liste „Für die Live-Schaltung“.
+- Polling alle 4 s nur in Worker-Phasen, pausiert bei verstecktem Tab, wird beim Seitenwechsel beendet (`onLeave/runLeave` in `core.js`); Statusänderungen über `aria-live`.
+- Übersicht/Assistent/Telefonie: alter Ablauf „Aktivierung anfragen“ und die Texte „Aktivierung erfolgt durch Telvo“ entfernt; Status `aktivierung_angefragt` heißt „Einrichtung läuft“. Keine ZIP-/Paket-/E-Mail-an-Telvo-Hinweise mehr im Portal.
+- Tarif: Umschalter monatlich/jährlich (Rabatt, Monatspreis, Jahrespreis), Hinweis „Preise vorläufig“, `interval` wird gesendet, Nutzungsbalken (`<progress>` plus Text), Rechnungsliste bzw. „Keine Rechnungen“.
+- Registrierung: `#/register?handover=…` wird gelesen, sofort aus der URL entfernt und als `handover` gesendet (dann nicht zusätzlich `draft`); localStorage-Entwurf bleibt der Pfad ohne Token.
+- Editor: Auto-Speichern (2 s, nur mit bekannter Revision, still, Konfliktdialog wie bisher); nach „Veröffentlichen“ Hinweis mit Link, wenn eine laufende Einrichtung dadurch abgebrochen wurde.
+- Hinweis zu Backend-Daten: Die `href`-Werte in `steps` (`#/konto`, `#/tarif`, `#/assistent`) passen nicht zu den Portal-Routen; das Portal ordnet Links daher über die Schritt-ID zu.
+
+### Prüfung
+`scripts/qa-portal-onboarding.mjs` (Chrome per DevTools-Protokoll), zwei Läufe, je ein vollständiger Weg in echtem Browser bei 390 px; Zustände zusätzlich bei 360/390/768/1280 px geprüft (35 Audits je Lauf: horizontaler Überlauf, „false/null/undefined“-Text, Touch-Ziele ≥ 44 px, Kontrast AA, Konsole):
+- `MODE=live` (Dev-API mit `test-live`): Übergabe-Token → Registrierung → E-Mail-Link aus Outbox → MFA → Tarif jährlich → Auto-Speichern → Veröffentlichen → Upload (TXT, PDF; .exe clientseitig abgelehnt) → Start → automatisch bis „Bereit zur Prüfung und Freigabe“ → Testgespräch → Freigabe (leere Bestätigung, fehlendes und falsches Passwort abgewiesen) → „Aktivierung läuft“ mit offenem Vertrags-Gate → Vertragsbestätigung (Dev-Betreiber) → automatisch „Aktiv“. **209 bestanden, 0 fehlgeschlagen.**
+- `MODE=sandbox` (Standardtreiber): gleicher Weg bis zur Freigabe, endet mit „Testbetrieb abgeschlossen (nicht aktiv)“, Assistent serverseitig nicht aktiv. **204 bestanden, 0 fehlgeschlagen.**
+- Regression (390 px, je Lauf): Übersicht, Telefonie, Konto, Team, Assistent, Anrufe laden; Pausieren-Aktion bei aktivem Assistenten vorhanden; nach Seitenwechsel kein weiteres Polling (0 Anfragen in 5,5 s).
+- Ergebnis der Audits: 0 Überläufe, 0 Touch-Ziel-Verstöße, 0 Kontrastverstöße, 0 Konsolenfehler (erwartete Browser-Logs „401 auf /me vor Anmeldung“ und „403 bei falschem Freigabe-Passwort“ sind im Skript ausgenommen).
+- Tab-Reihenfolge (390 px) der Einrichtungsseite: Start-Button → Dokumente → Löschen-Schaltflächen → Dateiauswahl → Hochladen → Verweise → Navigation; jedes fokussierte Element zeigte einen Fokusring.
+
+### Nicht getestet (ehrlich)
+- Zustände `failed` (Wiederholen) und `blocked` im Browser nicht erzeugt (nur Code gegen den Vertrag); ebenso „Abbrechen“.
+- Hinweis-Dialog „Laufende Einrichtung abgebrochen“ nach erneutem Veröffentlichen nicht im Browser ausgelöst.
+- Rollen (Leser/Bearbeiter) auf der Einrichtungsseite nur über die `can`-Logik umgesetzt, nicht im Browser geprüft.
+- Pausieren des Pollings bei verstecktem Tab nicht automatisiert geprüft; Screenreader nicht manuell getestet.
+- Telefonie, Zahlung und Mails sind weiterhin Test-/Simulationsmodus; echte Anbieter wurden nie kontaktiert.

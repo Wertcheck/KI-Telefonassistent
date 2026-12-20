@@ -193,3 +193,32 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
   .toasts{left:auto;right:1.5rem;bottom:1.5rem;max-width:26rem}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Einrichtung, Tarif-Intervall, Fortschritt */
+.pill--bad{background:var(--error-tint);color:#7f1914}
+.pill--done{background:var(--mint-2);color:#0c4a31}
+.pill--current{background:#FFF0C2;color:#5c3f00}
+.pill--blocked{background:#FFF0C2;color:#5c3f00}
+.pill--todo,.pill--optional{background:var(--beige);color:var(--dark)}
+.meter{display:block;width:100%;height:.9rem;margin:.3rem 0 .8rem;border:0;border-radius:var(--r-pill);overflow:hidden;background:var(--beige);accent-color:var(--green-strong)}
+.meter::-webkit-progress-bar{background:var(--beige);border-radius:var(--r-pill)}
+.meter::-webkit-progress-value{background:var(--green-strong);border-radius:var(--r-pill)}
+.meter::-moz-progress-bar{background:var(--green-strong);border-radius:var(--r-pill)}
+.meter--over::-webkit-progress-value{background:#8a5a00}
+.meter--over::-moz-progress-bar{background:#8a5a00}
+.plain{margin:0 0 .8rem;padding-left:1.1rem}
+.plain li{margin:.2rem 0;overflow-wrap:anywhere}
+.onb-steps{padding:0}
+.onb-steps .gate__i{background:var(--beige);color:var(--dark)}
+.onb-steps .is-done .gate__i{background:var(--mint-2);color:#0c5c3a}
+.onb-steps .is-current .gate__i,.onb-steps .is-blocked .gate__i{background:#FFF0C2;color:#6b4a00}
+.onb-steps li>div{min-width:0;overflow-wrap:anywhere}
+.spin{display:inline-block;width:.9rem;height:.9rem;margin-left:.6rem;vertical-align:-.1rem;border:2px solid var(--green-strong);border-right-color:transparent;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.choices--row{flex-direction:row;flex-wrap:wrap;gap:.4rem 1.5rem}
+.seg{margin:0 0 1rem}
+.card--hero{border:2px solid var(--green-strong)}
+#onb-docs:focus{outline:none}
+.dlg .field{margin:0}
+.card .vlist .btn{flex:0 0 auto}
+@media (min-width:900px){.card--hero{grid-column:1/-1}}

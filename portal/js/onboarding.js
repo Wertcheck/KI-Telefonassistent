@@ -126,7 +126,7 @@ export function einrichtung() {
         return h('li', { class: `is-${s.state}`, ...(s.state === 'current' ? { 'aria-current': 'step' } : {}) },
           h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon(s.state === 'done' ? 'check' : s.state === 'blocked' ? 'alert' : s.state === 'current' ? 'info' : 'list')),
           h('div', null, h('strong', { text: s.label }), ' ', h('span', { class: `pill pill--${s.state}`, text: STATE_TXT[s.state] || s.state }), s.hint && h('p', { class: 'muted', text: s.hint }),
-            ln && h('a', { href: s.id === 'dokumente' ? '#/einrichtung' : ln[0], text: ln[1], onclick: s.id === 'dokumente' ? (e) => { e.preventDefault(); document.getElementById('onb-docs')?.scrollIntoView({ block: 'start' }); document.getElementById('onb-docs')?.focus({ preventScroll: true }); } : undefined }));
+            ln && h('a', { href: s.id === 'dokumente' ? '#/einrichtung' : ln[0], text: ln[1], onclick: s.id === 'dokumente' ? (e) => { e.preventDefault(); document.getElementById('onb-docs')?.scrollIntoView({ block: 'start' }); document.getElementById('onb-docs')?.focus({ preventScroll: true }); } : undefined })));
       }))));
 
     /* Tests */
@@ -153,7 +153,7 @@ export function einrichtung() {
     f.append(h('section', { class: 'card', 'aria-labelledby': 'onb-live-h' }, h('h2', { id: 'onb-live-h', text: 'Für die Live-Schaltung' }),
       h('p', { class: 'muted', text: 'Diese Voraussetzungen müssen für eine echte Aktivierung erfüllt sein. Im Testmodus bleiben sie teils offen; der Assistent wird dann nicht aktiviert.' }),
       h('ul', { class: 'gates' }, d.liveGates.map((g) => h('li', { class: g.ok ? 'is-ok' : 'is-open' }, h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon(g.ok ? 'check' : 'alert')),
-        h('div', null, h('strong', null, g.label, h('span', { class: 'sr', text: g.ok ? ' – erfüllt' : ' – offen' })), !g.ok && g.hint && h('p', { class: 'muted', text: g.hint }), !g.ok && g.id === 'vertrag' && h('a', { href: '#/plan', text: 'Tarif ansehen' }))))))));
+        h('div', null, h('strong', null, g.label, h('span', { class: 'sr', text: g.ok ? ' – erfüllt' : ' – offen' })), !g.ok && g.hint && h('p', { class: 'muted', text: g.hint }), !g.ok && g.id === 'vertrag' && h('a', { href: '#/plan', text: 'Tarif ansehen' })))))));
 
     /* Verlauf */
     f.append(h('section', { class: 'card', 'aria-labelledby': 'onb-hist' }, h('h2', { id: 'onb-hist', text: 'Verlauf' }),

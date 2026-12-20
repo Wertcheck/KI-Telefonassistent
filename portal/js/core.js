@@ -114,19 +114,6 @@ export async function upload(path, file) {
 const leaveFns = [];
 export const onLeave = (fn) => { leaveFns.push(fn); };
 export const runLeave = () => { while (leaveFns.length) { try { leaveFns.pop()(); } catch { /* ignorieren */ } } };
-/** Datei-Upload: roher Body (application/octet-stream), Dateiname als Query-Parameter. Der Server entscheidet über Typ und Größe. */
-export async function upload(path, file) {
-  let res;
-  try { res = await fetch(API + path, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { accept: 'application/json', 'content-type': 'application/octet-stream', ...(state.me && state.tenantId ? { 'x-tenant-id': state.tenantId } : {}) }, body: file }); }
-  catch { throw new ApiError(0, 'netzwerk', 'Der Server ist nicht erreichbar. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.'); }
-  const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { /* kein JSON */ }
-  if (!res.ok) { if (res.status === 401 && data?.error === 'nicht_angemeldet') hooks.onSessionLost(); throw new ApiError(res.status, data?.error || 'fehler', data?.message || `Unerwarteter Fehler (${res.status}).`, data?.details); }
-  return data;
-}
-/** Aufräum-Funktionen der aktuellen Seite (Polling-Timer u. Ä.); der Router ruft sie vor jedem Seitenwechsel auf. */
-const leaveFns = [];
-export const onLeave = (fn) => { leaveFns.push(fn); };
-export const runLeave = () => { while (leaveFns.length) { try { leaveFns.pop()(); } catch { /* ignorieren */ } } };
 export const get = async (p, o) => (await api('GET', p, o)).data;
 export const post = async (p, body = {}, o) => (await api('POST', p, { body, ...o })).data;
 

@@ -216,11 +216,11 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
       const submitted = Boolean(job && !['canceled'].includes(job.stage));
       const steps = [
         { id: 'konto', label: 'Konto angelegt', state: 'done' },
-        { id: 'email', label: 'E-Mail-Adresse bestätigen', state: g('email') ? 'done' : 'todo', hint: 'Bestätigen Sie den Link in der Registrierungs-E-Mail.', href: '#/konto' },
-        { id: 'tarif', label: 'Tarif wählen', state: g('tarif') ? 'done' : 'todo', hint: sub ? `Gewählt: ${sub.plan_id} (${sub.billing_interval === 'yearly' ? 'jährlich' : 'monatlich'}).` : 'Wählen Sie Ihren Tarif. Die Zahlung ist erst für die Live-Schaltung nötig.', href: '#/tarif' },
-        { id: 'konfiguration', label: 'Assistent konfigurieren und veröffentlichen', state: g('konfiguration') ? 'done' : 'todo', hint: base.draft ? 'Es gibt ungeveröffentlichte Änderungen.' : 'Name, Leistungen, Öffnungszeiten, Verhalten, Weiterleitung.', href: '#/assistent' },
+        { id: 'email', label: 'E-Mail-Adresse bestätigen', state: g('email') ? 'done' : 'todo', hint: 'Bestätigen Sie den Link in der Registrierungs-E-Mail.', href: '#/account' },
+        { id: 'tarif', label: 'Tarif wählen', state: g('tarif') ? 'done' : 'todo', hint: sub ? `Gewählt: ${sub.plan_id} (${sub.billing_interval === 'yearly' ? 'jährlich' : 'monatlich'}).` : 'Wählen Sie Ihren Tarif. Die Zahlung ist erst für die Live-Schaltung nötig.', href: '#/plan' },
+        { id: 'konfiguration', label: 'Assistent konfigurieren und veröffentlichen', state: g('konfiguration') ? 'done' : 'todo', hint: base.draft ? 'Es gibt ungeveröffentlichte Änderungen.' : 'Name, Leistungen, Öffnungszeiten, Verhalten, Weiterleitung.', href: '#/assistant' },
         { id: 'dokumente', label: 'Dokumente hochladen (optional)', state: docs.length ? 'done' : 'optional', hint: `${docs.length} Dokument${docs.length === 1 ? '' : 'e'} hochgeladen.`, href: '#/einrichtung' },
-        { id: 'rufnummer', label: 'Rufnummer-Wunsch angeben', state: g('rufnummer') ? 'done' : 'todo', hint: 'Neue Nummer oder Weiterleitung Ihrer bestehenden Nummer.', href: '#/assistent' },
+        { id: 'rufnummer', label: 'Rufnummer-Wunsch angeben', state: g('rufnummer') ? 'done' : 'todo', hint: 'Neue Nummer oder Weiterleitung Ihrer bestehenden Nummer.', href: '#/assistant' },
         { id: 'einreichen', label: 'Einrichtung starten', state: submitted ? 'done' : (r2(gates) ? 'current' : 'todo'), hint: 'Prüft und provisioniert Ihren Assistenten automatisch.' },
         { id: 'pruefung', label: 'Automatische Prüfung und Test', state: !job || job.stage === 'canceled' ? 'todo' : ['failed'].includes(job.stage) ? 'blocked' : job.stage === 'blocked' ? 'blocked' : stageDone('testing') ? 'done' : 'current', hint: job ? STAGE_INFO[job.stage][1] : '' },
         { id: 'freigabe', label: 'Testgespräch prüfen und freigeben', state: job?.approved_at ? 'done' : job?.stage === 'awaiting_approval' ? 'current' : 'todo', hint: 'Ihre ausdrückliche Freigabe ist erforderlich.' },
