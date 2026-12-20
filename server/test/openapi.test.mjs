@@ -7,9 +7,9 @@ test('OpenAPI-Vertrag: gültige Struktur, jede dokumentierte Route existiert im 
   assert.equal(doc.openapi, '3.1.0');
   for (const [p, ops] of Object.entries(doc.paths)) for (const [m, o] of Object.entries(ops)) {
     assert.ok(o.summary && o.responses, `${m} ${p}`);
-    const lit = p.replace(/\{[a-z]+\}/g, '').replace(/\/$/, '');
+    const lit = p.replace(/\{[A-Za-z]+\}/g, '').replace(/\/$/, '');
     const key = lit.split('/').filter(Boolean).pop();
-    assert.ok(api.includes(`'${lit}'`) || api.includes(`'/${key}'`) || api.includes(`${key}'`), `Route ${p} im Router`);
+    assert.ok(api.includes(`'${lit}'`) || api.includes(`'/${key}'`) || api.includes(`${key}'`) || (p.includes('{') && api.includes(`${lit.split('/').slice(0, -1).join('/')}/`) && api.includes(key)), `Route ${p} im Router`);
   }
 });
 test('Vertrag benennt Pflicht-Sicherheitsangaben', () => {

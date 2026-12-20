@@ -2,7 +2,21 @@
 import { scrypt, randomBytes, createHash, createHmac, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
-const scryptAsync = promisify(scrypt);
+const scryptRaw = promisify(scrypt);
+/** N3: Höchstens MAX_PARALLEL scrypt-Berechnungen gleichzeitig (je ~32 MiB, Thread-Pool-Schutz), weitere warten in einer begrenzten Warteschlange;
+    ist sie voll, wird sofort abgelehnt (HTTP 503), statt Speicher/Thread-Pool des Servers zu erschöpfen. */
+export class BusyError extends Error { constructor() { super('Server ausgelastet'); this.code = 'BUSY'; } }
+export const scryptLimits = { maxParallel: 4, maxQueue: 32 };
+let running = 0; const waiting = [];
+async function scryptAsync(...args) {
+  if (running >= scryptLimits.maxParallel) {
+    if (waiting.length >= scryptLimits.maxQueue) throw new BusyError();
+    await new Promise((r) => waiting.push(r));
+  } else running++;
+  try { return await scryptRaw(...args); }
+  finally { const next = waiting.shift(); if (next) next(); else running--; }
+}
+export const scryptStats = () => ({ running, queued: waiting.length });
 const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 64, maxmem: 96 * 1024 * 1024 };
 
 export const sha256 = (s) => createHash('sha256').update(s).digest('hex');
@@ -22,7 +36,7 @@ export async function verifyPassword(pw, stored) {
   try {
     const h = await scryptAsync(String(pw).normalize('NFKC'), Buffer.from(salt, 'base64'), expected.length, { N: +N, r: +r, p: +p, maxmem: SCRYPT.maxmem });
     return h.length === expected.length && timingSafeEqual(h, expected);
-  } catch { return false; }
+  } catch (e) { if (e instanceof BusyError) throw e; return false; }   // Überlast ist kein „falsches Passwort“
 }
 export const needsRehash = (stored) => { const [, N, r, p] = String(stored).split('$'); return +N < SCRYPT.N || +r < SCRYPT.r || +p < SCRYPT.p; };
 /** Scheinprüfung gegen Zeitunterschiede bei unbekannter E-Mail (verhindert Benutzer-Erkennung über die Antwortzeit). */

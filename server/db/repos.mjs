@@ -69,6 +69,6 @@ export function tenantRepo(db, tenantId) {
     consents: { add: (kind, textVersion) => t((c) => c.query('INSERT INTO consents (tenant_id, kind, text_version) VALUES (app_tenant(), $1, $2)', [kind, textVersion])) },
     audit: { add: (actor, action, detail = {}) => t((c) => c.query('INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, $2, $3)', [actor, action, JSON.stringify(detail)])) },
     /** Löschung aller Mandantendaten (Kaskade). */
-    erase: () => t((c) => c.query('DELETE FROM tenants WHERE id = app_tenant()')),
+    erase: () => t(async (c) => { await c.query('UPDATE tenants SET deletion_requested_at = coalesce(deletion_requested_at, now()) WHERE id = app_tenant()'); await c.query('SELECT erase_tenant()'); }),
   };
 }

@@ -17,6 +17,8 @@ export function createAssistants({ db, audit }) {
   }
   const cfgView = (r) => r && ({ version: r.version, state: r.state, rev: r.rev, note: r.note, model: r.model, createdAt: r.created_at, updatedAt: r.updated_at, publishedAt: r.published_at });
   const syncVoice = (c, model) => c.query(`INSERT INTO tenant_config (tenant_id, version, model) SELECT app_tenant(), coalesce(max(version),0)+1, $1 FROM tenant_config`, [JSON.stringify(model)]);
+  /** Mandantenstatus für die Voice-Schicht (resolve_route prüft tenants.status): aktiv, sobald ein Assistent aktiv ist; pausiert, wenn nur pausierte existieren. */
+  const syncTenantStatus = (c) => c.query(`UPDATE tenants SET status = CASE WHEN EXISTS (SELECT 1 FROM assistants WHERE status = 'aktiv') THEN 'aktiv' WHEN EXISTS (SELECT 1 FROM assistants WHERE status = 'pausiert') THEN 'pausiert' ELSE 'entwurf' END WHERE id = app_tenant()`);
   const checkModel = (model) => {
     if (!model || typeof model !== 'object' || Array.isArray(model)) throw new ApiError(422, 'validierung', 'Die Konfiguration muss ein Objekt sein.');
     if (JSON.stringify(model).length > MAX_MODEL_BYTES) throw new ApiError(413, 'zu_gross', 'Die Konfiguration ist zu groß.');
@@ -140,8 +142,35 @@ export function createAssistants({ db, audit }) {
         if (!paused && a.status !== 'pausiert') throw new ApiError(409, 'nicht_pausiert', 'Der Assistent ist nicht pausiert.');
         const s = paused ? 'pausiert' : 'aktiv';
         await c.query('UPDATE assistants SET status = $2, updated_at = now() WHERE id = $1', [id, s]);
+        await syncTenantStatus(c);
         await c.query(`INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, $2, $3)`, [`user:${userId}`, paused ? 'assistent.pausiert' : 'assistent.fortgesetzt', JSON.stringify({ assistant: id })]);
         return { status: s };
+      });
+    },
+
+
+    /** Betreiberschritt (kein Kundenzugriff): Telvo hat Rufnummer/Weiterleitung eingerichtet und schaltet den Assistenten frei. */
+    async operatorActivate(tenantId, id, operator = 'operator') {
+      return T(tenantId, async (c) => {
+        const a = await mustGet(c, id, true);
+        if (a.status !== 'aktivierung_angefragt') throw new ApiError(409, 'zustand', `Aktivierung nur nach Anfrage möglich (Status „${a.status}“).`);
+        const v = (await c.query('SELECT model FROM assistant_configs WHERE assistant_id = $1 AND version = $2', [id, a.active_version])).rows[0];
+        if (!v) throw new ApiError(409, 'keine_version', 'Keine veröffentlichte Version.');
+        await c.query("UPDATE assistants SET status = 'aktiv', updated_at = now() WHERE id = $1", [id]);
+        await c.query("UPDATE activation_requests SET status = 'aktiviert' WHERE assistant_id = $1 AND status IN ('angefragt','in_bearbeitung')", [id]);
+        await syncVoice(c, v.model); await syncTenantStatus(c);
+        await c.query("INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'assistent.aktiviert', $2)", [operator, JSON.stringify({ assistant: id, version: a.active_version })]);
+        return { status: 'aktiv' };
+      });
+    },
+    async operatorReject(tenantId, id, note, operator = 'operator') {
+      return T(tenantId, async (c) => {
+        const a = await mustGet(c, id, true);
+        if (a.status !== 'aktivierung_angefragt') throw new ApiError(409, 'zustand', 'Keine offene Aktivierungsanfrage.');
+        await c.query("UPDATE assistants SET status = 'bereit', updated_at = now() WHERE id = $1", [id]);
+        await c.query("UPDATE activation_requests SET status = 'abgelehnt', note = $2 WHERE assistant_id = $1 AND status IN ('angefragt','in_bearbeitung')", [id, String(note || '').slice(0, 300)]);
+        await c.query("INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'aktivierung.abgelehnt', $2)", [operator, JSON.stringify({ assistant: id })]);
+        return { status: 'bereit' };
       });
     },
 

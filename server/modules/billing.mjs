@@ -5,7 +5,9 @@
    Kartendaten werden nie verarbeitet oder gespeichert. Eine echte Anbindung (z. B. Checkout-Seite eines Anbieters + signierte Webhooks) ersetzt nur den Adapter. */
 import { ApiError } from './identity.mjs';
 
-const TRANSITIONS = { ausgewaehlt: ['aktiv', 'beendet'], aktiv: ['zahlungsproblem', 'gekuendigt', 'beendet'], zahlungsproblem: ['aktiv', 'gekuendigt', 'beendet'], gekuendigt: ['aktiv', 'beendet'], beendet: [] };
+/** Erlaubte Statuswechsel – identisch zum Datenbank-Trigger subscriptions_guard (Migration 0003), der sie unabhängig vom Anwendungscode erzwingt. */
+export const TRANSITIONS = { ausgewaehlt: ['aktiv', 'beendet'], aktiv: ['zahlungsproblem', 'gekuendigt', 'beendet'], zahlungsproblem: ['aktiv', 'gekuendigt', 'beendet'], gekuendigt: ['aktiv', 'beendet'], beendet: ['ausgewaehlt', 'aktiv'] };
+export const EVENT_TYPES = ['payment_succeeded', 'payment_failed', 'period_renewed', 'period_ended', 'provider_canceled'];
 
 export function createBilling({ db, config, notify, audit }) {
   const T = (tid, fn) => db.withTenant(tid, fn);
@@ -33,7 +35,7 @@ export function createBilling({ db, config, notify, audit }) {
           return { sub: r, change: 'neu' };
         }
         if (s.status === 'beendet') {
-          const r = (await c.query(`UPDATE subscriptions SET plan_id=$1, plan_version=$2, status=$3, provider=$4, simulated=$5, cancel_requested_at=NULL, pending_plan_id=NULL, updated_at=now() WHERE id=$6 RETURNING *`, [plan.id, plan.version, mock ? 'aktiv' : 'ausgewaehlt', config.paymentDriver, mock, s.id])).rows[0];
+          const r = (await c.query(`UPDATE subscriptions SET plan_id=$1, plan_version=$2, status=$3, provider=$4, simulated=$5, cancel_requested_at=NULL, pending_plan_id=NULL, period_start=${mock ? 'now()' : 'NULL'}, period_end=${mock ? "now() + interval '1 month'" : 'NULL'} WHERE id=$6 RETURNING *`, [plan.id, plan.version, mock ? 'aktiv' : 'ausgewaehlt', config.paymentDriver, mock, s.id])).rows[0];
           return { sub: r, change: 'neu' };
         }
         if (s.plan_id === plan.id) { if (s.status === 'gekuendigt') { const r = (await c.query(`UPDATE subscriptions SET status='aktiv', cancel_requested_at=NULL, updated_at=now() WHERE id=$1 RETURNING *`, [s.id])).rows[0]; return { sub: r, change: 'fortgesetzt' }; } return { sub: s, change: 'unveraendert' }; }
@@ -48,6 +50,54 @@ export function createBilling({ db, config, notify, audit }) {
         await notify.send({ template: 'subscription_changed', to: email, userId, tenantId, data: { simulated: out.sub.simulated, title: out.sub.status === 'aktiv' ? 'Ihr Tarif' : 'Ihre Tarifwahl', text: out.sub.status === 'aktiv' ? `Ihr Tarif „${plan.name}“ ist ${out.sub.simulated ? '(im Testmodus) ' : ''}aktiv.` : `Wir haben Ihre Tarifwahl „${plan.name}“ vorgemerkt. Es wurde keine Zahlung ausgelöst und noch kein Vertrag geschlossen; Telvo meldet sich zur Bestätigung.` } });
       }
       return { subscription: subView(out.sub), change: out.change, driver: config.paymentDriver };
+    },
+
+
+    /** Betreiberschritt (kein Kundenzugriff): Telvo bestätigt eine vorgemerkte Tarifwahl als Vertrag (Rechnung, Provider „manuell“, keine Online-Zahlung). */
+    async operatorConfirm(tenantId, operator = 'operator') {
+      const sub = await T(tenantId, async (c) => {
+        const s = (await c.query('SELECT * FROM subscriptions FOR UPDATE')).rows[0];
+        if (!s) throw new ApiError(404, 'kein_abo', 'Es besteht kein Abonnement.');
+        if (s.status !== 'ausgewaehlt') throw new ApiError(409, 'zustand', `Nur eine vorgemerkte Tarifwahl kann bestätigt werden (Status „${s.status}“).`);
+        return (await c.query(`UPDATE subscriptions SET status='aktiv', provider='manuell', simulated=false, period_start=now(), period_end=now() + interval '1 month' WHERE id=$1 RETURNING *`, [s.id])).rows[0];
+      });
+      await audit.log({ tenantId, actor: operator, action: 'abo.vertrag_bestaetigt', detail: { plan: sub.plan_id } });
+      return { subscription: subView(sub) };
+    },
+
+    /** Zahlungs-/Vertragsereignis eines Anbieters (Adapter-Eingang; kein HTTP-Endpunkt, solange kein Anbieter mit signierten Webhooks angebunden ist).
+        Idempotent über die Ereignis-ID; ungültige Übergänge werden ignoriert und protokolliert statt den Zustand zu verfälschen (Out-of-Order-Zustellung). */
+    async applyEvent(tenantId, { id, type }) {
+      if (typeof id !== 'string' || !id || id.length > 200) throw new ApiError(422, 'validierung', 'Ereignis-ID fehlt.');
+      if (!EVENT_TYPES.includes(type)) throw new ApiError(422, 'validierung', 'Unbekannter Ereignistyp.');
+      const out = await T(tenantId, async (c) => {
+        const ins = await c.query('INSERT INTO billing_events (event_id, tenant_id, type, result) VALUES ($1, app_tenant(), $2, $3) ON CONFLICT (event_id) DO NOTHING', [id, type, 'angewendet']);
+        if (ins.rowCount === 0) return { duplicate: true };
+        const s = (await c.query('SELECT * FROM subscriptions FOR UPDATE')).rows[0];
+        const set = (status, extra = '') => c.query(`UPDATE subscriptions SET status=$1${extra} WHERE id=$2`, [status, s.id]);
+        const ignore = async () => { await c.query("UPDATE billing_events SET result='ignoriert' WHERE event_id=$1", [id]); return { applied: false }; };
+        if (!s) return ignore();
+        switch (type) {
+          case 'payment_succeeded':
+            if (!['ausgewaehlt', 'zahlungsproblem', 'aktiv'].includes(s.status)) return ignore();
+            await set('aktiv', ", period_start=now(), period_end=now() + interval '1 month'"); return { applied: true, status: 'aktiv' };
+          case 'payment_failed':
+            if (s.status !== 'aktiv') return ignore();
+            await set('zahlungsproblem'); return { applied: true, status: 'zahlungsproblem' };
+          case 'period_renewed':
+            if (s.status !== 'aktiv') return ignore();
+            if (s.pending_plan_id) { const p = (await c.query('SELECT version FROM plans WHERE id=$1', [s.pending_plan_id])).rows[0]; await c.query('UPDATE subscriptions SET plan_id=pending_plan_id, plan_version=$2, pending_plan_id=NULL WHERE id=$1', [s.id, p.version]); }
+            await c.query("UPDATE subscriptions SET period_start=now(), period_end=now() + interval '1 month' WHERE id=$1", [s.id]); return { applied: true, status: 'aktiv' };
+          case 'period_ended':
+            if (s.status !== 'gekuendigt') return ignore();
+            await set('beendet'); return { applied: true, status: 'beendet' };
+          case 'provider_canceled':
+            if (s.status === 'beendet') return ignore();
+            await set('beendet'); return { applied: true, status: 'beendet' };
+        }
+      });
+      if (out.applied) await audit.log({ tenantId, actor: 'anbieter', action: `abo.ereignis.${type}`, detail: { status: out.status } });
+      return out;
     },
 
     async cancel(tenantId, userId, email) {

@@ -55,7 +55,10 @@ export function createIdentity({ db, config, notify, audit, logger }) {
     await db.system((c) => c.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND ($2::uuid IS NULL OR id <> $2)`, [userId, exceptId]));
   }
 
-  return {
+  /** N1: Antwortzeit unabhängig davon, ob die Adresse bekannt ist (kein Mailversand-/Insert-Zeitunterschied): Mindestdauer je Aufruf. */
+  const padded = async (fn) => { const t0 = Date.now(); try { return await fn(); } finally { const w = (config.accountMinMs || 0) - (Date.now() - t0); if (w > 0) await new Promise((r) => setTimeout(r, w)); } };
+
+  const api = {
     userView, memberships, mfaRequired,
 
     async register({ email, password, name = '', company = '', acceptTerms, marketingConsent = false, draft = null, ip, ua }) {
@@ -212,4 +215,6 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       await db.system((c) => c.query('UPDATE users SET display_name = $2 WHERE id = $1', [userId, String(name || '').slice(0, 200)])); return { ok: true };
     },
   };
+  for (const k of ['register', 'forgotPassword', 'resendVerification']) { const orig = api[k]; api[k] = (...a) => padded(() => orig.apply(api, a)); }
+  return api;
 }

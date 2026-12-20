@@ -2,7 +2,7 @@
    Authentifizierung: Cookie `telvo_session` (Web, HttpOnly, SameSite=Lax, CSRF-Schutz über Origin-Prüfung) oder `Authorization: Bearer` (App/Clients, kein CSRF).
    Der Mandant wird NIE aus dem Body bestimmt, sondern aus den Mitgliedschaften der Sitzung (optional Header X-Tenant-Id, der gegen die Mitgliedschaften geprüft wird). */
 import { ApiError } from './modules/identity.mjs';
-import { normEmail } from './core/security.mjs';
+import { normEmail, BusyError } from './core/security.mjs';
 
 const COOKIE = 'telvo_session';
 const ROLES = {
@@ -10,10 +10,11 @@ const ROLES = {
   edit: ['owner', 'admin', 'editor'],
   manage: ['owner', 'admin'],
   billing: ['owner', 'billing'],
+  billingRead: ['owner', 'admin', 'billing'],   // Tarif-/Vertragsdaten sehen editor/viewer nicht
 };
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})';
 
-export function createApi({ config, identity, assistants, billing, notify, audit, limiter, logger, openapi }) {
+export function createApi({ config, identity, assistants, billing, team, notify, audit, limiter, logger, openapi }) {
   const secureCookie = config.production || config.cookieSecure;
   const cookieHeader = (token, maxAgeSec) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
   const parseCookies = (h) => Object.fromEntries(String(h || '').split(';').map((s) => s.trim().split(/=(.*)/s).slice(0, 2)).filter((a) => a[0]));
@@ -75,7 +76,7 @@ export function createApi({ config, identity, assistants, billing, notify, audit
       if (r === '/plans' && method === 'GET') { send(req, res, 200, { plans: await billing.plans(), payment: billing.capabilities() }); return true; }
       const ip = clientIp(req);
       // Nur lokale Entwicklung (TELVO_DEV_OUTBOX=1, env local/test): Mail-Ausgang einsehen, da kein Mailversand angebunden ist. In Produktion nicht verfügbar.
-      if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20 }) }); return true; }
+      if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20, reveal: true }) }); return true; }
       if (r === '/auth/register' && method === 'POST') {
         rate('reg:' + ip, 5, 3600e3); const b = await readJson(req);
         rate('regmail:' + normEmail(b.email), 3, 3600e3);
@@ -101,7 +102,7 @@ export function createApi({ config, identity, assistants, billing, notify, audit
         send(req, res, 202, { ok: true, message: 'Bitte bestätigen Sie Ihre Anmeldung über den Link in der E-Mail.' }); return true;
       }
       if (r === '/newsletter/confirm' && method === 'POST') { rate('nlc:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.confirmMarketing(str(b.token, 200)))) throw new ApiError(400, 'token_ungueltig', 'Der Link ist ungültig oder abgelaufen.'); send(req, res, 200, { ok: true }); return true; }
-      if (r === '/newsletter/unsubscribe' && method === 'POST') { rate('nlu:' + ip, 20, 3600e3); const b = await readJson(req); await notify.unsubscribe(str(b.token, 200)); send(req, res, 200, { ok: true }); return true; }
+      if (r === '/newsletter/unsubscribe' && method === 'POST') { rate('nlu:' + ip, 20, 3600e3); const b = await readJson(req); if (!(await notify.unsubscribe(str(b.token, 500)))) throw new ApiError(400, 'token_ungueltig', 'Der Abmeldelink ist ungültig.'); send(req, res, 200, { ok: true }); return true; }
 
       // ── angemeldet ──
       const s = await authenticate(req);
@@ -152,12 +153,31 @@ export function createApi({ config, identity, assistants, billing, notify, audit
           send(req, res, 202, { status: out.status }); return true;
         }
       }
-      if (r === '/billing/subscription' && method === 'GET') { const t = tenantOf(req, s, ROLES.read); send(req, res, 200, { subscription: await billing.current(t.tenantId), payment: billing.capabilities() }); return true; }
+      if (r === '/billing/subscription' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { subscription: await billing.current(t.tenantId), payment: billing.capabilities() }); return true; }
       if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email)); return true; }
       if (r === '/billing/subscription/cancel' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); send(req, res, 200, await billing.cancel(t.tenantId, s.user.id, s.user.email)); return true; }
+      // Team (Mitglieder, Einladungen)
+      const actorOf = (m) => ({ userId: s.user.id, role: m.role, name: s.user.name });
+      if (r === '/me/invitations/accept' && method === 'POST') { rate('inv:' + s.user.id, 10, 3600e3); const b = await readJson(req); send(req, res, 200, await team.accept(s.user.id, str(b.token, 200))); return true; }
+      if (r === '/team/members' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { members: await team.members(t.tenantId), invitations: await team.invitations(t.tenantId), you: { userId: s.user.id, role: t.role } }); return true; }
+      if (r === '/team/invitations' && method === 'POST') { const t = tenantOf(req, s, ROLES.manage); rate('invite:' + t.tenantId, 20, 3600e3); const b = await readJson(req); send(req, res, 201, await team.invite(t.tenantId, actorOf(t), { email: str(b.email, 254), role: str(b.role, 20) })); return true; }
+      m = r.match(new RegExp(`^/team/invitations/${ID}$`));
+      if (m && method === 'DELETE') { const t = tenantOf(req, s, ROLES.manage); await team.revokeInvitation(t.tenantId, actorOf(t), m[1]); send(req, res, 200, { ok: true }); return true; }
+      m = r.match(new RegExp(`^/team/members/${ID}$`));
+      if (m && method === 'PATCH') { const t = tenantOf(req, s, ROLES.manage); const b = await readJson(req); send(req, res, 200, await team.setRole(t.tenantId, actorOf(t), m[1], str(b.role, 20))); return true; }
+      if (m && method === 'DELETE') { const t = tenantOf(req, s, m[1] === s.user.id ? ROLES.read : ROLES.manage); send(req, res, 200, await team.remove(t.tenantId, actorOf(t), m[1])); return true; }
+      // Lokal/Test (TELVO_DEV_OPERATOR=1): simulierter Betreiberschritt für den EIGENEN Mandanten. In Produktion nicht vorhanden; dort erledigt Telvo das über scripts/operator.mjs.
+      if (config.devOperator && r.startsWith('/dev/operator/')) {
+        const t = tenantOf(req, s, ROLES.manage);
+        if (r === '/dev/operator/confirm-subscription' && method === 'POST') { send(req, res, 200, await billing.operatorConfirm(t.tenantId, 'dev-operator')); return true; }
+        m = r.match(new RegExp(`^/dev/operator/(activate|reject)/${ID}$`));
+        if (m && method === 'POST') { send(req, res, 200, m[1] === 'activate' ? await assistants.operatorActivate(t.tenantId, m[2], 'dev-operator') : await assistants.operatorReject(t.tenantId, m[2], 'dev', 'dev-operator')); return true; }
+      }
       if (r === '/audit' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { entries: await audit.list(t.tenantId, Math.min(200, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 50))) }); return true; }
       throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');
     } catch (e) {
+      if (e instanceof BusyError) { send(req, res, 503, { error: 'ausgelastet', message: 'Der Dienst ist gerade ausgelastet. Bitte versuchen Sie es in einem Moment erneut.' }, { 'retry-after': '5' }); return true; }
+      if (e?.code === 'TV001') { send(req, res, 409, { error: 'zustand', message: 'Dieser Zustandswechsel ist nicht zulässig.' }); return true; }
       if (e?.code === '23505') { send(req, res, 409, { error: 'konflikt', message: 'Die Anfrage kollidierte mit einer gleichzeitigen Änderung. Bitte erneut versuchen.' }); return true; }
       if (e?.code === '22003' || e?.code === '2201W') { send(req, res, 422, { error: 'validierung', message: 'Ungültiger Zahlenwert.' }); return true; }
       if (e instanceof ApiError) {

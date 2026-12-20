@@ -1,1986 +1,2518 @@
 {
- "openapi": "3.1.0",
- "info": {
-  "title": "Telvo API",
-  "version": "0.1.0",
-  "description": "Konto-/Portal-API (Phase A–D, Entwurf). Fehlerformat: {error, message, details?}. Mandant stets aus der Sitzung, nie aus dem Body. Nicht implementiert: Idempotency-Key, Gerätesitzungen mit Refresh-Token, Anrufliste, Zahlungsanbieter."
- },
- "servers": [
-  {
-   "url": "/api/v1"
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Telvo API",
+    "version": "0.1.0",
+    "description": "Konto-/Portal-API (Phase A–D, Entwurf). Fehlerformat: {error, message, details?}. Mandant stets aus der Sitzung, nie aus dem Body. Nicht implementiert: Idempotency-Key, Gerätesitzungen mit Refresh-Token, Anrufliste, Zahlungsanbieter. Fehlercodes: 409 zustand = unzulässiger Zustandswechsel; 503 ausgelastet = Passwort-Hashing-Kapazität erschöpft (Retry-After)."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/openapi.json": {
+      "get": {
+        "summary": "Dieser Vertrag",
+        "tags": [
+          "openapi.json"
+        ],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans": {
+      "get": {
+        "summary": "Tarife und Zahlungsfähigkeit (öffentlich)",
+        "tags": [
+          "plans"
+        ],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Konto registrieren (Antwort immer 202, keine Konto-Erkennung)",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "company": {
+                    "type": "string"
+                  },
+                  "acceptTerms": {
+                    "type": "boolean"
+                  },
+                  "marketingConsent": {
+                    "type": "boolean"
+                  },
+                  "draft": {
+                    "type": "object",
+                    "description": "TelvoModel-Entwurf aus dem Wizard"
+                  }
+                },
+                "required": [
+                  "email",
+                  "password",
+                  "acceptTerms"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Anmelden (Cookie; client=app liefert zusätzlich token im Body)",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "totp": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "enum": [
+                      "web",
+                      "app"
+                    ]
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Abmelden",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "summary": "E-Mail bestätigen",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/resend-verification": {
+      "post": {
+        "summary": "Bestätigung erneut senden",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "summary": "Passwort-Reset anfordern (immer 202)",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "summary": "Passwort setzen (beendet alle Sitzungen)",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/newsletter/subscribe": {
+      "post": {
+        "summary": "Produktinformationen anfordern (Double-Opt-In, ausdrückliche Einwilligung)",
+        "tags": [
+          "newsletter"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "email",
+                  "consent"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/newsletter/confirm": {
+      "post": {
+        "summary": "Anmeldung bestätigen",
+        "tags": [
+          "newsletter"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/newsletter/unsubscribe": {
+      "post": {
+        "summary": "Abmelden",
+        "tags": [
+          "newsletter"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Abmeldung über den signierten Link in jeder Werbe-Mail (Token = signierte Adresse; kein Login nötig). Idempotent; ungültiges Token → 400."
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Eigenes Profil, Mitgliedschaften, MFA-Einschränkung",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Profil ändern",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/password": {
+      "post": {
+        "summary": "Passwort ändern",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/mfa/setup": {
+      "post": {
+        "summary": "TOTP-Einrichtung beginnen (Secret + otpauth-URI)",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/mfa/enable": {
+      "post": {
+        "summary": "TOTP aktivieren, liefert einmalig Recovery-Codes",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/mfa/disable": {
+      "post": {
+        "summary": "TOTP deaktivieren (nicht für Owner/Admin/Billing – MFA-Pflicht)",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/sessions": {
+      "get": {
+        "summary": "Aktive Sitzungen",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/sessions/{id}": {
+      "delete": {
+        "summary": "Sitzung beenden",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants": {
+      "get": {
+        "summary": "Assistenten des Mandanten",
+        "description": "Rollen: alle",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Assistent anlegen (max. 3)",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}": {
+      "get": {
+        "summary": "Assistent mit Entwurf und aktiver Version",
+        "description": "Rollen: alle",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Umbenennen",
+        "description": "Rollen: owner, admin, editor",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/draft": {
+      "put": {
+        "summary": "Entwurf speichern (optimistisches Sperren; 412 bei Konflikt, 428 ohne If-Match)",
+        "description": "Rollen: owner, admin, editor",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Revision des geladenen Entwurfs (ETag der letzten Antwort). Pflicht, wenn ein Entwurf existiert."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "object",
+                    "description": "TelvoModel"
+                  }
+                },
+                "required": [
+                  "model"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/preview": {
+      "get": {
+        "summary": "Textvorschau eines Beispielgesprächs",
+        "description": "Rollen: alle",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/publish": {
+      "post": {
+        "summary": "Entwurf serverseitig validieren und als neue Version veröffentlichen",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/versions": {
+      "get": {
+        "summary": "Versionsliste",
+        "description": "Rollen: alle",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/versions/{version}": {
+      "get": {
+        "summary": "Konfiguration einer Version",
+        "description": "Rollen: alle",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/rollback": {
+      "post": {
+        "summary": "Ältere Version als neue Version veröffentlichen",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/pause": {
+      "post": {
+        "summary": "Pausieren (nur aktiver Assistent)",
+        "description": "Rollen: owner, admin. Zustandsautomat: aktiv↔pausiert; sonst 409. Wirkt auf den Mandantenstatus der Voice-Schicht.",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/resume": {
+      "post": {
+        "summary": "Fortsetzen",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/readiness": {
+      "get": {
+        "summary": "Aktivierungsprüfliste",
+        "description": "Rollen: alle",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistants/{id}/activation": {
+      "post": {
+        "summary": "Aktivierung bei Telvo anfragen (Rufnummer/Telefonie richtet Telvo manuell ein)",
+        "description": "Rollen: owner, admin. Nur bei erfüllten Voraussetzungen (siehe readiness); setzt „aktivierung_angefragt“. Die Freischaltung erfolgt durch den Betreiber (scripts/operator.mjs).",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config/validate": {
+      "post": {
+        "summary": "Konfiguration prüfen (ohne Speichern)",
+        "tags": [
+          "config"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "model"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billing/subscription": {
+      "get": {
+        "summary": "Abonnement und Zahlungsfähigkeit",
+        "description": "Rollen: owner, admin, billing",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Tarif wählen/wechseln (ohne Zahlungsanbieter nur Vormerkung)",
+        "description": "Rollen: owner, billing",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "planId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billing/subscription/cancel": {
+      "post": {
+        "summary": "Kündigen",
+        "description": "Rollen: owner, billing",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "Audit-Protokoll des Mandanten",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "audit"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/members": {
+      "get": {
+        "summary": "Mitglieder und offene Einladungen",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "team"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/members/{userId}": {
+      "patch": {
+        "summary": "Rolle ändern (Admin nur editor/viewer/billing; Inhaber nie)",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "team"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "editor",
+                      "viewer",
+                      "billing"
+                    ]
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Mitglied entfernen oder selbst austreten (Inhaber nie)",
+        "description": "Rollen: owner, admin; jedes Mitglied für sich selbst",
+        "tags": [
+          "team"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/invitations": {
+      "post": {
+        "summary": "Einladung anlegen (7 Tage gültig, einmalig)",
+        "description": "Rollen: owner (alle Rollen), admin (editor/viewer/billing)",
+        "tags": [
+          "team"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "editor",
+                      "viewer",
+                      "billing"
+                    ]
+                  }
+                },
+                "required": [
+                  "email",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/invitations/{id}": {
+      "delete": {
+        "summary": "Einladung widerrufen",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "team"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/invitations/accept": {
+      "post": {
+        "summary": "Einladung annehmen (angemeldet, E-Mail bestätigt und passend zur Einladung)",
+        "tags": [
+          "team"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dev/outbox": {
+      "get": {
+        "summary": "NUR lokal/Test (TELVO_DEV_OUTBOX=1): Mail-Ausgang mit entschlüsselten Links; in Produktion nicht vorhanden",
+        "tags": [
+          "dev"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dev/operator/confirm-subscription": {
+      "post": {
+        "summary": "NUR lokal/Test (TELVO_DEV_OPERATOR=1): simulierter Betreiberschritt „Vertrag bestätigen“; in Produktion über scripts/operator.mjs",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dev/operator/activate/{id}": {
+      "post": {
+        "summary": "NUR lokal/Test: simulierter Betreiberschritt „Assistent aktivieren“",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dev/operator/reject/{id}": {
+      "post": {
+        "summary": "NUR lokal/Test: simulierter Betreiberschritt „Aktivierung ablehnen“",
+        "description": "Rollen: owner, admin",
+        "tags": [
+          "dev"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "telvo_session"
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ]
+      }
+    }
   }
- ],
- "paths": {
-  "/openapi.json": {
-   "get": {
-    "summary": "Dieser Vertrag",
-    "tags": [
-     "openapi.json"
-    ],
-    "security": [],
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/plans": {
-   "get": {
-    "summary": "Tarife und Zahlungsfähigkeit (öffentlich)",
-    "tags": [
-     "plans"
-    ],
-    "security": [],
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/register": {
-   "post": {
-    "summary": "Konto registrieren (Antwort immer 202, keine Konto-Erkennung)",
-    "tags": [
-     "auth"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "email": {
-          "type": "string"
-         },
-         "password": {
-          "type": "string"
-         },
-         "name": {
-          "type": "string"
-         },
-         "company": {
-          "type": "string"
-         },
-         "acceptTerms": {
-          "type": "boolean"
-         },
-         "marketingConsent": {
-          "type": "boolean"
-         },
-         "draft": {
-          "type": "object",
-          "description": "TelvoModel-Entwurf aus dem Wizard"
-         }
-        },
-        "required": [
-         "email",
-         "password",
-         "acceptTerms"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/login": {
-   "post": {
-    "summary": "Anmelden (Cookie; client=app liefert zusätzlich token im Body)",
-    "tags": [
-     "auth"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "email": {
-          "type": "string"
-         },
-         "password": {
-          "type": "string"
-         },
-         "totp": {
-          "type": "string"
-         },
-         "recoveryCode": {
-          "type": "string"
-         },
-         "client": {
-          "enum": [
-           "web",
-           "app"
-          ]
-         }
-        },
-        "required": [
-         "email",
-         "password"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/logout": {
-   "post": {
-    "summary": "Abmelden",
-    "tags": [
-     "auth"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/verify-email": {
-   "post": {
-    "summary": "E-Mail bestätigen",
-    "tags": [
-     "auth"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "token": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "token"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/resend-verification": {
-   "post": {
-    "summary": "Bestätigung erneut senden",
-    "tags": [
-     "auth"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "email": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "email"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/forgot-password": {
-   "post": {
-    "summary": "Passwort-Reset anfordern (immer 202)",
-    "tags": [
-     "auth"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "email": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "email"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/reset-password": {
-   "post": {
-    "summary": "Passwort setzen (beendet alle Sitzungen)",
-    "tags": [
-     "auth"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "token": {
-          "type": "string"
-         },
-         "password": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "token",
-         "password"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/newsletter/subscribe": {
-   "post": {
-    "summary": "Produktinformationen anfordern (Double-Opt-In, ausdrückliche Einwilligung)",
-    "tags": [
-     "newsletter"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "email": {
-          "type": "string"
-         },
-         "consent": {
-          "type": "boolean"
-         }
-        },
-        "required": [
-         "email",
-         "consent"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/newsletter/confirm": {
-   "post": {
-    "summary": "Anmeldung bestätigen",
-    "tags": [
-     "newsletter"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "token": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "token"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/newsletter/unsubscribe": {
-   "post": {
-    "summary": "Abmelden",
-    "tags": [
-     "newsletter"
-    ],
-    "security": [],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "token": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "token"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me": {
-   "get": {
-    "summary": "Eigenes Profil, Mitgliedschaften, MFA-Einschränkung",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   },
-   "patch": {
-    "summary": "Profil ändern",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "name": {
-          "type": "string"
-         }
-        },
-        "required": []
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/password": {
-   "post": {
-    "summary": "Passwort ändern",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "currentPassword": {
-          "type": "string"
-         },
-         "newPassword": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "currentPassword",
-         "newPassword"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/mfa/setup": {
-   "post": {
-    "summary": "TOTP-Einrichtung beginnen (Secret + otpauth-URI)",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/mfa/enable": {
-   "post": {
-    "summary": "TOTP aktivieren, liefert einmalig Recovery-Codes",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "code": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "code"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/mfa/disable": {
-   "post": {
-    "summary": "TOTP deaktivieren (nicht für Owner/Admin/Billing – MFA-Pflicht)",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "password": {
-          "type": "string"
-         },
-         "code": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "password"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/sessions": {
-   "get": {
-    "summary": "Aktive Sitzungen",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/sessions/{id}": {
-   "delete": {
-    "summary": "Sitzung beenden",
-    "tags": [
-     "me"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants": {
-   "get": {
-    "summary": "Assistenten des Mandanten",
-    "description": "Rollen: alle",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "summary": "Assistent anlegen (max. 3)",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "name": {
-          "type": "string"
-         }
-        },
-        "required": []
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}": {
-   "get": {
-    "summary": "Assistent mit Entwurf und aktiver Version",
-    "description": "Rollen: alle",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   },
-   "patch": {
-    "summary": "Umbenennen",
-    "description": "Rollen: owner, admin, editor",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "name": {
-          "type": "string"
-         }
-        },
-        "required": []
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/draft": {
-   "put": {
-    "summary": "Entwurf speichern (optimistisches Sperren; 412 bei Konflikt, 428 ohne If-Match)",
-    "description": "Rollen: owner, admin, editor",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     },
-     {
-      "name": "If-Match",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string"
-      },
-      "description": "Revision des geladenen Entwurfs (ETag der letzten Antwort). Pflicht, wenn ein Entwurf existiert."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "model": {
-          "type": "object",
-          "description": "TelvoModel"
-         }
-        },
-        "required": [
-         "model"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/preview": {
-   "get": {
-    "summary": "Textvorschau eines Beispielgesprächs",
-    "description": "Rollen: alle",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/publish": {
-   "post": {
-    "summary": "Entwurf serverseitig validieren und als neue Version veröffentlichen",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "note": {
-          "type": "string"
-         }
-        },
-        "required": []
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/versions": {
-   "get": {
-    "summary": "Versionsliste",
-    "description": "Rollen: alle",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/versions/{version}": {
-   "get": {
-    "summary": "Konfiguration einer Version",
-    "description": "Rollen: alle",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "version",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/rollback": {
-   "post": {
-    "summary": "Ältere Version als neue Version veröffentlichen",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "version": {
-          "type": "integer"
-         }
-        },
-        "required": [
-         "version"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/pause": {
-   "post": {
-    "summary": "Pausieren (nur aktiver Assistent)",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/resume": {
-   "post": {
-    "summary": "Fortsetzen",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/readiness": {
-   "get": {
-    "summary": "Aktivierungsprüfliste",
-    "description": "Rollen: alle",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/assistants/{id}/activation": {
-   "post": {
-    "summary": "Aktivierung bei Telvo anfragen (Rufnummer/Telefonie richtet Telvo manuell ein)",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "assistants"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "202": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/config/validate": {
-   "post": {
-    "summary": "Konfiguration prüfen (ohne Speichern)",
-    "tags": [
-     "config"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "model": {
-          "type": "object"
-         }
-        },
-        "required": [
-         "model"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/billing/subscription": {
-   "get": {
-    "summary": "Abonnement und Zahlungsfähigkeit",
-    "description": "Rollen: alle",
-    "tags": [
-     "billing"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "summary": "Tarif wählen/wechseln (ohne Zahlungsanbieter nur Vormerkung)",
-    "description": "Rollen: owner, billing",
-    "tags": [
-     "billing"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "planId": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "planId"
-        ]
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/billing/subscription/cancel": {
-   "post": {
-    "summary": "Kündigen",
-    "description": "Rollen: owner, billing",
-    "tags": [
-     "billing"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/audit": {
-   "get": {
-    "summary": "Audit-Protokoll des Mandanten",
-    "description": "Rollen: owner, admin",
-    "tags": [
-     "audit"
-    ],
-    "security": [
-     {
-      "cookie": []
-     },
-     {
-      "bearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "limit",
-      "in": "query",
-      "schema": {
-       "type": "integer",
-       "maximum": 200
-      }
-     },
-     {
-      "name": "X-Tenant-Id",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Erfolg"
-     },
-     "4XX": {
-      "description": "Fehler",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  }
- },
- "components": {
-  "securitySchemes": {
-   "cookie": {
-    "type": "apiKey",
-    "in": "cookie",
-    "name": "telvo_session"
-   },
-   "bearer": {
-    "type": "http",
-    "scheme": "bearer"
-   }
-  },
-  "schemas": {
-   "Error": {
-    "type": "object",
-    "properties": {
-     "error": {
-      "type": "string"
-     },
-     "message": {
-      "type": "string"
-     },
-     "details": {
-      "type": "object"
-     }
-    },
-    "required": [
-     "error",
-     "message"
-    ]
-   }
-  }
- }
 }

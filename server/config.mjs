@@ -97,9 +97,35 @@ export function loadConfig(env = process.env) {
   cfg.dataKey = dataKey(env);
   cfg.accountLimitScale = int(env.TELVO_ACCOUNT_LIMIT_SCALE, 1, 1, 1000);
   if (cfg.accountLimitScale !== 1 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test erlaubt.');   // nur für Tests erhöhen
+  cfg.accountMinMs = int(env.TELVO_ACCOUNT_MIN_MS, 400, 0, 5000);   // N1: Mindestantwortzeit für Registrierung/Passwort-Reset/Erneut-senden
+  if (cfg.accountMinMs !== 400 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_MIN_MS ist nur in local/test änderbar.');
+  cfg.devOperator = env.TELVO_DEV_OPERATOR === '1';   // lokal/Test: simulierter Betreiberschritt (Vertrag bestätigen, Assistent aktivieren)
+  if (cfg.devOperator && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OPERATOR ist nur in local/test erlaubt.');
   cfg.devOutbox = env.TELVO_DEV_OUTBOX === '1';
   if (cfg.devOutbox && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OUTBOX ist nur in local/test erlaubt.');
   cfg.accounts = { enabled: cfg.db.configured };
+  /** H1: Die Sitzung ist ein SameSite=Lax-Cookie. Das funktioniert (und ist CSRF-seitig sicher) nur, wenn Portal und API zur selben registrierbaren Domain
+      gehören (portal.telvo.de ↔ api.telvo.de). In Produktion wird das beim Start erzwungen; TELVO_API_PUBLIC_URL ist dort Pflicht. */
+  cfg.apiPublicUrl = env.TELVO_API_PUBLIC_URL || '';
+  if (cfg.accounts.enabled && production) {
+    if (!cfg.apiPublicUrl) throw new Error('TELVO_API_PUBLIC_URL fehlt (z. B. https://api.telvo.de).');
+    const bad = sameSiteProblems(cfg.apiPublicUrl, [cfg.portalBase, ...origins]);
+    if (bad.length) throw new Error('Portal/API nicht same-site oder ohne HTTPS: ' + bad.join(', '));
+  }
   if (env.TELVO_BOTCHECK) throw new Error('TELVO_BOTCHECK ist noch nicht umgesetzt (Bot-Schutz fehlt).');
   return cfg;
+}
+
+const MULTI_SUFFIX = new Set(['co.uk', 'org.uk', 'com.au', 'co.at', 'or.at', 'com.br', 'co.jp', 'com.tr']);
+/** Registrierbare Domain (vereinfacht, ohne vollständige Public-Suffix-Liste; gängige Mehrteil-Endungen berücksichtigt). */
+export function registrableDomain(host) {
+  const p = String(host).toLowerCase().split('.'); if (p.length <= 2) return p.join('.');
+  const last2 = p.slice(-2).join('.'); return MULTI_SUFFIX.has(last2) ? p.slice(-3).join('.') : last2;
+}
+/** Liefert die Adressen, die nicht https sind oder nicht zur registrierbaren Domain der API passen. */
+export function sameSiteProblems(apiUrl, others) {
+  const out = []; let api; try { api = new URL(apiUrl); } catch { return [apiUrl]; }
+  if (api.protocol !== 'https:') out.push(apiUrl);
+  for (const o of others) { try { const u = new URL(o); if (u.protocol !== 'https:' || registrableDomain(u.hostname) !== registrableDomain(api.hostname)) out.push(o); } catch { out.push(String(o)); } }
+  return out;
 }

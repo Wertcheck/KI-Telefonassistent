@@ -16,7 +16,7 @@ let app, acc, base, server;
 const silent = { info() {}, warn() {}, error() {} };
 
 if (T) {
-  const config = loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '100' });
+  const config = loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '100', TELVO_ACCOUNT_MIN_MS: '0', TELVO_DEV_OPERATOR: '1' });
   acc = createAccounts({ config, db: T.db4, logger: silent });
   app = createApp({ config, provider: createMockProvider(), logger: silent, api: acc.handle });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
@@ -36,7 +36,7 @@ const client = () => {
   return { call, get: (p, h) => call('GET', p, undefined, h), post: (p, b = {}, h) => call('POST', p, b, h), put: (p, b, h) => call('PUT', p, b, h), clearCookie: () => { cookie = ''; }, hasCookie: () => Boolean(cookie), rawCookie: () => cookie };
 };
 const mails = (to) => acc.notify.outbox({ to });
-const tokenFrom = async (to, tpl) => { const m = (await mails(to)).find((x) => x.template === tpl); return /token=([^\s&]+)/.exec(m.body_text)[1]; };
+const tokenFrom = async (to, tpl) => { const m = (await acc.notify.outbox({ to, reveal: true })).find((x) => x.template === tpl); return /token=([^\s&]+)/.exec(m.body_text)[1]; };
 const PW = 'Sehr-geheim-2026!';
 async function signup(email, extra = {}) {
   const c = client();
@@ -70,7 +70,7 @@ test('Sicherheitsbausteine: scrypt, Passwortregeln, TOTP (RFC-6238-Vektor), AES-
 test('Registrierung: Konto, Mandant, Entwurf, Bestätigungsmail; keine Konto-Erkennung', { skip }, async () => {
   const c = await signup('reg1@example.test', { draft: { unternehmen: { name: 'Aus Wizard GmbH', branche: 'praxis' } } });
   const out = await mails('reg1@example.test'); assert.equal(out.length, 1); assert.equal(out[0].template, 'verify_email'); assert.equal(out[0].status, 'queued');
-  assert.match(out[0].body_text, /portal\/#\/verify\?token=/);
+  assert.match(out[0].body_text, /\{\{LINK\}\}/); assert.doesNotMatch(out[0].body_text, /token=/, 'N12: kein Token im Klartext'); assert.match((await acc.notify.outbox({ to: 'reg1@example.test', reveal: true }))[0].body_text, /portal\/#\/verify\?token=/);
   const dup = await client().post('/auth/register', { email: 'reg1@example.test', password: PW, acceptTerms: true });
   assert.equal(dup.status, 202); assert.equal((await mails('reg1@example.test')).filter((m) => m.template === 'already_registered').length, 1);
   const l = await c.post('/auth/login', { email: 'reg1@example.test', password: PW });
@@ -247,13 +247,13 @@ test('Newsletter: Double-Opt-In; ohne Einwilligung keine Aufnahme; Widerruf', { 
   assert.equal((await c.post('/newsletter/subscribe', { email: 'nl@example.test' })).status, 422);
   assert.equal((await c.post('/newsletter/subscribe', { email: 'nl@example.test', consent: true })).status, 202);
   assert.equal(await acc.notify.canSendMarketing('nl@example.test'), false, 'unbestätigt = keine Einwilligung');
-  const m = (await mails('nl@example.test'))[0]; assert.equal(m.stream, 'transactional', 'Bestätigungsmail der Einwilligung ist eine Transaktionsmail'); assert.equal(m.template, 'marketing_confirm');
+  const m = (await acc.notify.outbox({ to: 'nl@example.test', reveal: true }))[0]; assert.equal(m.stream, 'transactional', 'Bestätigungsmail der Einwilligung ist eine Transaktionsmail'); assert.equal(m.template, 'marketing_confirm');
   const tok = /token=([^\s&]+)/.exec(m.body_text)[1];
   assert.equal((await c.post('/newsletter/confirm', { token: 'falsch' })).status, 400);
   assert.equal((await c.post('/newsletter/confirm', { token: tok })).status, 200); assert.equal(await acc.notify.canSendMarketing('nl@example.test'), true);
-  const o = await T.owner(); const row = (await o.query("SELECT unsubscribe_token_hash FROM marketing_consents WHERE email='nl@example.test'")).rows[0];
-  await o.query("UPDATE marketing_consents SET revoked_at = now() WHERE email='nl@example.test'"); await o.end();
-  assert.equal(await acc.notify.canSendMarketing('nl@example.test'), false); assert.equal(row.unsubscribe_token_hash.length, 64);
+  const un = acc.notify.links.unsubscribe('nl@example.test'); const utok = decodeURIComponent(/token=([^\s&]+)/.exec(un)[1]);
+  assert.equal((await c.post('/newsletter/unsubscribe', { token: utok })).status, 200);
+  assert.equal(await acc.notify.canSendMarketing('nl@example.test'), false);
   // Registrierung ohne Haken legt KEINE Marketing-Einwilligung an
   await signup('nomarketing@example.test'); assert.equal(await acc.notify.canSendMarketing('nomarketing@example.test'), false);
   const o2 = await T.owner(); assert.equal((await o2.query("SELECT 1 FROM marketing_consents WHERE email='nomarketing@example.test'")).rowCount, 0); await o2.end();

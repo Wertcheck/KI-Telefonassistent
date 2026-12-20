@@ -8,6 +8,7 @@ import { createNotify } from './modules/notify.mjs';
 import { createIdentity } from './modules/identity.mjs';
 import { createAssistants } from './modules/assistants.mjs';
 import { createBilling } from './modules/billing.mjs';
+import { createTeam } from './modules/team.mjs';
 import { createApi } from './api.mjs';
 
 export function createAccounts({ config, db, logger, limiter = createLimiter({ evict: true }) }) {
@@ -19,6 +20,8 @@ export function createAccounts({ config, db, logger, limiter = createLimiter({ e
   const identity = createIdentity({ db, config, notify, audit, logger });
   const assistants = createAssistants({ db, audit });
   const billing = createBilling({ db, config, notify, audit });
-  const handle = createApi({ config, identity, assistants, billing, notify, audit, limiter, logger, openapi });
-  return { handle, identity, assistants, billing, notify, audit, limiter };
+  const team = createTeam({ db, notify, audit });
+  const purger = setInterval(() => notify.purgeOutbox().catch((e) => logger?.error?.('outbox.purge', { message: e.message })), 60 * 60e3); purger.unref();   // N12: abgelaufene Links löschen
+  const handle = createApi({ config, identity, assistants, billing, team, notify, audit, limiter, logger, openapi });
+  return { handle, identity, assistants, billing, team, notify, audit, limiter };
 }
