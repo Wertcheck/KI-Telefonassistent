@@ -13,6 +13,7 @@ const noCtl = (s) => /[\r\n\0]/.test(String(s));
 const b64lines = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/(.{76})/g, '$1' + CRLF);
 const encWord = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, 'utf8').toString('base64')}?=`);
 const addrOf = (a) => { const m = /<([^>]+)>/.exec(a); return m ? m[1] : a; };
+const plainAddr = (a) => /^[^\s<>,;"]+@[^\s<>,;"]+$/.test(a);   // Empfänger ohne Anzeigename/Klammern (Schutz vor Text im To-Feld)
 
 /** Baut eine RFC-5322-Nachricht (text/plain, UTF-8, Base64). */
 export function buildMessage({ from, to, replyTo, subject, text, listUnsubscribe, marketing, domain }) {
@@ -45,6 +46,7 @@ export async function smtpSend(cfg, { from, to, data }) {
       r = await cmd(`EHLO ${cfg.heloName || 'telvo.local'}`, [250]);
     } else if (!cfg.secure && cfg.requireTls) throw new Error('TLS erforderlich, Server bietet kein STARTTLS');
     if (cfg.user) await cmd('AUTH PLAIN ' + Buffer.from(`\0${cfg.user}\0${cfg.pass}`).toString('base64'), [235]);
+    if (!plainAddr(to)) throw new Error('Ungültiger Empfänger');
     await cmd(`MAIL FROM:<${addrOf(from)}>`, [250]); await cmd(`RCPT TO:<${addrOf(to)}>`, [250, 251]); await cmd('DATA', [354]);
     sock.write(data.replace(/^\./gm, '..') + '.' + CRLF); const done = await read(); if (done.code !== 250) throw new Error(`SMTP ${done.code}`);
     try { await cmd('QUIT', [221]); } catch { /* egal */ }

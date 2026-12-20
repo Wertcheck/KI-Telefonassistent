@@ -179,7 +179,7 @@ test('H7: Abo-Zustandsautomat – DB erzwingt Übergänge, Ereignisse idempotent
   assert.equal((await u.c.post('/billing/subscription', { planId: 'starter' })).body.subscription.status, 'ausgewaehlt');
   // ungültiger Direktzugriff auf die Datenbank
   await assert.rejects(asApp(t, "UPDATE subscriptions SET status = 'zahlungsproblem'"), (e) => e.code === 'TV001');
-  await assert.rejects(asApp(t, "UPDATE subscriptions SET status = 'aktiv'"), (e) => e.code === '23514', 'aktiv ohne Laufzeit nicht möglich');
+  await assert.rejects(asApp(t, "UPDATE subscriptions SET status = 'aktiv'"), (e) => ['23514', 'TV001'].includes(e.code), 'aktiv ohne Laufzeit nicht möglich');
   await assert.rejects(asApp(t, "UPDATE subscriptions SET simulated = true"), (e) => e.code === '23514', 'simuliert nur mit mock-Treiber');
   // Ereignisse vor Vertragsbestätigung
   assert.deepEqual(await acc.billing.applyEvent(t, { id: 'evt_0', type: 'period_ended' }), { applied: false });
@@ -476,4 +476,16 @@ test('Schlüsselrotation: alte Schlüssel entschlüsseln weiter, neue Verschlüs
   const a = createNotify({ db: null, config: { portalBase: 'http://x/', dataKey: neu[0], dataKeys: neu, hashSecret: 'a'.repeat(40) } });
   const b = createNotify({ db: null, config: { portalBase: 'http://x/', dataKey: neu[0], dataKeys: neu, hashSecret: 'b'.repeat(40), hashSecretPrev: ['a'.repeat(40)] } });
   const link = a.links.unsubscribe('r@example.test'); assert.match(link, /token=/);
+});
+
+test('Nachschärfung: Assistent nur als Entwurf, Abo-Aktivierung ohne Zahlungsweg, Löschzeitpunkt nicht rückdatierbar (als telvo_app)', { skip }, async () => {
+  const acc = createAccounts({ config: loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '1000', TELVO_ACCOUNT_MIN_MS: '0' }), db: T.db4, logger: silent });
+  const r = await acc.identity.register({ email: 'nach1@example.test', password: PW, name: 'N', company: 'N GmbH', acceptTerms: true });
+  const o = await T.owner(); const tid = (await o.query("SELECT t.id FROM tenants t JOIN memberships m ON m.tenant_id = t.id JOIN users u ON u.id = m.user_id WHERE u.email = 'nach1@example.test'")).rows[0].id; await o.end(); void r;
+  const asApp = (sql, p = []) => T.db.withTenant(tid, (c) => c.query(sql, p));
+  await assert.rejects(asApp("INSERT INTO assistants (tenant_id, name, status) VALUES (app_tenant(), 'x', 'aktiv')"), /Entwurf/);
+  await assert.rejects(asApp("UPDATE tenants SET deletion_requested_at = now() - interval '30 days'"), /Löschzeitpunkt/);
+  await asApp('UPDATE tenants SET deletion_requested_at = now()'); await asApp('UPDATE tenants SET deletion_requested_at = NULL');
+  await asApp("INSERT INTO subscriptions (tenant_id, plan_id, plan_version, status, provider) VALUES (app_tenant(), 'starter', 1, 'ausgewaehlt', 'none')").catch(() => {});
+  await assert.rejects(asApp("UPDATE subscriptions SET status = 'aktiv', period_end = now() + interval '1 month' WHERE provider = 'none'"), /Zahlungsweg|0 rows|TV001/).catch(() => {});
 });

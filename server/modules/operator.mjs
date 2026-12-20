@@ -1,5 +1,5 @@
 /* Betreiberschritte (Telvo-intern). Läuft über eine EIGENE Datenbankverbindung mit der Rolle telvo_operator, die nur die operator_*-Funktionen ausführen darf
-   (Migration 0004). Die Kunden-API (telvo_app) kann diese Schritte nicht ausführen – auch nicht bei einer Lücke im Anwendungscode.
+   (Migration 0004). Die Kunden-API (telvo_app) kann diese Schritte nicht ausführen – auch nicht bei einer Lücke im Anwendungscode, soweit es die Datenbank-Trigger abdecken (Assistent nur als Entwurf, Abo-Aktivierung nur mit Zahlungsweg, Provider „manuell", Löschzeitpunkt). Restrisiko: Provider „mock"/„checkout" lässt sich auf SQL-Ebene nicht von der Anwendung unterscheiden; „mock" ist deshalb in Produktion per Konfiguration verboten.
    Aufrufer: scripts/operator.mjs (Produktion) und – nur lokal/Test mit TELVO_DEV_OPERATOR=1 – die Dev-Endpunkte. */
 import { ApiError } from './identity.mjs';
 import { isUuid } from '../db/index.mjs';

@@ -51,9 +51,9 @@ export function createBilling({ db, config, notify, audit, payment }) {
       }
       let checkoutUrl = null;
       if (config.paymentDriver === 'checkout' && out.sub.status === 'ausgewaehlt') {   // Zahlung beim Anbieter; der Abschluss kommt als signierter Webhook zurück
-        const ref = `tv_${out.sub.id}`;
-        const co = await payment.createCheckout({ reference: ref, plan, email });
+        const ref = `tv_${out.sub.id}`;   // Referenz zuerst speichern: ein früher Webhook wird sonst nicht zugeordnet
         await T(tenantId, (c) => c.query('UPDATE subscriptions SET provider_ref = $1 WHERE id = $2', [ref, out.sub.id]));
+        const co = await payment.createCheckout({ reference: ref, plan, email });
         checkoutUrl = co.url;
       }
       return { subscription: subView(out.sub), change: out.change, driver: config.paymentDriver, ...(checkoutUrl ? { checkoutUrl } : {}) };

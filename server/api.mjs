@@ -2,7 +2,7 @@
    Authentifizierung: Cookie `telvo_session` (Web, HttpOnly, SameSite=Lax, CSRF-Schutz über Origin-Prüfung) oder `Authorization: Bearer` (App/Clients, kein CSRF).
    Der Mandant wird NIE aus dem Body bestimmt, sondern aus den Mitgliedschaften der Sitzung (optional Header X-Tenant-Id, der gegen die Mitgliedschaften geprüft wird). */
 import { ApiError } from './modules/identity.mjs';
-import { normEmail, BusyError } from './core/security.mjs';
+import { normEmail, isEmail, BusyError } from './core/security.mjs';
 
 const COOKIE = 'telvo_session';
 const ROLES = {
@@ -80,7 +80,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       const ip = clientIp(req);
       // Nur lokale Entwicklung (TELVO_DEV_OUTBOX=1, env local/test): Mail-Ausgang einsehen, da kein Mailversand angebunden ist. In Produktion nicht verfügbar.
       if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20, reveal: true }) }); return true; }
-      if (r === '/botcheck' && method === 'GET') { send(req, res, 200, botcheck.issue()); return true; }
+      if (r === '/botcheck' && method === 'GET') { rate('bc:' + ip, 60, 60e3); send(req, res, 200, botcheck.issue()); return true; }
       if (r === '/auth/register' && method === 'POST') {
         rate('reg:' + ip, 5, 3600e3); const b = await readJson(req);
         if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true; }
@@ -100,7 +100,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       if (r === '/auth/forgot-password' && method === 'POST') { rate('fp:' + ip, 5, 3600e3); const b = await readJson(req); if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' }); return true; } rate('fpmail:' + normEmail(b.email), 3, 3600e3); await identity.forgotPassword(str(b.email, 254)); send(req, res, 202, { ok: true, message: 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' }); return true; }
       if (r === '/auth/reset-password' && method === 'POST') { rate('rp:' + ip, 10, 3600e3); const b = await readJson(req); await identity.resetPassword(str(b.token, 200), str(b.password, 300)); send(req, res, 200, { ok: true }); return true; }
       if (r === '/newsletter/subscribe' && method === 'POST') {
-        rate('nl:' + ip, 5, 3600e3); const b = await readJson(req); if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Bitte bestätigen Sie Ihre Anmeldung über den Link in der E-Mail.' }); return true; }
+        rate('nl:' + ip, 5, 3600e3); const b = await readJson(req); if (typeof b.email === 'string' && !isEmail(b.email.trim())) throw new ApiError(422, 'validierung', 'Bitte geben Sie eine gültige E-Mail-Adresse an.', { fields: { email: 'ungültig' } }); if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Bitte bestätigen Sie Ihre Anmeldung über den Link in der E-Mail.' }); return true; }
         if (b.consent !== true) throw new ApiError(422, 'validierung', 'Bitte stimmen Sie dem Erhalt von Produktinformationen ausdrücklich zu.', { fields: { consent: 'erforderlich' } });
         const email = normEmail(b.email); if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) throw new ApiError(422, 'validierung', 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
         rate('nlmail:' + email, 3, 3600e3); await notify.requestMarketingConsent(email, { source: 'newsletter', textVersion: '2026-1' });

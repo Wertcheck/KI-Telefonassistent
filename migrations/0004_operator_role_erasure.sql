@@ -149,3 +149,30 @@ CREATE TABLE invoices (
 ALTER TABLE invoices ENABLE ROW LEVEL SECURITY; ALTER TABLE invoices FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON invoices USING (tenant_id = app_tenant()) WITH CHECK (tenant_id = app_tenant());
 GRANT SELECT, INSERT ON invoices TO telvo_app; GRANT UPDATE (status, url) ON invoices TO telvo_app;
+
+-- Nachschärfung nach unabhängiger Prüfung: weitere Umgehungswege der Laufzeitrolle schließen.
+-- (1) Assistenten entstehen nur als Entwurf; Aktivierung nur über operator_activate_assistant.
+CREATE FUNCTION assistants_insert_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status <> 'entwurf' AND current_user <> 'telvo_owner' THEN RAISE EXCEPTION 'Neuer Assistent muss als Entwurf starten' USING ERRCODE = 'TV001'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER assistants_insert_guard BEFORE INSERT ON assistants FOR EACH ROW EXECUTE FUNCTION assistants_insert_guard();
+-- (2) Abo wird nie ohne Zahlungsweg aktiv: aus „ausgewaehlt“ nur mit Provider mock (Test) oder checkout (signierter Webhook) bzw. durch den Betreiber.
+CREATE OR REPLACE FUNCTION operator_only_subscriptions() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_user <> 'telvo_owner' THEN
+    IF NEW.provider = 'manuell' AND OLD.provider IS DISTINCT FROM 'manuell' THEN RAISE EXCEPTION 'Vertragsbestätigung nur durch den Betreiber' USING ERRCODE = 'TV001'; END IF;
+    IF NEW.status = 'aktiv' AND OLD.status IS DISTINCT FROM 'aktiv' AND OLD.status NOT IN ('zahlungsproblem', 'gekuendigt') AND NEW.provider NOT IN ('mock', 'checkout') THEN RAISE EXCEPTION 'Aktivierung ohne Zahlungsweg nur durch den Betreiber' USING ERRCODE = 'TV001'; END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+-- (3) Die Löschfrist ist nicht rückdatierbar: Laufzeitrolle darf nur NULL oder „jetzt“ setzen.
+CREATE FUNCTION tenants_deletion_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.deletion_requested_at IS DISTINCT FROM OLD.deletion_requested_at AND NEW.deletion_requested_at IS NOT NULL
+     AND NEW.deletion_requested_at <> now() AND current_user <> 'telvo_owner' THEN
+    RAISE EXCEPTION 'Löschzeitpunkt nicht änderbar' USING ERRCODE = 'TV001'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER deletion_guard BEFORE UPDATE ON tenants FOR EACH ROW EXECUTE FUNCTION tenants_deletion_guard();
