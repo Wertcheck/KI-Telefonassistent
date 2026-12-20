@@ -43,16 +43,18 @@ const missingInd = Object.entries(c.images.industries).filter(([, v]) => !v || !
 check(missingInd.length === 0, 'W', 'Branchenbilder vollständig', `Platzhalter statt Bild bei: ${missingInd.join(', ')}`);
 
 // Produktfunktionen
-check(!!c.portalUrl, 'B', 'portalUrl gesetzt (Registrierung/Login/Kundenportal erreichbar)', 'Portal nicht angebunden: Website zeigt nur den Wizard-Einstieg, kein Konto/Login');
+check(!!c.portal?.url, 'B', 'portal.url gesetzt (Kundenportal erreichbar)', 'Portal nicht angebunden: der Wizard kann nicht zur Registrierung weiterleiten (Env TELVO_PORTAL_URL oder site.config.mjs → portal.url)');
+check(!!c.portal?.apiUrl, 'B', 'portal.apiUrl gesetzt (Übergabe-API erreichbar)', 'Server nicht angebunden: der Wizard kann die Angaben nicht übergeben (Env TELVO_API_URL oder site.config.mjs → portal.apiUrl)');
+{ const hits = ['index.html', 'einrichtung.html', 'datenschutz.html', 'agb.html', 'avv.html', 'kontakt.html'].filter((f) => /\bZIP\b|Einrichtungspaket|Paket an Telvo|an Telvo senden|Telvo richtet[^<]{0,40}für (?:mich|Sie) ein|a\[download\]|data-download|mailto:/i.test((dist(f) || '').replace(/<script[\s\S]*?<\/script>/g, '')));
+  check(hits.length === 0, 'B', 'Kein Text/Element zum alten ZIP-/Paket-Ablauf im Build', `Reste in: ${hits.join(', ')}`); }
 check(!!(c.contact.formEndpoint || c.company.email), 'B', 'Kontaktformular hat ein Ziel (formEndpoint oder company.email)', 'Anfragen aus dem Kontaktdialog kämen nirgends an');
-check(!!c.onboarding.endpoint, 'W', 'Wizard sendet direkt (onboarding.endpoint)', 'derzeit nur Download-Paket + E-Mail-Vorlage');
 check(!!c.callback.endpoint, 'W', 'Testanruf-Dienst angebunden (callback.endpoint)', '„Jetzt Anruf erhalten“ öffnet einen Dialog, der die Nichtverfügbarkeit offen nennt; Testanruf nicht aktiv');
 check(c.integrations.verified.length > 0, 'W', 'Mindestens eine Integration verifiziert', 'Integrationen werden korrekt nur als „mögliche Ziele“ dargestellt');
 check(!!c.pricing.contractNote, 'W', 'pricing.contractNote (Laufzeit/Kündigung) festgelegt', 'Seite macht keine Aussage zu Vertragslaufzeit/Kündigung; AGB nötig');
 
 // Rechtstexte: alle Seiten müssen existieren, frei von Platzhaltern und ohne Entwurfsblock sein
 check(!!c.legal.reviewed, 'B', 'Rechtstexte als rechtlich geprüft markiert (operator.rechtstexteFreigegeben)', 'Impressum, Datenschutz, AGB, AVV und KI-Hinweise sind nicht rechtlich geprüft');
-for (const [label, file] of [['Impressum', 'impressum.html'], ['Datenschutzerklärung', 'datenschutz.html'], ['AGB', 'agb.html'], ['AVV', 'avv.html'], ['KI und Aufzeichnung', 'ki-und-aufzeichnung.html'], ['Kontakt', 'kontakt.html']]) {
+for (const [label, file] of [['Impressum', 'impressum.html'], ['Datenschutzerklärung', 'datenschutz.html'], ['AGB', 'agb.html'], ['AVV', 'avv.html'], ['KI und Aufzeichnung', 'ki-und-aufzeichnung.html'], ['Kontakt', 'kontakt.html'], ['Einrichtungsassistent (Einwilligungstext)', 'einrichtung.html']]) {
   const html = dist(file);
   const n = html ? (html.match(/data-placeholder/g) || []).length : -1;
   const draft = html ? /data-legal-draft/.test(html) : true;

@@ -184,6 +184,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
           send(req, res, 202, { status: 'aktivierung_angefragt', job: out.job }); return true;
         }
       }
+      // Routen (Vertrag docs/openapi.json): '/onboarding' '/submit' '/test' '/approve' '/retry' '/cancel' '/documents' '/usage'
       // Einrichtung (Onboarding): Status, Einreichen, Testgespräch, Freigabe, Wiederholen, Abbrechen; Dokumente
       m = r.match(new RegExp(`^/assistants/${ID}/onboarding(?:/(submit|test|approve|retry|cancel))?$`));
       if (m) {

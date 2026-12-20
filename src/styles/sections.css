@@ -162,6 +162,7 @@
 .ways-sec .h2{margin-bottom:1.5rem}
 .routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:56rem}
 .route{display:flex;flex-direction:column;gap:.7rem;padding:1.25rem;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg,1rem);position:relative}
+.routes--one{grid-template-columns:minmax(0,28rem)}
 .route--main{border-color:var(--green)}
 .route .btn{margin-top:auto}
 @media (max-width:760px){.routes{grid-template-columns:1fr}.route{padding:1rem}}

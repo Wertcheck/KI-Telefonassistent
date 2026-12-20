@@ -1,12 +1,12 @@
 /* Mein Telefonassistent: Name, Konfiguration (TelvoModel), Entwurf speichern (If-Match), Veröffentlichen, Versionen/Rollback, Textvorschau. */
-import { h, clear, state, api, get, post, ApiError, can, banner, errorBox, textField, selectField, groupField, button, busy, toast, dialog, confirmDialog, loading, dt, nextId, wrapField, icon } from './core.js';
+import { onLeave, h, clear, state, api, get, post, ApiError, can, banner, errorBox, textField, selectField, groupField, button, busy, toast, dialog, confirmDialog, loading, dt, nextId, wrapField, icon } from './core.js';
 
 const TM = () => window.TelvoModel;
 export const STATUS = {
   entwurf: ['Entwurf', 'Noch nichts veröffentlicht. Prüfen Sie Ihre Angaben und veröffentlichen Sie die Konfiguration.'],
-  bereit: ['Konfiguration veröffentlicht', 'Die Konfiguration ist gespeichert. Der Assistent nimmt noch keine Anrufe an; die Aktivierung erfolgt durch Telvo nach Ihrer Anfrage.'],
-  aktivierung_angefragt: ['Aktivierung angefragt', 'Telvo bearbeitet Ihre Anfrage und richtet Rufnummer und Weiterleitung ein. Der Assistent nimmt noch keine Anrufe an.'],
-  aktiv: ['Aktiv', 'Der Assistent ist von Telvo aktiviert.'],
+  bereit: ['Bereit zur Einrichtung', 'Die Konfiguration ist veröffentlicht. Starten Sie unter „Einrichtung“ die automatische Einrichtung. Der Assistent nimmt noch keine Anrufe an.'],
+  aktivierung_angefragt: ['Einrichtung läuft', 'Ihr Assistent wird automatisch eingerichtet, getestet und wartet danach auf Ihre Freigabe. Den Stand sehen Sie unter „Einrichtung“. Er nimmt noch keine Anrufe an.'],
+  aktiv: ['Aktiv', 'Der Assistent ist aktiviert und nimmt Anrufe an.'],
   pausiert: ['Pausiert', 'Der Assistent ist pausiert und nimmt derzeit keine Anrufe an.'],
 };
 export const statusLabel = (s) => (STATUS[s] || [s || 'Unbekannt', ''])[0];
@@ -43,9 +43,10 @@ function editor(host, a, reload) {
   let snapshot = JSON.stringify(model);
   const reg = {};            // errKey -> Feld
   let showErr = false, lastErrors = {};
+  let autoAt = '', autoTimer = null, inflight = null, conflicted = false;
   const status = h('p', { class: 'actionbar__st', 'aria-live': 'polite' });
   const summary = h('div', { class: 'formmsg', 'aria-live': 'assertive' });
-  const upd = () => { state.dirty = JSON.stringify(model) !== snapshot; status.textContent = readOnly ? 'Nur Lesezugriff.' : state.dirty ? 'Ungespeicherte Änderungen.' : rev != null ? `Entwurf gespeichert (Revision ${rev}).` : 'Keine ungespeicherten Änderungen.'; status.classList.toggle('dirty', state.dirty); };
+  const upd = () => { state.dirty = JSON.stringify(model) !== snapshot; status.textContent = readOnly ? 'Nur Lesezugriff.' : state.dirty ? 'Ungespeicherte Änderungen.' : rev != null ? (autoAt ? `Automatisch gespeichert um ${autoAt} (Revision ${rev}).` : `Entwurf gespeichert (Revision ${rev}).`) : 'Keine ungespeicherten Änderungen.'; status.classList.toggle('dirty', state.dirty); };
   const errs = () => T.validate(T.normalize(model), 'all');
   const applyErrors = (e, focus) => {
     lastErrors = e; const keys = Object.keys(reg);
@@ -56,7 +57,7 @@ function editor(host, a, reload) {
     if (n) { summary.append(banner('warn', h('p', { text: `${n} ${n === 1 ? 'Angabe fehlt oder ist fehlerhaft' : 'Angaben fehlen oder sind fehlerhaft'}. Ein Entwurf lässt sich trotzdem speichern; zum Veröffentlichen muss alles vollständig sein.` }), other.length && h('ul', null, other.map((k) => h('li', { text: e[k] }))))); }
     if (focus && n) { const f = host.querySelector('[aria-invalid="true"], .field--bad input, .field--bad textarea'); f?.scrollIntoView({ block: 'center' }); f?.focus(); }
   };
-  const change = () => { upd(); if (showErr) applyErrors(errs(), false); updGreeting(); };
+  const change = () => { upd(); queueAuto(); if (showErr) applyErrors(errs(), false); updGreeting(); };
   const set = (path, v) => { let o = model; for (const k of path.slice(0, -1)) o = o[k]; o[path.at(-1)] = v; change(); };
   const val = (path) => path.reduce((o, k) => o[k], model);
   const field = (errKey, path, o) => { const f = textField({ ...o, value: val(path), disabled: readOnly, onInput: (v) => set(path, v) }); if (errKey) reg[errKey] = f; return f; };
@@ -141,7 +142,7 @@ function editor(host, a, reload) {
   const numVal = field('nummer_wert', ['rufnummer', 'bestehendeNummer'], { label: 'Ihre bestehende Nummer', type: 'tel', max: 160, hint: 'Diese Nummer soll zum Assistenten weitergeleitet werden.' });
   const syncNum = () => { numVal.el.hidden = model.rufnummer.variante !== 'weiterleitung'; };
   syncNum();
-  sect('rufnummer', 'Rufnummer', 'Telvo richtet die Rufnummer bzw. Weiterleitung nach Ihrer Aktivierungsanfrage ein. Hier geben Sie nur Ihren Wunsch an.', numVar.el, numVal.el);
+  sect('rufnummer', 'Rufnummer', 'Die Rufnummer bzw. Weiterleitung wird bei der automatischen Einrichtung vorbereitet. Hier geben Sie nur Ihren Wunsch an.', numVar.el, numVal.el);
 
   // Vorschau
   const pv = h('div', { class: 'preview', 'aria-live': 'polite' });
@@ -178,25 +179,43 @@ function editor(host, a, reload) {
     if (r === 'keep') { if (cur?.rev != null) rev = cur.rev; toast('Beim nächsten Speichern wird die andere Fassung überschrieben.', 'ok'); }
     else if (r === 'reload') { state.dirty = false; reload(); }
   }
-  async function save() {
-    try {
-      const { data } = await api('PUT', `/assistants/${id}/draft`, { body: { model }, headers: rev != null ? { 'If-Match': String(rev) } : {} });
-      rev = data.draft.rev; snapshot = JSON.stringify(model); showErr = true; upd(); applyErrors(Object.keys(data.validation || {}).length ? data.validation : errs(), false);
-      toast('Entwurf gespeichert.'); return true;
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 412 || e.status === 428)) { await conflict(e.details?.current); return false; }
-      clear(summary).append(errorBox(e)); summary.scrollIntoView({ block: 'center' }); return false;
-    }
+  /* Automatisches Speichern: ~2 s nach der letzten Änderung, nur mit bekannter Revision, ohne Konflikt, still (kein Toast, keine Fehleranzeige im Formular). */
+  function queueAuto() {
+    clearTimeout(autoTimer); if (readOnly || rev == null || conflicted || !state.dirty) return;
+    autoTimer = setTimeout(() => { if (state.dirty && !inflight && !conflicted && document.body.contains(status)) save(true); }, 2000);
+  }
+  onLeave(() => clearTimeout(autoTimer));
+  async function save(auto = false) {
+    if (inflight) { await inflight.catch(() => {}); if (auto && !state.dirty) return true; }
+    const run = (async () => {
+      const sent = JSON.stringify(model);
+      try {
+        const { data } = await api('PUT', `/assistants/${id}/draft`, { body: { model }, headers: rev != null ? { 'If-Match': String(rev) } : {}, quiet: auto });
+        rev = data.draft.rev; snapshot = sent;
+        if (auto) autoAt = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); else { autoAt = ''; showErr = true; }
+        upd(); if (!auto) { applyErrors(Object.keys(data.validation || {}).length ? data.validation : errs(), false); toast('Entwurf gespeichert.'); }
+        if (state.dirty) queueAuto();
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 412 || e.status === 428)) { conflicted = true; await conflict(e.details?.current); conflicted = false; return false; }
+        if (auto) { status.textContent = 'Automatisches Speichern fehlgeschlagen. Bitte speichern Sie manuell.'; return false; }
+        clear(summary).append(errorBox(e)); summary.scrollIntoView({ block: 'center' }); return false;
+      }
+    })();
+    inflight = run; try { return await run; } finally { inflight = null; }
   }
   async function publish() {
     showErr = true; const e0 = errs(); applyErrors(e0, true);
     if (Object.keys(e0).length) { toast('Bitte vervollständigen Sie die markierten Angaben.', 'err'); return; }
     const note = textField({ label: 'Notiz zur Version (optional)', area: 2, max: 300, hint: 'z. B. „Öffnungszeiten ergänzt“' });
-    const body = h('div', { class: 'stack' }, h('p', { text: 'Die Konfiguration wird als neue Version veröffentlicht. Der Assistent nimmt erst Anrufe an, wenn Telvo ihn aktiviert hat (siehe „Telefonie“).' }), note.el);
+    const body = h('div', { class: 'stack' }, h('p', { text: 'Die Konfiguration wird als neue Version veröffentlicht. Der Assistent nimmt erst Anrufe an, wenn Sie ihn nach der automatischen Einrichtung und dem Test freigegeben haben (siehe „Einrichtung“). Eine gerade laufende Einrichtung wird dadurch abgebrochen und muss erneut gestartet werden.' }), note.el);
     const r = await dialog({ title: 'Konfiguration veröffentlichen?', body, actions: [{ label: 'Abbrechen', value: false }, { label: 'Veröffentlichen', value: true, cls: 'btn--primary' }] });
     if (!r) return;
     if (state.dirty || rev == null) { if (!(await save())) return; }
-    try { const out = await post(`/assistants/${id}/publish`, { note: note.input.value }); state.dirty = false; toast(`Version ${out.version} ist veröffentlicht.`); reload(); }
+    let hadJob = false; try { const ob = await get(`/assistants/${id}/onboarding`, { quiet: true }); hadJob = !!ob.job && !['active', 'sandbox_complete', 'canceled'].includes(ob.job.stage); } catch { /* nur Hinweis */ }
+    try { const out = await post(`/assistants/${id}/publish`, { note: note.input.value }); state.dirty = false; toast(`Version ${out.version} ist veröffentlicht.`);
+      if (hadJob) { const go = await dialog({ title: 'Laufende Einrichtung abgebrochen', body: h('p', { text: 'Weil Sie die Konfiguration geändert haben, wurde die laufende Einrichtung abgebrochen. Ihr Assistent ist wieder „bereit“. Starten Sie die Einrichtung erneut, damit die neue Version geprüft und getestet wird.' }), actions: [{ label: 'Später', value: false }, { label: 'Einrichtung erneut starten', value: true, cls: 'btn--primary' }] }); reload(); if (go) location.hash = '#/einrichtung'; return; }
+      reload(); }
     catch (e) {
       if (e instanceof ApiError && e.code === 'validierung' && e.details?.errors) { applyErrors(e.details.errors, true); toast('Die Konfiguration ist noch nicht vollständig.', 'err'); }
       else if (e instanceof ApiError && e.code === 'kein_entwurf') toast('Es gibt keine ungespeicherten Änderungen zum Veröffentlichen.', 'err');
@@ -212,9 +231,9 @@ function editor(host, a, reload) {
   const [stLabel, stText] = STATUS[a.status] || [a.status, ''];
   const nav = h('nav', { class: 'subnav', 'aria-label': 'Abschnitte' }, sections.map(([k, t, el]) => h('button', { type: 'button', class: 'chip', text: t, onclick: () => { el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.querySelector('h2').setAttribute('tabindex', '-1'); el.querySelector('h2').focus({ preventScroll: true }); } })));
   host.append(
-    h('p', { class: 'lead' }, h('span', { class: 'pill', text: stLabel }), ' ', stText),
+    h('p', { class: 'lead' }, h('span', { class: 'pill', text: stLabel }), ' ', stText, ' ', h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' })),
     readOnly && banner('info', h('p', { text: 'Mit Ihrer Rolle können Sie die Konfiguration nur ansehen.' })),
-    can.edit && !can.manage && banner('info', h('p', { text: 'Sie können Entwürfe speichern. Veröffentlichen, Zurücksetzen auf frühere Versionen und Aktivierung sind Inhabern und Administratoren vorbehalten.' })),
+    can.edit && !can.manage && banner('info', h('p', { text: 'Sie können Entwürfe speichern. Veröffentlichen, Zurücksetzen auf frühere Versionen sowie Start und Freigabe der Einrichtung sind Inhabern und Administratoren vorbehalten.' })),
     a.draft ? banner('info', h('p', { text: `Sie bearbeiten den gespeicherten Entwurf (Revision ${a.draft.rev}). Er ist noch nicht veröffentlicht.` })) : a.active ? banner('info', h('p', { text: `Sie sehen die aktive Version ${a.active.version}. Änderungen werden als neuer Entwurf gespeichert.` })) : null,
     nav, summary, h('form', { class: 'stack', novalidate: true, onsubmit: (e) => e.preventDefault() }, sections.map(([, , s]) => s)), bar);
   upd(); loadVersions();

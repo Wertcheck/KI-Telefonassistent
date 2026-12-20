@@ -317,3 +317,20 @@ test('Tarife: Jahreszahlung mit 15 % Rabatt (vorläufig), Preise unbestätigt, N
   await asApp(u.tenantId, "INSERT INTO usage_events (tenant_id, kind, quantity) VALUES (app_tenant(), 'live_seconds', 6100)");
   us = (await u.c.get('/billing/usage')).body; assert.equal(us.usedMinutes, 102); assert.equal(us.remainingMinutes, 2398); assert.equal(us.overQuota, false);
 });
+
+test('Mandantenlöschung nach Karenz entfernt Mandantendaten, Dokumente, Aufträge, Konten und Mails; Pool-Nummer wird frei', { skip }, async () => {
+  const S = await stack({ TELVO_TELEPHONY_DRIVER: 'test-live' }); const u = await S.user('erase1@example.test'); await S.ready(u);
+  await u.c.upload(`/assistants/${u.a}/documents?name=a.txt`, Buffer.from('Inhalt'));
+  await pool(S, u); await u.c.post(`/assistants/${u.a}/onboarding/submit`); await S.acc.provisioning.tick();
+  const jobBefore = (await onb(u)).job.id; assert.ok(jobBefore);
+  assert.equal((await u.c.post('/account/deletion', { password: PW })).status, 202);
+  await assert.rejects(S.acc.operator.erase(u.tenantId, 'test'), (e) => e.status === 409, 'Karenz');
+  await owner("UPDATE tenants SET deletion_requested_at = now() - interval '15 days' WHERE id = $1", [u.tenantId]);
+  await S.acc.operator.erase(u.tenantId, 'test');
+  for (const [tbl, col] of [['tenants', 'id'], ['provisioning_jobs', 'tenant_id'], ['provisioning_events', 'tenant_id'], ['provisioning_tests', 'tenant_id'], ['assistant_documents', 'tenant_id'], ['knowledge_items', 'tenant_id'], ['assistants', 'tenant_id']])
+    assert.equal((await owner(`SELECT count(*)::int AS n FROM ${tbl} WHERE ${col} = $1`, [u.tenantId])).rows[0].n, 0, tbl);
+  assert.equal((await owner("SELECT count(*)::int AS n FROM users WHERE email = 'erase1@example.test'")).rows[0].n, 0, 'Konto gelöscht');
+  assert.equal((await owner("SELECT count(*)::int AS n FROM email_outbox WHERE lower(to_email) = 'erase1@example.test'")).rows[0].n, 0, 'Mails gelöscht');
+  assert.equal((await owner('SELECT count(*)::int AS n FROM number_pool WHERE tenant_id = $1', [u.tenantId])).rows[0].n, 0);
+  assert.ok((await owner("SELECT 1 FROM operator_log WHERE action = 'mandant.geloescht'")).rows.length >= 1, 'Löschnachweis im Betreiberprotokoll');
+});

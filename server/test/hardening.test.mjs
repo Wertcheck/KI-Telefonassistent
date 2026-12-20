@@ -445,6 +445,7 @@ test('Bot-Schutz (Einheit): Honeypot, Zeitfenster, Signatur, Turnstile-Prüfung;
   assert.equal(await b.check({ bt: token }), 'invalid', 'zu schnell'); t += 2500;
   assert.equal(await b.check({ bt: token }), 'ok'); assert.equal(await b.check({ bt: token, hp: 'x' }), 'honeypot');
   assert.equal(await b.check({ bt: token.replace(/.$/, (c) => (c === '0' ? '1' : '0')) }), 'invalid', 'manipuliert'); assert.equal(await b.check({}), 'invalid');
+  for (let i = 0; i < 4; i++) assert.equal(await b.check({ bt: token }), 'ok'); assert.equal(await b.check({ bt: token }), 'invalid', 'Token nur begrenzt oft verwendbar');
   t += 3 * 3600e3; assert.equal(await b.check({ bt: token }), 'invalid', 'zu alt');
   assert.equal(await createBotcheck({ config: loadConfig({}) }).check({}), 'ok', 'aus = durchlassen (nur lokal/Test)');
   assert.throws(() => loadConfig({ TELVO_BOTCHECK: 'turnstile' }), /TURNSTILE_SECRET/); assert.throws(() => loadConfig({ TELVO_BOTCHECK: 'x' }), /basic/);

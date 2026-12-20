@@ -2,6 +2,7 @@
 import { h, clear, state, api, get, post, ApiError, can, role, membership, selectTenant, ROLE_LABEL, banner, errorBox, textField, button, busy, toast, confirmDialog, loading, dt, eur, icon, pwMessage } from './core.js';
 import { loadAssistant, STATUS, statusLabel } from './assistant.js';
 import { mfa, go } from './auth.js';
+import { STAGE_PILL } from './onboarding.js';
 
 const page = (title, lead) => h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: title }), lead && h('p', { class: 'lead', text: lead }));
 /** Lädt asynchron in einen Container; bei Fehler „Erneut versuchen“. */
@@ -24,14 +25,17 @@ export function dashboard() {
   load(host, async (el) => {
     const a = await loadAssistant();
     if (!a) { el.append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), h('a', { class: 'btn btn--primary', href: '#/assistant', text: 'Zum Assistenten' })); return; }
-    const [r, sub] = await Promise.all([get(`/assistants/${a.id}/readiness`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null)]);
+    const [ob, sub] = await Promise.all([get(`/assistants/${a.id}/onboarding`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null)]);
     const [stL, stT] = STATUS[a.status] || [a.status, ''];
-    const next = r.gates.find((g) => !g.ok);
+    const job = ob.job, running = job && !['active', 'sandbox_complete', 'canceled'].includes(job.stage);
+    const done = ob.steps.filter((x) => x.state === 'done').length, nextStep = ob.steps.find((x) => x.id === ob.next);
     el.append(
-      h('section', { class: 'card' }, h('h2', { text: 'Status Ihres Assistenten' }), h('p', null, h('strong', { text: a.name }), ' ', h('span', { class: `pill ${a.status === 'aktiv' ? 'pill--ok' : ''}`, text: stL })), h('p', { text: stT }),
-        h('p', { class: 'muted', text: 'Hinweis: Die Aktivierung erfolgt durch Telvo. Ein echter Testanruf ist noch nicht verfügbar; die Textvorschau zeigt ein Beispielgespräch.' })),
-      h('section', { class: 'card' }, h('h2', { text: 'Einrichtung' }), gateList(r.gates), r.ready ? h('p', null, 'Alle Voraussetzungen sind erfüllt. ', h('a', { href: '#/telephony', text: 'Zur Aktivierung' })) : null),
-      h('section', { class: 'card' }, h('h2', { text: 'Nächster Schritt' }), next ? h('p', null, next.hint, ' ', GATE_LINK[next.id] ? h('a', { href: GATE_LINK[next.id][0], text: GATE_LINK[next.id][1] }) : null) : h('p', null, a.status === 'bereit' ? 'Fragen Sie die Aktivierung an.' : 'Aktuell ist nichts weiter zu tun.', ' ', a.status === 'bereit' ? h('a', { href: '#/telephony', text: 'Zur Telefonie' }) : null)),
+      h('section', { class: 'card card--hero', 'aria-labelledby': 'dash-onb' }, h('h2', { id: 'dash-onb', text: 'Einrichtung Ihres Assistenten' }),
+        h('p', null, h('strong', { text: a.name }), ' ', h('span', { class: STAGE_PILL(job?.stage), text: job ? job.label : stL })), h('p', { text: job ? job.description : stT }),
+        job?.simulated && job.stage !== 'canceled' && h('p', { class: 'muted', text: 'Testmodus – der Assistent wird nicht aktiviert.' }),
+        h('p', { class: 'muted', text: `${done} von ${ob.steps.length} Schritten erledigt` }), h('progress', { class: 'meter', max: ob.steps.length, value: done, 'aria-label': 'Fortschritt der Einrichtung', text: `${done} von ${ob.steps.length}` }),
+        h('a', { class: 'btn btn--primary', href: '#/einrichtung', text: running ? 'Fortschritt ansehen' : ob.canSubmit ? 'Einrichtung starten' : 'Zur Einrichtung' })),
+      h('section', { class: 'card' }, h('h2', { text: 'Nächster Schritt' }), nextStep ? h('p', null, nextStep.label, '. ', nextStep.hint || '', ' ', h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' })) : h('p', { text: 'Aktuell ist nichts weiter zu tun.' })),
       h('section', { class: 'card' }, h('h2', { text: 'Tarif' }), !sub ? h('p', { class: 'muted', text: NO_BILLING_READ }) : h('p', { text: sub.subscription ? `${SUB[sub.subscription.status] || sub.subscription.status}: ${sub.subscription.planId}${sub.subscription.simulated ? ' (Testmodus, keine echte Zahlung)' : ''}` : 'Noch kein Tarif gewählt.' }), h('a', { href: '#/plan', text: 'Tarif & Abo' })),
       h('section', { class: 'card' }, h('h2', { text: 'Anrufe' }), h('p', { class: 'muted', text: 'Die Anrufübersicht ist noch nicht verfügbar.' }), h('a', { href: '#/calls', text: 'Mehr dazu' })));
   });
@@ -51,9 +55,9 @@ export function telephony() {
       h('section', { class: 'card' }, h('h2', { text: 'Status' }), h('p', null, h('span', { class: `pill ${a.status === 'aktiv' ? 'pill--ok' : ''}`, text: stL })), h('p', { text: stT })),
       h('section', { class: 'card' }, h('h2', { text: 'Rufnummer' }),
         nr ? h('dl', { class: 'kv' }, h('dt', { text: 'Variante' }), h('dd', { text: NUM[nr.variante] || nr.variante }), nr.variante === 'weiterleitung' && [h('dt', { text: 'Ihre bestehende Nummer' }), h('dd', { text: nr.bestehendeNummer || '–' })]) : h('p', { class: 'muted', text: 'Noch keine Angaben.' }),
-        h('p', { class: 'muted', text: 'Telvo richtet Rufnummer und Weiterleitung nach Ihrer Anfrage ein. Es wird keine Nummer automatisch geschaltet.' }), h('a', { href: '#/assistant', text: 'Rufnummer-Angaben ändern' })),
+        h('p', { class: 'muted', text: 'Rufnummer und Weiterleitung richtet die automatische Einrichtung für Sie ein. Den aktuellen Stand und Hinweise zur Weiterleitung sehen Sie unter „Einrichtung“.' }), h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' }), ' · ', h('a', { href: '#/assistant', text: 'Rufnummer-Angaben ändern' })),
       h('section', { class: 'card' }, h('h2', { text: 'Voraussetzungen' }), gateList(r.gates), h('ul', { class: 'info' }, r.info.map((t) => h('li', { text: t })))),
-      h('section', { class: 'card' }, h('h2', { id: 'act-h', tabindex: '-1', text: 'Aktivierung' }), activation(a, r, run)));
+      h('section', { class: 'card' }, h('h2', { id: 'act-h', tabindex: '-1', text: 'Aktivierung und Betrieb' }), activation(a, r, run)));
   });
   return root;
 }
@@ -65,7 +69,7 @@ function activation(a, r, rerun) {
     catch (e) { toast(e instanceof ApiError && e.status === 409 ? `${e.message} Die Ansicht wurde aktualisiert.` : e.message, 'err'); if (e instanceof ApiError && e.status === 409) await rerun(); }
     document.getElementById('act-h')?.focus();
   };
-  if (a.status === 'aktivierung_angefragt') box.append(banner('info', h('p', { text: 'Ihre Anfrage ist bei Telvo eingegangen. Wir melden uns per E-Mail, sobald der Assistent eingerichtet ist.' })));
+  if (a.status !== 'aktiv' && a.status !== 'pausiert') box.append(h('p', { text: a.status === 'aktivierung_angefragt' ? 'Ihr Assistent wird gerade eingerichtet. Fortschritt, Test und Freigabe finden Sie unter „Einrichtung“.' : 'Die Aktivierung läuft vollständig über die Einrichtung: starten, testen, freigeben.' }), h('a', { class: 'btn btn--primary', href: '#/einrichtung', text: 'Zur Einrichtung' }));
   else if (a.status === 'aktiv' || a.status === 'pausiert') {
     const pause = a.status === 'aktiv';
     const b = can.manage ? button(pause ? 'Assistent pausieren' : 'Assistent fortsetzen', { variant: pause ? 'secondary' : 'primary' }) : null;
@@ -74,10 +78,6 @@ function activation(a, r, rerun) {
       await busy(b, act(pause ? 'pause' : 'resume', pause ? 'Assistent pausiert.' : 'Assistent fortgesetzt.'))();
     });
     box.append(banner(pause ? 'ok' : 'warn', h('p', { text: pause ? 'Der Assistent ist aktiv. Sie können ihn vorübergehend pausieren.' : 'Der Assistent ist pausiert und nimmt derzeit keine Anrufe an.' })), b || h('p', { class: 'muted', text: 'Pausieren und Fortsetzen können nur Inhaber und Administratoren.' }));
-  } else {
-    const b = button('Aktivierung bei Telvo anfragen', { disabled: !r.ready || !can.manage });
-    b.addEventListener('click', busy(b, act('activation', 'Aktivierung angefragt.')));
-    box.append(h('p', { text: r.ready ? 'Alle Voraussetzungen sind erfüllt. Mit Ihrer Anfrage bittet Sie Telvo um die Einrichtung. Es wird noch kein Anruf angenommen, bis Telvo aktiviert hat.' : 'Die Aktivierung kann angefragt werden, sobald alle Voraussetzungen erfüllt sind.' }), b, !can.manage && h('p', { class: 'muted', text: 'Dafür sind Inhaber- oder Administratorrechte nötig.' }));
   }
   return box;
 }
@@ -85,31 +85,61 @@ function activation(a, r, rerun) {
 /* ---------- Tarif & Abo ---------- */
 export function plan() {
   const root = page('Tarif und Abo'); const host = h('div', null); root.append(host);
+  let interval = 'monthly';
   const run = load(host, async (el) => {
-    const [pl, sub] = await Promise.all([get('/plans'), can.billingRead ? get('/billing/subscription') : Promise.resolve(null)]);
+    const [pl, sub, usage, inv] = await Promise.all([get('/plans'), can.billingRead ? get('/billing/subscription') : Promise.resolve(null), can.billingRead ? get('/billing/usage').catch(() => null) : Promise.resolve(null), can.billingRead ? get('/billing/invoices').catch(() => null) : Promise.resolve(null)]);
     const s = sub?.subscription, pay = pl.payment || sub?.payment || {};
+    if (s && s.billingInterval && !host.dataset.ivSet) { interval = s.billingInterval; host.dataset.ivSet = '1'; }
     el.append(pay.driver === 'none' ? banner('warn', h('p', null, h('strong', { text: 'Zahlungsabwicklung ist noch nicht aktiviert. ' }), 'Ihre Wahl wird nur vorgemerkt, es wird nichts abgerechnet und noch kein Vertrag geschlossen. Telvo meldet sich zur Bestätigung.'))
       : pay.driver === 'mock' ? banner('warn', h('p', null, h('strong', { text: 'Testmodus – keine echte Zahlung. ' }), 'Eine Auswahl wird nur simuliert.')) : banner('info', h('p', { text: pay.note || '' })));
+    if (pl.plans.some((p) => p.selectable && p.priceConfirmed === false)) el.append(banner('warn', h('p', null, h('strong', { text: 'Preise vorläufig, noch nicht bestätigt. ' }), 'Die angezeigten Preise können sich bis zur Vertragsbestätigung ändern.')));
     if (s) {
       const cur = pl.plans.find((p) => p.id === s.planId);
       el.append(h('section', { class: 'card' }, h('h2', { text: 'Ihr aktueller Stand' }),
-        h('dl', { class: 'kv' }, h('dt', { text: 'Tarif' }), h('dd', { text: cur?.name || s.planId }), h('dt', { text: 'Status' }), h('dd', { text: `${SUB[s.status] || s.status}${s.simulated ? ' (Testmodus)' : ''}` }),
+        h('dl', { class: 'kv' }, h('dt', { text: 'Tarif' }), h('dd', { text: cur?.name || s.planId }), h('dt', { text: 'Abrechnung' }), h('dd', { text: s.billingInterval === 'yearly' ? 'Jährlich' : 'Monatlich' }), h('dt', { text: 'Status' }), h('dd', { text: `${SUB[s.status] || s.status}${s.simulated ? ' (Testmodus)' : ''}` }),
           s.periodEnd && [h('dt', { text: 'Laufzeit bis' }), h('dd', { text: dt(s.periodEnd) })], s.pendingPlanId && [h('dt', { text: 'Wechsel zum Periodenende' }), h('dd', { text: pl.plans.find((p) => p.id === s.pendingPlanId)?.name || s.pendingPlanId })]),
         can.billing && ['ausgewaehlt', 'aktiv', 'zahlungsproblem'].includes(s.status) && button(s.status === 'ausgewaehlt' ? 'Vormerkung zurückziehen' : 'Abo kündigen', { variant: 'danger', onclick: async () => {
           if (!(await confirmDialog(s.status === 'ausgewaehlt' ? 'Vormerkung zurückziehen?' : 'Abo kündigen?', s.status === 'ausgewaehlt' ? 'Ihre vorgemerkte Tarifwahl wird beendet.' : 'Der Tarif läuft bis zum Ende des aktuellen Abrechnungszeitraums. Sie können vorher wieder einen Tarif wählen.', 'Ja, kündigen', true))) return;
           try { await post('/billing/subscription/cancel'); toast('Kündigung vorgemerkt.'); run(); } catch (e) { toast(e.message, 'err'); } } })));
     }
+    if (usage) {
+      const inc = usage.includedMinutes, used = usage.usedMinutes;
+      el.append(h('section', { class: 'card', 'aria-labelledby': 'use-h' }, h('h2', { id: 'use-h', text: 'Nutzung im aktuellen Zeitraum' }),
+        inc == null ? h('p', { text: `${used} Minuten genutzt. Es ist noch kein Tarif mit Kontingent gewählt.` })
+          : [h('p', null, h('strong', { text: `${used} von ${inc} Minuten genutzt` }), usage.overQuota ? ' – Kontingent überschritten' : ` – noch ${usage.remainingMinutes} Minuten frei`),
+            h('progress', { class: `meter${usage.overQuota ? ' meter--over' : ''}`, max: inc, value: Math.min(used, inc), 'aria-label': 'Verbrauchte Minuten', text: `${used} von ${inc} Minuten` })],
+        usage.overQuota && banner('warn', h('p', { text: 'Das enthaltene Kontingent ist aufgebraucht. Über eine mögliche Abrechnung von Mehrminuten informiert Telvo vorab.' })),
+        h('p', { class: 'muted', text: 'Genutzt werden nur Minuten echter Anrufe. Im Testmodus fallen keine Minuten an.' })));
+    }
     if (!sub) el.append(banner('info', h('p', { text: `${NO_BILLING_READ} Hier sehen Sie nur die verfügbaren Tarife.` })));
     else if (!can.billing) el.append(banner('info', h('p', { text: 'Tarife können nur Inhaber und die Rolle „Abrechnung“ ändern.' })));
-    el.append(h('div', { class: 'plans' }, pl.plans.map((p) => {
-      const isCur = s && s.planId === p.id && s.status !== 'beendet';
-      const b = p.selectable ? button(isCur ? (s.status === 'gekuendigt' ? 'Fortsetzen' : 'Aktueller Tarif') : 'Diesen Tarif wählen', { variant: isCur && s.status !== 'gekuendigt' ? 'secondary' : 'primary', block: true, disabled: !can.billing || (isCur && s.status !== 'gekuendigt') }) : h('a', { class: 'btn btn--secondary btn--block', href: '../index.html#kontakt', text: 'Auf Anfrage – Kontakt aufnehmen' });
-      if (p.selectable) b.addEventListener('click', busy(b, async () => { try { const r = await post('/billing/subscription', { planId: p.id }); const m = { neu: pay.driver === 'none' ? 'Tarifwahl vorgemerkt. Es wurde nichts abgerechnet.' : 'Tarif gewählt.', gewechselt: 'Tarif gewechselt.', downgrade_vorgemerkt: 'Wechsel zum Ende des Abrechnungszeitraums vorgemerkt.', fortgesetzt: 'Tarif fortgesetzt.', unveraendert: 'Dieser Tarif ist bereits gewählt.' }; toast(m[r.change] || 'Gespeichert.'); run(); } catch (e) { toast(e.message, 'err'); } }));
-      return h('article', { class: `card plan${isCur ? ' plan--cur' : ''}`, 'aria-labelledby': `pl-${p.id}` }, h('h2', { id: `pl-${p.id}`, text: p.name }),
-        p.selectable ? h('p', { class: 'price' }, h('strong', { text: eur(p.monthlyCents) }), ' pro Monat') : h('p', { class: 'price' }, h('strong', { text: 'Auf Anfrage' })),
-        p.selectable && h('p', { class: 'muted', text: `Einrichtung: ${setup(p)}` }), p.includedMinutes && h('p', { class: 'muted', text: `${p.includedMinutes} Minuten inklusive` }),
-        h('ul', { class: 'ticks' }, p.features.map((f) => h('li', { text: f }))), b);
-    })));
+    /* Abrechnungsintervall */
+    const sw = h('fieldset', { class: 'field group seg' }, h('legend', { text: 'Abrechnungsintervall' }), h('div', { class: 'choices choices--row' }, [['monthly', 'Monatlich'], ['yearly', 'Jährlich']].map(([v, l]) => {
+      const id = `iv-${v}`; const i = h('input', { type: 'radio', id, name: 'interval', value: v, checked: interval === v });
+      i.addEventListener('change', () => { interval = v; paint(); }); return h('label', { class: 'choice', for: id }, i, h('span', { text: l + (v === 'yearly' ? ' (günstiger)' : '') })); })));
+    const grid = h('div', { class: 'plans' }); el.append(sw, grid);
+    function paint() {
+      clear(grid);
+      grid.append(...pl.plans.map((p) => {
+        const isCur = s && s.planId === p.id && s.status !== 'beendet' && (s.billingInterval || 'monthly') === interval;
+        const curPlan = s && s.planId === p.id && s.status !== 'beendet';
+        const label = isCur ? (s.status === 'gekuendigt' ? 'Fortsetzen' : 'Aktueller Tarif') : curPlan ? 'Intervall wechseln' : 'Diesen Tarif wählen';
+        const b = p.selectable ? button(label, { variant: isCur && s.status !== 'gekuendigt' ? 'secondary' : 'primary', block: true, disabled: !can.billing || (isCur && s.status !== 'gekuendigt') }) : h('a', { class: 'btn btn--secondary btn--block', href: '../index.html#kontakt', text: 'Auf Anfrage – Kontakt aufnehmen' });
+        if (p.selectable) b.addEventListener('click', busy(b, async () => { try { const r = await post('/billing/subscription', { planId: p.id, interval }); const m = { neu: pay.driver === 'none' ? 'Tarifwahl vorgemerkt. Es wurde nichts abgerechnet.' : 'Tarif gewählt.', gewechselt: 'Tarif gewechselt.', downgrade_vorgemerkt: 'Wechsel zum Ende des Abrechnungszeitraums vorgemerkt.', fortgesetzt: 'Tarif fortgesetzt.', unveraendert: 'Dieser Tarif ist bereits gewählt.' }; toast(m[r.change] || 'Gespeichert.'); host.dataset.ivSet = ''; run(); } catch (e) { toast(e.message, 'err'); } }));
+        const y = p.yearly;
+        return h('article', { class: `card plan${curPlan ? ' plan--cur' : ''}`, 'aria-labelledby': `pl-${p.id}` }, h('h2', { id: `pl-${p.id}`, text: p.name }),
+          !p.selectable ? h('p', { class: 'price' }, h('strong', { text: 'Auf Anfrage' }))
+            : interval === 'yearly' && y ? [h('p', { class: 'price' }, h('strong', { text: eur(y.perMonthCents) }), ' pro Monat bei jährlicher Zahlung'), h('p', null, h('span', { class: 'pill pill--ok', text: `${y.discountPct} % Rabatt` }), ` Jahrespreis: ${eur(y.totalCents)} (statt ${eur(p.monthlyCents * 12)})`)]
+              : h('p', { class: 'price' }, h('strong', { text: eur(p.monthlyCents) }), ' pro Monat'),
+          p.selectable && p.priceConfirmed === false && h('p', { class: 'muted', text: 'Preis vorläufig, noch nicht bestätigt' }),
+          p.selectable && h('p', { class: 'muted', text: `Einrichtung: ${setup(p)}` }), p.includedMinutes && h('p', { class: 'muted', text: `${p.includedMinutes} Minuten inklusive` }),
+          h('ul', { class: 'ticks' }, p.features.map((f) => h('li', { text: f }))), b);
+      }));
+    }
+    paint();
+    if (inv) el.append(h('section', { class: 'card', 'aria-labelledby': 'inv-h' }, h('h2', { id: 'inv-h', text: 'Rechnungen' }),
+      inv.invoices.length ? h('ul', { class: 'vlist' }, inv.invoices.map((i) => h('li', null, h('div', null, h('strong', { text: `Rechnung ${i.number}` }), ' ', h('span', { class: 'pill', text: { offen: 'Offen', bezahlt: 'Bezahlt', storniert: 'Storniert' }[i.status] || i.status }), h('p', { class: 'muted', text: `${dt(i.issuedAt)} · ${(i.amountCents / 100).toLocaleString('de-DE', { style: 'currency', currency: i.currency || 'EUR' })}` })), i.url && h('a', { class: 'btn btn--secondary btn--sm', href: i.url, target: '_blank', rel: 'noopener', text: 'Ansehen', 'aria-label': `Rechnung ${i.number} ansehen` }))))
+        : h('p', { class: 'muted', text: 'Keine Rechnungen.' })));
   });
   return root;
 }

@@ -24,7 +24,7 @@ export const header = (c) => `
     </nav>
     <div class="header__actions">
       ${loginHref(c) ? `<a class="nav__login" href="${esc(loginHref(c))}">Anmelden</a>` : ''}
-      ${button({ label: hasPortal(c) ? 'Konto erstellen' : 'Jetzt einrichten', href: startCta(c).href, variant: 'primary', className: 'btn--sm header__cta' })}
+      ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'primary', className: 'btn--sm header__cta' })}
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" data-menu-toggle>
         <span class="sr-only">Menü öffnen</span>${icon('menu', 'i-open')}${icon('close', 'i-close')}
       </button>
@@ -41,7 +41,7 @@ export const header = (c) => `
         <li><a href="/#faq">FAQ</a></li>
         ${loginHref(c) ? `<li><a href="${esc(loginHref(c))}">Anmelden</a></li>` : ''}
       </ul>
-      ${button({ label: hasPortal(c) ? 'Konto erstellen' : 'Jetzt selbst einrichten', href: startCta(c).href, variant: 'primary', className: 'btn--block' })}
+      ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'primary', className: 'btn--block' })}
     </nav>
   </div>
 </header>`;
@@ -70,7 +70,7 @@ export const hero = (c) => {
         <li>${icon('check')}<span>Erfasst Anliegen und Terminwünsche für Ihr Team.</span></li>
       </ul>
       <div class="hero__cta">
-        ${button({ label: cta.label === 'Konto erstellen' ? cta.label : 'Jetzt selbst einrichten', href: cta.href, variant: 'primary', className: 'hero__cta-main' })}
+        ${button({ label: cta.label, href: cta.href, variant: 'primary', className: 'hero__cta-main' })}
         ${button({ label: 'Jetzt Anruf erhalten', variant: 'secondary', type: 'button', attrs: 'data-open-callback' })}
       </div>
     </div>
@@ -139,23 +139,17 @@ export const trust = () => `
   </div>
 </section>`;
 
-/* 3 – Einrichtungswege */
+/* 3 – Ablauf der Einrichtung (ein Weg: Assistent → Portal) */
 export const ways = () => `
 <section class="section ways-sec" id="wege" aria-labelledby="ways-title">
   <div class="container">
     <h2 id="ways-title" class="h2">So richten Sie ein.</h2>
-    <ul class="routes">
+    <ul class="routes routes--one">
       <li class="route route--main">
         <span class="roundicon roundicon--sm">${icon('bolt')}</span>
-        <h3 class="h4">Selbst einrichten</h3>
-        <ul class="ticks"><li>Geführter Wizard in sechs kurzen Schritten</li><li>Wissen, Persönlichkeit und Aufgaben festlegen</li><li>Konfiguration vor dem Abschluss prüfen</li></ul>
-        ${button({ label: 'Jetzt selbst einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'btn--block' })}
-      </li>
-      <li class="route">
-        <span class="roundicon roundicon--sm">${icon('users')}</span>
-        <h3 class="h4">Einrichtung mit Unterstützung</h3>
-        <ul class="ticks"><li>Eckdaten in zwei kurzen Schritten übergeben</li><li>Telvo unterstützt bei Wissensbasis und Einstellungen</li><li>Auf Wunsch mit persönlichem Ansprechpartner</li></ul>
-        ${button({ label: 'Mit Unterstützung starten', href: '/einrichtung.html?weg=telvo', variant: 'secondary', ic: 'arrow', className: 'btn--block' })}
+        <h3 class="h4">Geführt, ohne Papierkram</h3>
+        <ul class="ticks"><li>Angaben zu Unternehmen, Wissen, Ton und Aufgaben im Assistenten in sechs kurzen Schritten</li><li>Danach Konto im Kundenportal, Tarifwahl und sicherer Dokumenten-Upload</li><li>Automatische Einrichtung und Test, Ihre Freigabe, dann die Aktivierung</li></ul>
+        ${button({ label: 'Jetzt einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'btn--block' })}
       </li>
     </ul>
   </div>
@@ -265,17 +259,17 @@ export const demo = (c) => {
 export const how = (c) => {
   const portal = hasPortal(c);
   const STEPS = [
-    ['01', 'Einrichtungs-Wizard', 'Branche, Wissen, Ton und Aufgaben in sechs kurzen Schritten festlegen; Gespräch aus Ihren Angaben als Vorschau prüfen.', 'ok', 'Verfügbar'],
-    ['02', 'Einrichtungspaket senden', 'Ihre Angaben gehen als Paket an Telvo. Telvo richtet den Assistenten für Sie ein und meldet sich bei Rückfragen.', 'ok', 'Verfügbar'],
-    ['03', 'Kundenkonto & Portal', portal ? 'Konto erstellen und Ihre Konfiguration im Kundenportal ansehen und anpassen.' : 'Konto, Anmeldung und Konfiguration im Portal. Bis dahin läuft alles über den Wizard und persönlichen Kontakt.', portal ? 'ok' : 'soon', portal ? 'Verfügbar' : 'In Vorbereitung'],
-    ['04', 'Testen', 'Sie prüfen den eingerichteten Assistenten, bevor er echte Anrufe annimmt. Termin und Ablauf stimmen wir persönlich ab.', 'ask', 'Auf Anfrage'],
-    ['05', 'Aktivierung', 'Nach Ihrer Freigabe schalten wir Rufumleitung bzw. Anbindung scharf. Was bei Ihrer Telefonanlage möglich ist, klären wir vorab.', 'ask', 'Auf Anfrage'],
+    ['01', 'Angaben im Assistenten', 'Branche, Wissen, Ton und Aufgaben in sechs kurzen Schritten festlegen; das Gespräch aus Ihren Angaben als Vorschau prüfen.', 'ok', 'Verfügbar'],
+    ['02', 'Konto im Portal und Tarif', portal ? 'Konto anlegen, E-Mail bestätigen und den passenden Tarif wählen. Preise sind noch nicht bestätigt und vorläufig.' : 'Konto, Anmeldung und Tarifwahl im Kundenportal. Das Portal ist in dieser Version noch nicht angeschlossen.', portal ? 'ok' : 'soon', portal ? 'Verfügbar' : 'In Vorbereitung'],
+    ['03', 'Dokumente hochladen', 'Unterlagen laden Sie nach der Registrierung sicher im Portal hoch.', portal ? 'ok' : 'soon', portal ? 'Verfügbar' : 'In Vorbereitung'],
+    ['04', 'Automatische Einrichtung und Test', 'Der Assistent wird aus Ihren Angaben automatisch eingerichtet. Sie prüfen ihn in der Testphase, bevor er echte Anrufe annimmt.', portal ? 'ok' : 'soon', portal ? 'Verfügbar' : 'In Vorbereitung'],
+    ['05', 'Ihre Freigabe und Aktivierung', 'Erst nach Ihrer Freigabe wird die Rufnummer bzw. Weiterleitung aktiviert. In dieser Vorschau ist die Aktivierung nicht verfügbar.', 'ask', 'Nach Freigabe'],
   ];
   return `
 <section class="section how" id="so-funktionierts" aria-labelledby="how-title">
   <div class="container how__grid">
     <div>
-      ${sectionHead({ eyebrow: 'So starten Sie', title: 'Vom Wizard zum aktiven Assistenten.', id: 'how-title' })}
+      ${sectionHead({ eyebrow: 'So starten Sie', title: 'Von den Angaben zum aktiven Assistenten.', id: 'how-title' })}
       <ol class="steps steps--list">
         ${STEPS.map(([n, t, d, st, lab]) => `<li><span class="steps__n">${n}</span><h3 class="h4">${t} <span class="chip chip--${st}">${lab}</span></h3><p>${d}</p></li>`).join('')}
       </ol>
@@ -297,7 +291,7 @@ export const pricing = (c) => {
   <div class="container">
     <div class="split-head">
       ${sectionHead({ eyebrow: 'Einfach. Transparent. Planbar.', title: 'Unsere Pakete.', id: 'price-title' })}
-      <p class="lead">Monatlicher Paketpreis plus einmalige Einrichtung. Zusatzkosten nennen wir vorab.</p>
+      <p class="lead">Monatlicher Paketpreis plus einmalige Einrichtung. Zusatzkosten nennen wir vorab.${p.confirmed ? '' : ' <strong>Alle Preise sind vorläufig und noch nicht bestätigt.</strong>'}</p>
     </div>
     ${toggle}
     <ul class="plans">
@@ -364,7 +358,7 @@ export const FAQ = [
   ['Wissen Anrufer, dass sie mit einer KI sprechen?', 'In den Beispielgesprächen meldet sich der Assistent ausdrücklich als digitaler Assistent. Die Begrüßung legen Sie bei der Einrichtung fest; wir empfehlen, die KI klar zu kennzeichnen. Welche Hinweispflichten für Ihren Einsatz gelten, sollten Sie rechtlich prüfen lassen.'],
   ['Werden Gespräche aufgezeichnet?', 'Standardmäßig nicht. Eine Aufzeichnung ist keine Voreinstellung. Würde sie eingerichtet, wäre dafür ein Hinweis an die Anrufer und eine rechtliche Grundlage erforderlich.'],
   ['Wie leite ich meine Rufnummer auf Telvo um?', 'Über eine Rufumleitung bei Ihrem Telefonanbieter oder Ihrer Telefonanlage, zum Beispiel bei Besetzt, bei Nichtmelden oder außerhalb der Geschäftszeiten. Ihre Nummer bleibt bei Ihnen. Die Umleitung schalten Sie erst nach dem Test frei.'],
-  ['Wie starte ich?', 'Über den Einrichtungs-Wizard: Eckdaten eingeben, Vorschau prüfen und das Einrichtungspaket an Telvo senden. Wer Unterstützung möchte, übergibt nur die Eckdaten. Das Kundenportal mit Konto ist in Vorbereitung.'],
+  ['Wie starte ich?', 'Im Einrichtungsassistenten machen Sie Ihre Angaben und prüfen die Vorschau. Danach legen Sie im Kundenportal Ihr Konto an, wählen einen Tarif und laden Dokumente hoch. Der Assistent wird automatisch eingerichtet und getestet; erst nach Ihrer Freigabe wird er aktiviert. Das Portal ist in dieser Version noch nicht angeschlossen.'],
   ['Wie werden Gesprächsdaten verarbeitet?', 'Gesprächsdaten werden nur zum Zweck der vereinbarten Leistung und nach den Vorgaben der DSGVO verarbeitet. Details zu Speicherdauer, Dienstleistern und Auftragsverarbeitung finden Sie in der Datenschutzerklärung und im Beratungsgespräch.'],
 ];
 /** FAQ-Einträge inkl. konfigurationsabhängiger Antworten (Preis, Kündigung nur falls in config gesetzt). */
@@ -406,11 +400,10 @@ export const finalCta = (c) => `
   <div class="container final__inner">
     <div class="final__copy">
       <h2 id="final-title" class="h2">Ihr nächster Anruf könnte schon von Telvo übernommen werden.</h2>
-      <p class="lead">Starten Sie mit dem Wizard, hören Sie vorher ein Beispielgespräch oder sprechen Sie mit uns über Ihren Einsatz.</p>
+      <p class="lead">Starten Sie mit dem Einrichtungsassistenten, hören Sie vorher ein Beispielgespräch oder sprechen Sie mit uns über Ihren Einsatz.</p>
       <div class="stack">
         ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'green' })}
         ${button({ label: 'Beispielgespräch anhören', href: '/#demo', variant: 'glass' })}
-        ${button({ label: 'Mit Unterstützung einrichten', href: '/einrichtung.html?weg=telvo', variant: 'glass' })}
         ${button({ label: 'Beratung anfragen', variant: 'glass', attrs: 'data-open-contact="beratung"' })}
       </div>
     </div>
@@ -431,7 +424,7 @@ export const footer = (c) => {
       <p class="footer__copy">© ${new Date().getFullYear()} ${esc(co.legalName || c.brand.name)}. Alle Rechte vorbehalten.${c.preview ? ' <span class="footer__prev">Vorschau-/Entwicklungsversion</span>' : ''}</p>
     </div>
     <nav aria-label="Produkt"><h3 class="footer__h">Produkt</h3><ul>
-      <li><a href="/#produkt">Funktionen</a></li><li><a href="/#branchen">Branchen</a></li><li><a href="/#preise">Preise</a></li><li><a href="/#so-funktionierts">So funktioniert’s</a></li><li><a href="/einrichtung.html">Selbst einrichten</a></li>${hasPortal(c) ? `<li><a href="${esc(signupHref(c))}">Konto erstellen</a></li>${loginHref(c) ? `<li><a href="${esc(loginHref(c))}">Anmelden</a></li>` : ''}` : ''}<li><a href="/#faq">FAQ</a></li></ul></nav>
+      <li><a href="/#produkt">Funktionen</a></li><li><a href="/#branchen">Branchen</a></li><li><a href="/#preise">Preise</a></li><li><a href="/#so-funktionierts">So funktioniert’s</a></li><li><a href="/einrichtung.html">Jetzt einrichten</a></li>${hasPortal(c) ? `<li><a href="${esc(signupHref(c))}">Konto erstellen</a></li>${loginHref(c) ? `<li><a href="${esc(loginHref(c))}">Anmelden</a></li>` : ''}` : ''}<li><a href="/#faq">FAQ</a></li></ul></nav>
     <nav aria-label="Unternehmen"><h3 class="footer__h">Unternehmen</h3><ul>
       ${c.links.about ? `<li><a href="${esc(c.links.about)}">Über uns</a></li>` : ''}
       <li><a href="/kontakt.html">Kontakt</a></li><li><a href="/ki-und-aufzeichnung.html">KI und Aufzeichnung</a></li></ul></nav>

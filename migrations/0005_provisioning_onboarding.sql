@@ -327,3 +327,24 @@ END $$;
 -- Es gibt genau EINEN Aktivierungsweg (operator_activate_job). Die bisherigen manuellen Einzelfunktionen entfallen.
 DROP FUNCTION operator_activate_assistant(uuid, uuid, text);
 DROP FUNCTION operator_reject_activation(uuid, uuid, text, text);
+
+-- Vollständigere Mandantenlöschung (nach Karenz): auch Konten, die nur zu diesem Mandanten gehören (Sitzungen, Tokens, Einladungen per Cascade),
+-- und die Mail-Outbox dieser Konten/des Mandanten. Bewusst BEHALTEN: marketing_consents (Einwilligungsnachweis; Aufbewahrungsdauer ist rechtlich zu klären)
+-- und das Betreiberprotokoll (Löschnachweis).
+CREATE OR REPLACE FUNCTION operator_erase_tenant(p_tenant uuid, p_actor text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_req timestamptz; v_users uuid[]; v_emails text[];
+BEGIN
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  SELECT deletion_requested_at INTO v_req FROM tenants WHERE id = p_tenant;
+  IF v_req IS NULL THEN RAISE EXCEPTION 'Löschung wurde nicht beantragt' USING ERRCODE = 'TV001'; END IF;
+  IF v_req > now() - interval '14 days' THEN RAISE EXCEPTION 'Karenzfrist (14 Tage) läuft noch bis %', v_req + interval '14 days' USING ERRCODE = 'TV001'; END IF;
+  SELECT coalesce(array_agg(m.user_id), '{}') INTO v_users FROM memberships m WHERE m.tenant_id = p_tenant
+     AND NOT EXISTS (SELECT 1 FROM memberships m2 WHERE m2.user_id = m.user_id AND m2.tenant_id <> p_tenant);
+  SELECT coalesce(array_agg(email), '{}') INTO v_emails FROM users WHERE id = ANY (v_users);
+  PERFORM set_config('app.erasing', '1', true);
+  DELETE FROM email_outbox WHERE tenant_id = p_tenant OR user_id = ANY (v_users) OR (stream = 'transactional' AND lower(to_email) = ANY (v_emails));
+  UPDATE number_pool SET status = 'frei', tenant_id = NULL WHERE tenant_id = p_tenant;   -- Rufnummer zurück in den Pool (Sperrfrist beim Anbieter beachten)
+  DELETE FROM tenants WHERE id = p_tenant;
+  DELETE FROM users WHERE id = ANY (v_users);
+  INSERT INTO operator_log (actor, action, detail) VALUES (p_actor, 'mandant.geloescht', jsonb_build_object('tenant', p_tenant, 'beantragt', v_req, 'konten', coalesce(array_length(v_users, 1), 0)));
+END $$;

@@ -32,6 +32,7 @@ if (config.voice.configured) {
   logger.info('voice.bereit', { model: config.voice.model, real: client.real });
 } else logger.info('voice.nicht_konfiguriert', { fehlt: config.voice.missing.join(',') });
 
+for (const i of (await import('./integrations.mjs')).integrationReport(config)) logger.info('integration', i);
 const app = createApp({ config, provider, logger, voice, api });
 app.server.listen(config.port, () => logger.info('server.start', { port: config.port, provider: provider.name, mode: config.mock ? 'simulation' : 'live' }));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { app.close(); if (voice) await voice.shutdown(); if (db) await db.close(); process.exit(0); });

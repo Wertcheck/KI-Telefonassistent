@@ -93,8 +93,8 @@ const home = page(
 );
 
 const wizard = page(wizardPage(c), {
-  title: 'Telefonassistent selbst einrichten – Telvo',
-  description: 'Richten Sie Ihren Telvo-KI-Telefonassistenten in sechs kurzen Schritten selbst ein – oder übergeben Sie die Einrichtung an Telvo.',
+  title: 'Telefonassistent einrichten – Telvo',
+  description: 'Machen Sie Ihre Angaben für Ihren Telvo-KI-Telefonassistenten in sechs kurzen Schritten und setzen Sie die Einrichtung danach im Kundenportal fort.',
   path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js', cover: true,
 });
 

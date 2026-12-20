@@ -7,6 +7,8 @@ import { hmac, safeEqual } from './security.mjs';
 export function createBotcheck({ config, fetchImpl = fetch, now = () => Date.now() }) {
   const mode = config.botcheck.mode;
   const sign = (t) => hmac(config.hashSecret, 'bot:' + t).slice(0, 32);
+  const uses = new Map();   // Token → Anzahl Verwendungen (je Prozess; begrenzt). Ein Token gilt höchstens MAX_USES-mal; danach muss ein neues geholt werden (Rate-Limit auf /botcheck, 2 s Wartezeit).
+  const MAX_USES = 5, MAX_ENTRIES = 20000;
   return {
     mode,
     issue() { const t = now(); return { token: `${t}.${sign(t)}`, minDelayMs: 2000, mode, siteKey: config.botcheck.siteKey || null }; },
@@ -16,6 +18,8 @@ export function createBotcheck({ config, fetchImpl = fetch, now = () => Date.now
       if (hp) return 'honeypot';
       const [t, sig] = String(bt || '').split('.'); const age = now() - Number(t);
       if (!t || !sig || !safeEqual(sig, sign(t)) || !(age >= 2000 && age <= 2 * 3600e3)) return 'invalid';
+      const n = (uses.get(bt) || 0) + 1; if (n > MAX_USES) return 'invalid';
+      uses.set(bt, n); if (uses.size > MAX_ENTRIES) uses.delete(uses.keys().next().value);
       if (mode === 'turnstile') {
         if (!captcha) return 'invalid';
         try {

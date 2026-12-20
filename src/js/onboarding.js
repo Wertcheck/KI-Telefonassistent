@@ -8,9 +8,8 @@
   const form = root.querySelector('[data-wizard]');
   const $ = (s, r = form) => r.querySelector(s);
   const $$ = (s, r = form) => [...r.querySelectorAll(s)];
-  const cfg = { transport: root.dataset.transport, endpoint: root.dataset.endpoint, email: root.dataset.email, maxMB: +root.dataset.maxMb, maxFiles: +root.dataset.maxFiles, maxTotalMB: +root.dataset.maxTotalMb || 40 };
+  const cfg = { portalUrl: root.dataset.portalUrl || '', apiUrl: (root.dataset.apiUrl || '').replace(/\/+$/, ''), preview: root.dataset.preview === '1' };
   const KEY = 'telvo-einrichtung-v2';
-  const ALLOWED = ['pdf', 'txt', 'md', 'docx', 'csv'];
   const LABELS = ['Unternehmen', 'Wissen', 'Persönlichkeit', 'Aufgaben', 'Telefon', 'Abschluss'];
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -78,20 +77,18 @@
   }
   function hoursSummary() { const sel = form.elements.h_preset; const t = sel.value === 'custom' ? (M.hoursText(read()) || 'Keine Öffnungszeiten') : sel.options[sel.selectedIndex].text; const e = $('[data-hours-sum]'); e.textContent = t; e.title = M.hoursText(read()) || t; }
   /* Live-Werte in den Kopfzeilen der einklappbaren Bereiche (Anzahl Fragen/Dokumente) */
-  function updateCounts() { const n = $$('.faq-row').length; $('[data-faq-count]').textContent = n ? String(n) : ''; $('[data-doc-count]').textContent = files.length ? String(files.length) : ''; }
+  function updateCounts() { const n = $$('.faq-row').length; $('[data-faq-count]').textContent = n ? String(n) : ''; }
   function syncConditional() {
     const esk = v('eskal'); $('[data-eskal-ziel]').hidden = esk === 'rueckruf';
     const lab = $('[data-eskal-ziel] label'); if (lab) lab.firstChild.textContent = esk === 'mail' ? 'E-Mail-Adresse ' : 'Telefonnummer ';
     $('[data-nummer-wert]').hidden = v('nummer') !== 'weiterleitung';
   }
 
-  let mode = 'selbst';        // 'selbst' | 'telvo'
   let pos = 0;                // Index in flow()
-  let files = [];
   let greetingTouched = false;
   let faqUid = 0;
 
-  const flow = () => (mode === 'telvo' ? [1, 6] : [1, 2, 3, 4, 5, 6]);
+  const flow = () => [1, 2, 3, 4, 5, 6];
   const step = () => flow()[pos];
 
   /* ---------- Formular <-> Modell ---------- */
@@ -104,7 +101,7 @@
   const read = () => M.normalize({
     schemaVersion: M.SCHEMA_VERSION,
     erstelltAm: new Date().toISOString(),
-    betreuung: mode,
+    betreuung: 'selbst',
     unternehmen: { name: v('firma'), branche: branche(), ansprechpartner: v('kontakt_name'), email: v('kontakt_email'), telefon: v('kontakt_tel'), website: v('website'), adresse: v('adresse'), einzugsgebiet: v('einzugsgebiet') },
     leistungen: v('leistungen'),
     oeffnungszeiten: M.DAYS.map((tag, i) => ({ tag, geoeffnet: !!form.elements[`h${i}_on`].checked, von: v(`h${i}_from`), bis: v(`h${i}_to`) })),
@@ -113,8 +110,8 @@
     rufnummer: { variante: v('nummer'), bestehendeNummer: v('nummer_wert') },
     integrationenWunsch: combos.integr ? combos.integr.get() : [],
     integrationenSonstige: v('integr_sonst'),
-    uebergabe: { anliegen: v('uebergabe_anliegen'), wunschzeit: v('uebergabe_zeit') },
-    dokumente: mode === 'telvo' ? [] : files.map((f) => ({ datei: 'dokumente/' + safeName(f.name), groesseBytes: f.size })),
+    uebergabe: { anliegen: '', wunschzeit: '' },
+    dokumente: [],   // Dokumente werden nie im Wizard erfasst, sondern nach der Registrierung im Portal hochgeladen
   });
 
   const setRadio = (n, val) => $$(`input[name="${n}"]`).forEach((e) => (e.checked = e.value === val));
@@ -128,12 +125,9 @@
     set('begruessung', m.verhalten.begruessung); setRadio('ton', m.verhalten.ton); setRadio('anrede', m.verhalten.anrede); setChecks('aufgaben', m.verhalten.aufgaben);
     set('eskal', m.verhalten.eskalation.modus); set('eskal_ziel', m.verhalten.eskalation.ziel); form.elements.aufzeichnung.checked = m.verhalten.aufzeichnung;
     set('nummer', m.rufnummer.variante); set('nummer_wert', m.rufnummer.bestehendeNummer); combos.integr.set(m.integrationenWunsch); set('integr_sonst', m.integrationenSonstige);
-    set('uebergabe_anliegen', m.uebergabe.anliegen); set('uebergabe_zeit', m.uebergabe.wunschzeit);
     syncPreset(); syncConditional(); renderSugg();
   };
 
-  function safeName(n) { return n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120); }
-  const slug = (s) => (s || 'unternehmen').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'unternehmen';
   const fmtSize = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
 
   /* ---------- Fehler ---------- */
@@ -178,32 +172,6 @@
     if (combos.integr) combos.integr.recommend(b.integr);
   };
 
-  /* ---------- Dokumente ---------- */
-  const filesEl = $('[data-files]');
-  const renderFiles = () => {
-    filesEl.textContent = '';
-    files.forEach((f, i) => { const li = el('li'); li.append(el('span', '', f.name), el('small', '', fmtSize(f.size))); const b = el('button', '', '×'); b.type = 'button'; b.setAttribute('aria-label', `${f.name} entfernen`); b.addEventListener('click', () => { files.splice(i, 1); renderFiles(); changed(); }); li.append(b); filesEl.append(li); });
-  };
-  const addFiles = (list) => {
-    const msgs = []; let total = files.reduce((s, f) => s + f.size, 0);
-    [...list].forEach((f) => {
-      const ext = (f.name.split('.').pop() || '').toLowerCase();
-      if (!ALLOWED.includes(ext)) return msgs.push(`${f.name}: Dateityp nicht unterstützt.`);
-      if (f.size === 0) return msgs.push(`${f.name}: Datei ist leer.`);
-      if (f.size > cfg.maxMB * 1048576) return msgs.push(`${f.name}: größer als ${cfg.maxMB} MB.`);
-      if (files.length >= cfg.maxFiles) return msgs.push(`Maximal ${cfg.maxFiles} Dateien.`);
-      if (total + f.size > cfg.maxTotalMB * 1048576) return msgs.push(`Gesamtgröße über ${cfg.maxTotalMB} MB.`);
-      if (files.some((x) => x.name === f.name && x.size === f.size)) return;
-      files.push(f); total += f.size;
-    });
-    renderFiles(); err('docs', msgs.join(' ')); changed();
-  };
-  const input = $('#docs'), drop = $('[data-drop]');
-  input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
-  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
-  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
-  drop.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
-
   /* ---------- Vorschau & Zusammenfassung (nur DOM-Knoten) ---------- */
   const renderPreview = (host, short) => {
     const m = read(); host.textContent = '';
@@ -217,40 +185,9 @@
     const m = read(); const box = $('[data-summary]'); box.textContent = '';
     const open = M.hoursText(m) || 'keine';
     const bl = (M.BRANCHEN[m.unternehmen.branche] || {}).label || '';
-    const rows = mode === 'telvo'
-      ? [['Unternehmen', `${m.unternehmen.name} · ${bl}`, 1], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`, 1]]
-      : [['Unternehmen', `${m.unternehmen.name} · ${bl}`, 1], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`, 1], ['Wissen', `${m.faqs.length} ${m.faqs.length === 1 ? 'Frage' : 'Fragen'} · ${files.length} ${files.length === 1 ? 'Dokument' : 'Dokumente'}`, 2], ['Öffnungszeiten', open, 2], ['Persönlichkeit', `${M.TON[m.verhalten.ton]} · ${m.verhalten.anrede === 'du' ? 'Du' : 'Sie'}`, 3], ['Aufgaben', m.verhalten.aufgaben.map((a) => M.AUFGABEN[a]).join(', ') || '–', 4], ['Rufnummer', M.NUMMER[m.rufnummer.variante], 5], ['Anbindungen (Wunsch)', [...m.integrationenWunsch.map((i) => M.INTEGR[i]), m.integrationenSonstige].filter(Boolean).join(', ') || 'keine', 5]];
+    const rows = [['Unternehmen', `${m.unternehmen.name} · ${bl}`, 1], ['Ansprechpartner', `${m.unternehmen.ansprechpartner} · ${m.unternehmen.email}`, 1], ['Wissen', `${m.faqs.length} ${m.faqs.length === 1 ? 'Frage' : 'Fragen'} · Dokumente folgen im Portal`, 2], ['Öffnungszeiten', open, 2], ['Persönlichkeit', `${M.TON[m.verhalten.ton]} · ${m.verhalten.anrede === 'du' ? 'Du' : 'Sie'}`, 3], ['Aufgaben', m.verhalten.aufgaben.map((a) => M.AUFGABEN[a]).join(', ') || '–', 4], ['Rufnummer', M.NUMMER[m.rufnummer.variante], 5], ['Anbindungen (Wunsch)', [...m.integrationenWunsch.map((i) => M.INTEGR[i]), m.integrationenSonstige].filter(Boolean).join(', ') || 'keine', 5]];
     const dl = el('dl'); rows.forEach(([k, val, st]) => { const d = el('div'); const b = el('button', 'linklike', 'Ändern'); b.type = 'button'; b.setAttribute('aria-label', `${k} ändern`); b.addEventListener('click', () => { pos = flow().indexOf(st); show(); }); d.append(el('dt', '', k), el('dd', '', val), b); dl.append(d); }); box.append(dl);
   };
-  /* ---------- ZIP (Store, ohne Abhängigkeiten) ---------- */
-  const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-  const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  const zip = (entries) => {
-    const enc = new TextEncoder(); const parts = []; const central = []; let offset = 0;
-    const d = new Date(); const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1); const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-    entries.forEach((e) => {
-      const name = enc.encode(e.name), data = e.data, crc = crc32(data);
-      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
-      parts.push(h.buffer, name, data);
-      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
-      central.push(c.buffer, name); offset += 30 + name.length + data.length;
-    });
-    const cLen = central.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
-    const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, cLen, true); end.setUint32(16, offset, true);
-    return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
-  };
-  const buildPackage = async () => {
-    const m = read(); const enc = new TextEncoder();
-    const entries = [{ name: 'konfiguration.json', data: enc.encode(JSON.stringify(m, null, 2)) }];
-    if (mode === 'telvo') entries.push({ name: 'uebergabe.txt', data: enc.encode(`Übergabe an Telvo\nFirma: ${m.unternehmen.name}\nAnsprechpartner: ${m.unternehmen.ansprechpartner} (${m.unternehmen.email})\nAnliegen: ${m.uebergabe.anliegen}\nErreichbar: ${m.uebergabe.wunschzeit}\n`) });
-    else {
-      entries.push({ name: 'wissensbasis.md', data: enc.encode(M.wissensbasis(m)) }, { name: 'begruessung.txt', data: enc.encode(m.verhalten.begruessung + '\n') });
-      for (const f of files) entries.push({ name: 'dokumente/' + safeName(f.name), data: new Uint8Array(await f.arrayBuffer()) });
-    }
-    entries.push({ name: 'LIESMICH.txt', data: enc.encode(`Telvo-Einrichtungspaket für ${m.unternehmen.name}\nSchema-Version ${m.schemaVersion}, erstellt am ${new Date().toLocaleString('de-DE')}\n\nBitte senden Sie dieses Paket an Ihren Telvo-Ansprechpartner.\n`) });
-    return { blob: zip(entries), name: `telvo-einrichtung-${slug(m.unternehmen.name)}.zip`, model: m };
-  };
-
   /* ---------- Navigation ---------- */
   const renderStepper = () => {
     const ol = root.querySelector('[data-stepper]'); ol.textContent = '';
@@ -262,12 +199,6 @@
     $('[data-progress-t]').textContent = `Schritt ${pos + 1} von ${n} · ${LABELS[step() - 1]}`;
     const bar = $('[data-progress-bar]'); bar.setAttribute('aria-valuemax', String(n)); bar.setAttribute('aria-valuenow', String(pos + 1)); bar.setAttribute('aria-valuetext', `Schritt ${pos + 1} von ${n}: ${LABELS[step() - 1]}`); bar.firstElementChild.style.width = `${((pos + 1) / n) * 100}%`;
   };
-  const applyMode = () => {
-    $$('[data-only]').forEach((n) => { if (n.classList.contains('step')) return; n.hidden = n.dataset.only !== mode; });
-    $('[data-final-title]').textContent = mode === 'telvo' ? 'Übergabe an Telvo' : 'Vorschau und Abschluss';
-    document.querySelectorAll('.way').forEach((w) => w.classList.toggle('way--on', !!w.querySelector(`input[value="${mode}"]`)));
-    const r = document.querySelector(`input[data-way][value="${mode}"]`); if (r) r.checked = true;
-  };
   const show = (focus = true) => {
     const s = step();
     $$('.step').forEach((n) => (n.hidden = +n.dataset.step !== s));
@@ -276,7 +207,7 @@
     if (s === 2) renderSugg();
     if (s === 3) { if (!greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); renderPreview($('[data-preview-host="short"]'), true); }
     if (s === 4 || s === 5) { applyBranche(); syncConditional(); }
-    if (s === 6) { renderSummary(); if (mode === 'selbst') renderPreview($('[data-preview-host="full"]'), false); }
+    if (s === 6) { renderSummary(); renderPreview($('[data-preview-host="full"]'), false); }
     if (s === 2) syncPreset();
     if (focus) { const h = $(`#s${s}`); h.focus({ preventScroll: true }); form.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); }
   };
@@ -292,7 +223,6 @@
   $('[data-back]').addEventListener('click', () => { pos--; show(); });
   form.addEventListener('submit', (e) => e.preventDefault());
   form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['checkbox', 'radio'].includes(e.target.type) && pos < flow().length - 1) { e.preventDefault(); $('[data-next]').click(); } });
-  document.querySelectorAll('input[data-way]').forEach((r) => r.addEventListener('change', () => { mode = r.value; pos = 0; applyMode(); show(false); changed(); }));
   form.elements.begruessung.addEventListener('input', () => { greetingTouched = true; });
   form.addEventListener('change', (e) => { if (e.target.name === 'h_preset') { if (e.target.value === 'custom') { $('#more-hours').open = true; hoursSummary(); } else { applyPreset(e.target.value); syncPreset(); } } else if (/^h\d_/.test(e.target.name || '')) syncPreset(); if (['eskal', 'nummer'].includes(e.target.name)) syncConditional(); if (e.target.name === 'leistungen') renderSugg(); if (e.target.name === 'branche') { renderSugg(); tasksTouched = false; applyBranche(); } if (e.target.name === 'aufgaben') tasksTouched = true; if (['anrede', 'firma'].includes(e.target.name) && !greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
   form.elements.firma.addEventListener('input', () => { if (!greetingTouched) form.elements.begruessung.value = M.defaultGreeting(read()); });
@@ -300,7 +230,7 @@
   /* ---------- Entwurf (nur localStorage) ---------- */
   function changed() {
     updateCounts();
-    try { localStorage.setItem(KEY, JSON.stringify({ modell: read(), mode, greetingTouched, tasksTouched })); } catch (_) { /* Speicher nicht verfügbar */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ modell: read(), greetingTouched, tasksTouched })); } catch (_) { /* Speicher nicht verfügbar */ }
   }
   const clearErr = (e) => { const cb = e.target.closest && e.target.closest('[data-combo]'); const k = cb ? cb.dataset.combo : (e.target.id || e.target.name); const grp = e.target.closest('fieldset[id]'); [k, grp && grp.id].forEach((id) => { const n = id && document.getElementById(id + '-e'); if (n && !n.hidden) err(id, ''); }); };
   const livePreview = (e) => { if (step() === 3 && ['begruessung', 'ton', 'anrede', 'firma'].includes(e.target.name)) renderPreview($('[data-preview-host="short"]'), true); };
@@ -309,52 +239,41 @@
     try {
       localStorage.removeItem('telvo-einrichtung-v1'); // altes Entwurfsformat (nicht migrierbar)
       const raw = localStorage.getItem(KEY); if (!raw) return; const d = JSON.parse(raw);
-      mode = d.mode === 'telvo' ? 'telvo' : 'selbst'; greetingTouched = !!d.greetingTouched; tasksTouched = !!d.tasksTouched;
+      greetingTouched = !!d.greetingTouched; tasksTouched = !!d.tasksTouched;
       write(M.migrate(d.modell));
-      $('[data-draft-note]').textContent = 'Entwurf wiederhergestellt (Dokumente bitte erneut hochladen).';
+      $('[data-draft-note]').textContent = 'Entwurf in diesem Browser wiederhergestellt.';
     } catch (_) { /* ungültiger Entwurf wird ignoriert */ }
   };
-  $('[data-reset]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (_) {} form.reset(); Object.values(combos).forEach((c) => c.set([])); $$('details.more,details.sect').forEach((d) => (d.open = false)); faqList.textContent = ''; files = []; renderFiles(); greetingTouched = false; tasksTouched = false; pos = 0; syncPreset(); syncConditional(); renderSugg(); applyMode(); show(); $('[data-draft-note]').textContent = 'Entwurf gelöscht.'; });
+  $('[data-reset]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (_) {} form.reset(); Object.values(combos).forEach((c) => c.set([])); $$('details.more,details.sect').forEach((d) => (d.open = false)); faqList.textContent = ''; greetingTouched = false; tasksTouched = false; pos = 0; syncPreset(); syncConditional(); renderSugg(); show(); $('[data-draft-note]').textContent = 'Entwurf gelöscht.'; });
 
-  /* ---------- Abschluss ---------- */
+  /* ---------- Abschluss: Übergabe an das Backend, danach weiter im Portal ---------- */
   const result = $('[data-result]');
-  const say = (text, kind = 'ok', steps = true) => {
-    result.hidden = false; result.className = 'result is-' + kind; result.textContent = '';
-    result.append(el('strong', '', text));
-    if (steps && kind === 'ok') { const ol = el('ol'); ['Senden Sie das Paket an Ihren Telvo-Ansprechpartner.', 'Wir richten Ihren Assistenten ein und melden uns zum Testen.', 'Sie prüfen die Gespräche und geben den Assistenten frei.'].forEach((t) => ol.append(el('li', '', t))); result.append(ol); }
-    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  };
-  const download = async () => {
-    if (!validateStep(6)) return null;
-    const all = M.validate(read(), 'all'); const first = Object.keys(all)[0];
-    if (first) { say('Es fehlen noch Angaben. Bitte gehen Sie mit „Zurück" zu den markierten Feldern.', 'error', false); return null; }
-    const r = await buildPackage();
-    const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    return r;
-  };
-  $('[data-download]').addEventListener('click', async () => { const r = await download(); if (r) say(`Ihr Einrichtungspaket wurde erstellt: ${r.name} (${fmtSize(r.blob.size)}).`); });
-  $('[data-mail]')?.addEventListener('click', async () => {
-    const r = await download(); if (!r) return;
-    const body = `Guten Tag,\n\nich habe die Einrichtung ausgefüllt.\nFirma: ${r.model.unternehmen.name}\nAnsprechpartner: ${r.model.unternehmen.ansprechpartner}\n\nDas Paket (${r.name}) hängt an dieser E-Mail.\n`;
-    location.href = `mailto:${cfg.email}?subject=${encodeURIComponent('Telvo-Einrichtung: ' + r.model.unternehmen.name)}&body=${encodeURIComponent(body)}`;
-    say(`Das Paket wurde heruntergeladen und Ihr E-Mail-Programm geöffnet. Bitte hängen Sie ${r.name} selbst an die E-Mail an, ein Anhang kann nicht automatisch mitgesendet werden.`);
-  });
-  $('[data-send]')?.addEventListener('click', async () => {
+  const say = (text, kind = 'ok') => { result.hidden = false; result.className = 'result is-' + kind; result.textContent = ''; result.append(el('strong', '', text)); result.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' }); };
+  const portalTarget = (token) => { const u = new URL(cfg.portalUrl, location.href); u.hash = '#/register?handover=' + encodeURIComponent(token); return u.href; };
+  /* Bot-Schutz wie im Portal: botcheck vorab laden; bei aktivem Modus Token + leeres Honeypot-Feld senden und die Mindestwartezeit einhalten. */
+  let bot = null;
+  const warmBot = () => { if (!cfg.apiUrl) return null; if (!bot || Date.now() - bot.at > 3600e3) { const at = Date.now(); bot = { at, p: fetch(cfg.apiUrl + '/botcheck', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) }; } return bot; };
+  const botFields = async () => { const b = warmBot(); const j = b && await b.p; if (!j || !j.mode) return {}; const wait = b.at + (j.minDelayMs || 2000) + 150 - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); return { bt: j.token, website: '' }; };
+  const HANDOVER_ERR = { 413: 'Ihre Angaben sind zu umfangreich. Bitte kürzen Sie lange Texte.', 429: 'Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.', 503: 'Der Server ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.' };
+  const handover = async () => {
     if (!validateStep(6)) return;
-    const btn = $('[data-send]'); btn.disabled = true;
+    const all = M.validate(read(), 'all');
+    if (Object.keys(all).length) { say('Es fehlen noch Angaben. Bitte gehen Sie mit „Zurück“ zu den markierten Feldern.', 'error'); return; }
+    if (!cfg.apiUrl || !cfg.portalUrl) { say(`${cfg.preview ? 'Portal und Server sind in dieser Vorschau nicht angeschlossen' : 'Portal und Server sind derzeit nicht angeschlossen'} – Ihre Angaben bleiben in diesem Browser gespeichert.`, 'info'); return; }
+    const btn = $('[data-handover]'); btn.disabled = true; say('Ihre Angaben werden übergeben …', 'info');
     try {
-      const { blob, name, model } = await buildPackage();
-      const fd = new FormData(); fd.append('paket', blob, name); fd.append('konfiguration', JSON.stringify(model));
-      const r = await fetch(cfg.endpoint, { method: 'POST', body: fd });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      say('Vielen Dank, Ihr Paket ist bei uns eingegangen.');
-    } catch (e) { say('Das Senden hat nicht geklappt. Bitte laden Sie das Paket herunter und senden Sie es per E-Mail.', 'error', false); }
-    finally { btn.disabled = false; }
-  });
+      let r;
+      try { r = await fetch(cfg.apiUrl + '/onboarding/handover', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ model: read(), ...(await botFields()) }) }); }
+      catch (_) { throw { msg: 'Der Server ist nicht erreichbar. Ihre Angaben bleiben in diesem Browser gespeichert. Bitte versuchen Sie es später erneut.' }; }
+      let j = null; try { j = await r.json(); } catch (_) { /* kein JSON */ }
+      if (r.status === 201 && j && j.token) { changed(); say('Übergabe erfolgreich. Sie werden zur Registrierung weitergeleitet …', 'ok'); location.assign(portalTarget(j.token)); return; }
+      const detail = r.status === 422 ? 'Die Angaben wurden vom Server nicht akzeptiert' + (j && j.message ? ': ' + j.message : '.') + ' Bitte prüfen Sie die Schritte mit „Zurück“.' : HANDOVER_ERR[r.status] || `Die Übergabe hat nicht geklappt (Fehler ${r.status}). Ihre Angaben bleiben in diesem Browser gespeichert.`;
+      throw { msg: detail };
+    } catch (e) { say((e && e.msg) || 'Die Übergabe hat nicht geklappt. Ihre Angaben bleiben in diesem Browser gespeichert.', 'error'); btn.disabled = false; }
+  };
+  $('[data-handover]').addEventListener('click', handover);
 
   /* ---------- Start ---------- */
   restore(); syncPreset(); syncConditional(); renderSugg();
-  const q = new URLSearchParams(location.search).get('weg');
-  if (q === 'telvo' || q === 'selbst') mode = q;
-  applyMode(); show(false);
+  show(false); warmBot();
 })();

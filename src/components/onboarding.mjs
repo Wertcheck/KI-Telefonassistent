@@ -41,25 +41,18 @@ const combo = ({ id, label, options, multi = false, ph = '', hint = '', none = '
   </div>`;
 
 export const wizardPage = (c) => {
-  const ob = c.onboarding;
-  const brOpts = Object.entries(M.BRANCHEN).map(([value, b]) => ({ value, label: b.label }));
+    const brOpts = Object.entries(M.BRANCHEN).map(([value, b]) => ({ value, label: b.label }));
   const intOpts = Object.entries(M.INTEGR).map(([value, label]) => ({ value, label, note: INTEGR_NOTE[value] }));
   return `
-<main id="main" class="wiz" data-wizard-root data-transport="${esc(ob.transport)}" data-endpoint="${esc(ob.endpoint || '')}" data-email="${esc(c.company.email || '')}" data-max-mb="${ob.maxFileMB}" data-max-files="${ob.maxFiles}" data-max-total-mb="${ob.maxTotalMB}">
+<main id="main" class="wiz" data-wizard-root data-portal-url="${esc((c.portal && c.portal.url) || '')}" data-api-url="${esc((c.portal && c.portal.apiUrl) || '')}" data-preview="${c.preview ? '1' : ''}">
   <div class="wiz__shell">
     <header class="wiz__intro">
       <div>
         <h1 class="wiz__title">Assistent einrichten</h1>
-        <p class="wiz__sub">Sechs kurze Schritte. Ihr Entwurf wird automatisch gespeichert.</p>
+        <p class="wiz__sub">Sechs kurze Schritte. Danach legen Sie im Kundenportal Ihr Konto an und setzen die Einrichtung dort fort. Ihr Entwurf wird automatisch in diesem Browser gespeichert.</p>
       </div>
       <img class="wiz__portrait" src="/images/hero-mobile-480.webp" width="96" height="96" alt="" decoding="async">
     </header>
-    <fieldset class="ways">
-      <legend class="sr-only">Weg der Einrichtung</legend>
-      <label class="way way--on"><input type="radio" name="weg" value="selbst" checked data-way><span class="way__ic">${icon('bolt')}</span><span class="way__t"><strong>Selbst einrichten</strong><small>Geführt in sechs Schritten</small></span></label>
-      <label class="way"><input type="radio" name="weg" value="telvo" data-way><span class="way__ic">${icon('users')}</span><span class="way__t"><strong>Mit Unterstützung</strong><small>Eckdaten übergeben, Telvo hilft</small></span></label>
-    </fieldset>
-
     <form class="wiz__card" data-wizard novalidate autocomplete="on">
       <noscript><p class="note">Für den Einrichtungsassistenten wird JavaScript benötigt.</p></noscript>
       <nav class="stepper" aria-label="Fortschritt">
@@ -79,7 +72,7 @@ export const wizardPage = (c) => {
         ${more('Weitere Angaben', `<div class="grid2">${field('kontakt_tel', 'Rückrufnummer', { type: 'tel', ac: 'tel' })}${field('website', 'Website', { type: 'url', ac: 'url', ph: 'https://' })}${field('adresse', 'Unternehmensadresse', { ac: 'street-address' })}${field('einzugsgebiet', 'Einzugsgebiet', { ph: 'z. B. Raum Hamburg' })}</div>`, 'more-company')}
       </section>
 
-      <section class="step" data-step="2" aria-labelledby="s2" hidden data-only="selbst">
+      <section class="step" data-step="2" aria-labelledby="s2" hidden>
         <h2 class="h3" id="s2" tabindex="-1">Ihr Wissen</h2>
         <p class="step__lead">Was Anrufer von Ihnen wissen möchten.</p>
         ${area('leistungen', 'Leistungen', { rows: 3, req: true })}
@@ -94,13 +87,11 @@ export const wizardPage = (c) => {
           <div class="acc" data-faq-list></div>
           <button type="button" class="btn btn--secondary btn--sm" data-faq-add><span class="btn__text"><span class="btn__label">+ Eigene Frage</span></span></button>
         </fieldset>`, { id: 'sect-faq', val: 'data-faq-count', opt: true })}
-        ${sect('Dokumente', `<div class="f"><span class="lbl" id="docs-l">Dateien</span>
-          <div class="drop" data-drop><span class="drop__ic">${icon('doc')}</span><input type="file" id="docs" multiple accept=".pdf,.txt,.md,.docx,.csv" aria-labelledby="docs-l" aria-describedby="docs-h"><p><strong>Dateien auswählen</strong> oder hierher ziehen</p><p class="hint" id="docs-h">PDF, DOCX, TXT, MD, CSV · max. ${ob.maxFiles} Dateien, je ${ob.maxFileMB} MB</p></div>
-          <ul class="files" data-files></ul><p class="err" id="docs-e" hidden></p></div>`, { id: 'more-docs', val: 'data-doc-count', opt: true })}
+        ${sect('Dokumente', `<p class="hint">Dokumente (z. B. Preislisten, Leistungsbeschreibungen) laden Sie nach der Registrierung sicher im Portal hoch. Hier werden keine Dateien übertragen.</p>`, { id: 'more-docs', val: 'data-doc-count', opt: true })}
         </div>
       </section>
 
-      <section class="step" data-step="3" aria-labelledby="s3" hidden data-only="selbst">
+      <section class="step" data-step="3" aria-labelledby="s3" hidden>
         <h2 class="h3" id="s3" tabindex="-1">Persönlichkeit</h2>
         <p class="step__lead">Wie der Assistent klingt.</p>
         ${group('Ton', 'ton', Object.entries(M.TON).map(([id, l], i) => pick({ type: 'radio', name: 'ton', value: id, title: l, checked: i === 0 })).join(''), { cls: 'pickgrp--seg' })}
@@ -109,7 +100,7 @@ export const wizardPage = (c) => {
         <div class="preview" data-preview-host="short"></div>
       </section>
 
-      <section class="step" data-step="4" aria-labelledby="s4" hidden data-only="selbst">
+      <section class="step" data-step="4" aria-labelledby="s4" hidden>
         <h2 class="h3" id="s4" tabindex="-1">Aufgaben</h2>
         <p class="step__lead">Was der Assistent für Sie tut.</p>
         ${group('Aufgaben', 'aufgaben', Object.entries(M.AUFGABEN).map(([id, l]) => pick({ type: 'checkbox', name: 'aufgaben', value: id, title: l, ic: TASK_ICON[id] })).join(''))}
@@ -119,7 +110,7 @@ export const wizardPage = (c) => {
         <label class="opt-check opt-check--box"><input type="checkbox" name="aufzeichnung"><span><strong>Gespräche aufzeichnen</strong><small>Standardmäßig aus. Anrufer müssen vorab informiert werden.</small></span></label>
       </section>
 
-      <section class="step" data-step="5" aria-labelledby="s5" hidden data-only="selbst">
+      <section class="step" data-step="5" aria-labelledby="s5" hidden>
         <h2 class="h3" id="s5" tabindex="-1">Telefon und Systeme</h2>
         <p class="step__lead">Wie Anrufe zum Assistenten kommen.</p>
         <div class="f"><label for="nummer">Rufnummer</label>
@@ -130,22 +121,16 @@ export const wizardPage = (c) => {
       </section>
 
       <section class="step" data-step="6" aria-labelledby="s6" hidden>
-        <h2 class="h3" id="s6" tabindex="-1" data-final-title>Prüfen und abschließen</h2>
+        <h2 class="h3" id="s6" tabindex="-1" data-final-title>Prüfen und weiter zur Registrierung</h2>
         <p class="step__lead">Alles richtig? Mit „Ändern“ springen Sie zum Schritt.</p>
-        <div data-only="telvo">
-          ${area('uebergabe_anliegen', 'Was soll der Assistent übernehmen?', { rows: 2 })}
-          ${field('uebergabe_zeit', 'Wann erreichen wir Sie am besten?')}
-        </div>
         <div class="summary" data-summary></div>
-        <div data-only="selbst">${more('Gesprächsvorschau', '<div class="preview" data-preview-host="full"></div>', 'more-preview')}</div>
-        ${c.preview && !ob.endpoint ? '<p class="wiz__preview" role="note"><strong>Vorschau:</strong> Es werden keine Daten an Telvo übermittelt. Das Einrichtungspaket wird nur lokal in Ihrem Browser erzeugt.</p>' : ''}
-        <label class="opt-check opt-check--box"><input type="checkbox" name="consent" required><span>Ich bin einverstanden, dass meine Angaben und Dokumente zur Einrichtung verarbeitet werden. <a href="${esc(c.legal.privacyUrl || '/datenschutz.html')}">Datenschutz</a></span></label>
+        <div>${more('Gesprächsvorschau', '<div class="preview" data-preview-host="full"></div>', 'more-preview')}</div>
+        ${c.preview ? '<p class="wiz__preview" role="note"><strong>Vorschau:</strong> nicht produktiv. Rufnummernschaltung und Aktivierung sind in der Vorschau nicht verfügbar.</p>' : ''}
+        <label class="opt-check opt-check--box"><input type="checkbox" name="consent" required><span>Ich bin einverstanden, dass meine Angaben aus diesem Assistenten zur Einrichtung kurz zwischengespeichert werden (2 Stunden, einmalig im Portal einlösbar). Es werden keine Dokumente übertragen. <a href="${esc(c.legal.privacyUrl || '/datenschutz.html')}">Datenschutz</a> <mark class="ph" data-placeholder>[PLATZHALTER: Einwilligungstext – Entwurf, rechtlich nicht geprüft]</mark></span></label>
         <p class="err" id="consent-e" hidden></p>
         <div class="result" data-result hidden role="status"></div>
         <div class="finish" data-finish>
-          ${button({ label: 'Einrichtungspaket herunterladen', variant: 'primary', ic: 'doc', attrs: 'data-download' })}
-          ${ob.endpoint ? button({ label: 'Direkt an Telvo senden', variant: 'green', ic: 'arrow', attrs: 'data-send' }) : ''}
-          ${c.company.email ? button({ label: 'E-Mail an Telvo vorbereiten', variant: 'secondary', ic: 'mail', attrs: 'data-mail' }) : ''}
+          ${button({ label: 'Weiter zur Registrierung', variant: 'primary', ic: 'arrow', attrs: 'data-handover' })}
         </div>
       </section>
 

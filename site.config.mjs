@@ -74,14 +74,17 @@ const config = {
   company: null,
 
   /**
-   * Kundenportal (Registrierung/Login). `null` = Portal noch nicht verfügbar: Der Einstieg bleibt der
-   * Einrichtungs-Wizard (einrichtung.html), es werden keine Konto-/Login-Links angezeigt.
-   * Gesetzt (z. B. "https://app.telvo.de"): "Konto erstellen" führt zu portalUrl + signupPath,
-   * "Anmelden" zu loginUrl bzw. portalUrl + loginPath.
+   * Kundenportal und Server. PLATZHALTER: leer = nicht konfiguriert (nichts erfinden).
+   * Beispiele nur zur Orientierung: url "https://portal.telvo.de/", apiUrl "https://api.telvo.de/api/v1".
+   *  - Leer: Der Wizard übergibt nichts, sagt das ehrlich und behält den Entwurf im Browser; es gibt keine Konto-/Login-Links.
+   *  - Gesetzt: Der Wizard übergibt die Erstaufnahme anonym an {apiUrl}/onboarding/handover und leitet auf
+   *    {url}#/register?handover=<Token> weiter. Der Server muss die Website-Origin per CORS erlauben.
+   * Env-Overrides (nur lokale Tests): TELVO_PORTAL_URL, TELVO_API_URL.
    */
-  portalUrl: process.env.TELVO_PORTAL_URL || null,   // Env nur für lokale Tests des Konto-Flows
-  signupPath: '/registrieren',
-  loginPath: '/anmelden',
+  portal: { url: process.env.TELVO_PORTAL_URL || '', apiUrl: process.env.TELVO_API_URL || '' },
+  portalUrl: null,   // wird unten aus portal.url abgeleitet (Kompatibilität für Links)
+  signupPath: '#/register',
+  loginPath: '#/login',
 
   /** Konto-Login – optional eigene URL; sonst portalUrl + loginPath. Nur anzeigen, wenn es ihn wirklich gibt. */
   loginUrl: null,
@@ -89,12 +92,8 @@ const config = {
   /** Formular-Versand: bevorzugt Endpoint (z. B. Formspree/eigene API), sonst mailto an company.email. */
   contact: { formEndpoint: null },
 
-  /**
-   * Selbsteinrichtung (einrichtung.html). `transport`:
-   *  - 'download'  : Paket wird im Browser erzeugt und heruntergeladen (+ E-Mail-Vorlage, wenn company.email gesetzt)
-   *  - 'endpoint'  : zusätzlich Direktversand (multipart POST) an `endpoint` – für den späteren eigenen Server
-   */
-  onboarding: { transport: 'download', endpoint: null, maxFileMB: 10, maxFiles: 10, maxTotalMB: 40 },
+  /** Einrichtungsassistent (einrichtung.html): reine Erstaufnahme im Browser; Übergabe nur über `portal` (siehe oben). Keine Dateien, kein ZIP. */
+  onboarding: {},
 
   demo: {
     /** Pfad/URL einer echten Aufnahme, z. B. "/audio/beispielgespraech.mp3" (Datei in public/audio/ ablegen). */
@@ -250,5 +249,6 @@ config.demo.examples = config.demo.examples.map(withAudio);
     social: o.social || [],
   };
   config.legal.reviewed = o.rechtstexteFreigegeben === true;
+  config.portalUrl = config.portal.url || null;
 }
 export default config;
