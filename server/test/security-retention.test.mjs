@@ -407,6 +407,7 @@ test('N8: Dev-Endpunkte nur mit TELVO_ENV local/test, nie in Produktion, nur an 
   assert.throws(() => loadConfig({ TELVO_DEV_OUTBOX: '1', TELVO_ENV: 'staging' }), /local\/test/); assert.throws(() => loadConfig({ TELVO_DEV_OPERATOR: '1', TELVO_ENV: 'staging' }), /local\/test/);
   assert.throws(() => loadConfig({ TELVO_DEV_OUTBOX: '1', TELVO_HOST: '0.0.0.0' }), /localhost/); assert.throws(() => loadConfig({ TELVO_DEV_OPERATOR: '1', TELVO_HOST: '192.168.1.5' }), /localhost/);
   assert.equal(loadConfig({ TELVO_DEV_OUTBOX: '1' }).host, '127.0.0.1', 'Standard: localhost'); assert.equal(loadConfig({ TELVO_DEV_OUTBOX: '1', TELVO_HOST: '::1' }).host, '::1'); assert.equal(loadConfig({}).host, '');
+  if (!T) return;   // der Rest braucht die Testdatenbank
   // ohne Dev-Flag sind die Endpunkte nicht vorhanden
   const S = await stack({ TELVO_DEV_OPERATOR: '', TELVO_DEV_OUTBOX: '' }); const u = await S.user('dev1@example.test');
   assert.equal((await S.client().get('/dev/outbox')).status, 401); assert.equal((await u.c.get('/dev/outbox')).status, 404); assert.equal((await u.c.post('/dev/operator/confirm-subscription')).status, 404);
