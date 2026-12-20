@@ -14,6 +14,17 @@ export function integrationReport(config) {
   if (t.driver === 'sandbox' || t.driver === 'test-live') add('telefonie_sandbox_modus', 'simuliert', `Sandbox-Modus: ${t.sandboxMode}`);
   add('mail_rueckblaeufer', m.webhookSecret ? 'vorbereitet' : 'aus', m.webhookSecret ? 'Bounce-/Beschwerde-Webhook (POST /api/v1/webhooks/mail, signiert); nur gegen Fake-Ereignisse getestet' : 'Rückläufer werden nur manuell über die Unterdrückungsliste verarbeitet', m.webhookSecret ? [] : ['TELVO_MAIL_WEBHOOK_SECRET (mind. 32 Zeichen)']);
   add('voice', config.voice?.missing?.length ? 'vorbereitet' : (config.voice?.allowReal ? 'live' : 'simuliert'), config.voice?.missing?.length ? 'Voice-Dienst nicht konfiguriert' : 'Voice-Dienst konfiguriert', config.voice?.missing || []);
+  add('push', 'aus', 'Push-Benachrichtigungen für Apps: nicht konfiguriert (Versand-Treiber „none“; nur Geräteregistrierung und Ereignisfeed sind vorbereitet).', ['APNs-/FCM-Zugang und Versand-Treiber (nicht implementiert)']);
+  // Telvo Assist (Text; Voice nutzt die Voice-Integration): ehrlich aus Konfiguration abgeleitet, ohne Geheimnisse
+  { const a = config.assist;
+    if (!a) add('assist', 'aus', 'nicht verdrahtet');
+    else if (!a.enabled) add('assist', 'aus', 'Telvo Assist per TELVO_ASSIST_ENABLED=0 ausgeschaltet (zusätzlich DB-Schalter per scripts/operator.mjs assist-off|assist-on).');
+    else if (a.provider === 'fake') add('assist', 'simuliert', 'SIMULIERT: regelbasierter Treiber (kein KI-Modell), nur Entwicklung/Test.');
+    else if (a.provider === 'openai' && a.model && a.apiKey) { let real = false; try { real = /(^|\.)openai\.com$/i.test(new URL(a.baseUrl).hostname); } catch { /* ungültig */ }
+      if (real && !a.allowReal) add('assist', 'vorbereitet', 'Responses-API vorbereitet; echter Host ohne Freigabe: es werden keine echten Aufrufe gesendet.', ['TELVO_ALLOW_REAL_ASSIST=1 (nur nach ausdrücklicher Freigabe)']);
+      else if (!real) add('assist', 'simuliert', 'Basis-URL ist kein echter OpenAI-Host (Test/Fake-Server).');
+      else add('assist', 'live', 'Responses-API-Anbindung aktiv (Modell aus OPENAI_ASSIST_MODEL).'); }
+    else add('assist', 'vorbereitet', 'Telvo Assist nicht konfiguriert (kein Modell/Schlüssel).', ['OPENAI_ASSIST_MODEL', 'OPENAI_API_KEY', 'TELVO_ASSIST_PROVIDER=openai']); }
   add('bot_schutz', config.botcheck.mode === 'turnstile' ? 'live' : config.botcheck.mode === 'basic' ? 'live' : 'aus', config.botcheck.mode ? `Modus ${config.botcheck.mode}` : 'aus (nur lokal/Test; in Produktion Pflicht)', config.botcheck.mode ? [] : ['TELVO_BOTCHECK=basic|turnstile']);
   add('betreiber_db', config.db.operatorUrl ? 'live' : 'vorbereitet', config.db.operatorUrl ? 'Betreiberrolle konfiguriert (Aktivierung möglich)' : 'Keine Betreiberverbindung: Aktivierungen laufen nicht (Auftrag bleibt „activating“).', config.db.operatorUrl ? [] : ['TELVO_OPERATOR_DATABASE_URL (nur für den Betreiber-Worker)']);
   const o = config.operator; const miss = ['name', 'address', 'email'].filter((k) => !o[k]);

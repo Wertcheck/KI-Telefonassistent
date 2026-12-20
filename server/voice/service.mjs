@@ -22,6 +22,15 @@ export function didFromHeaders(headers) {
   const did = m[1].startsWith('+') ? m[1] : '+' + m[1];
   return E164.test(did) ? did : null;
 }
+/** Maskierte Anzeigeform des Anrufers aus dem From-Header: nur die letzten drei Ziffern („…123“), sonst „unterdrückt“ (anonym/ohne Nummer). Die vollständige Rufnummer wird NIE gespeichert oder geloggt.
+    Der Header ist laut OpenAI untrusted: er dient nur der Anzeige, nie einer Berechtigung. */
+export function callerDisplay(headers) {
+  const h = (headers || []).find((x) => String(x?.name).toLowerCase() === 'from' || String(x?.name).toLowerCase() === 'p-asserted-identity');
+  const v = String(h?.value || '').replace(/^.*?</, '').replace(/>.*$/, '').trim();
+  const m = v.match(SIP_USER);
+  const digits = m ? m[1].replace(/\D/g, '') : '';
+  return digits.length >= 6 ? '…' + digits.slice(-3) : 'unterdrückt';
+}
 const header = (headers, name) => (headers || []).find((x) => String(x?.name).toLowerCase() === name)?.value || '';
 
 export function createVoiceService({ config, db, platform, client, logger, now = Date.now, wsFactory, limiter = createLimiter({ now }) }) {
@@ -49,7 +58,7 @@ export function createVoiceService({ config, db, platform, client, logger, now =
     if ((await repo.usage.sumSince('live_seconds', 24)) >= V.limits.tenantDailySeconds) return reject(sessionId, 603, 'tagesbudget');
 
     const callerHash = hmac(config.hashSecret, header(sipHeaders, 'from') || 'unbekannt');   // nie Klartext
-    const callId = await repo.calls.create({ sessionId, direction: 'eingehend', callerHash });
+    const callId = await repo.calls.create({ sessionId, direction: 'eingehend', callerHash, callerDisplay: callerDisplay(sipHeaders) });
     const [cfg, tenant] = await Promise.all([repo.config.latest(), repo.tenant()]);
     try {
       await client.accept(sessionId, { instructions: buildInstructions({ model: cfg?.model, tenantName: tenant?.name }), audio: { output: { voice: V.voice } } });

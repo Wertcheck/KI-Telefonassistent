@@ -7,6 +7,7 @@ import { createAudit } from './modules/audit.mjs';
 import { createNotify } from './modules/notify.mjs';
 import { createIdentity } from './modules/identity.mjs';
 import { createAssistants } from './modules/assistants.mjs';
+import { createCalls } from './modules/calls.mjs';
 import { createBilling } from './modules/billing.mjs';
 import { createTeam } from './modules/team.mjs';
 import { createOperator } from './modules/operator.mjs';
@@ -17,6 +18,8 @@ import { createTelephony } from './providers/telephony.mjs';
 import { createPayment } from './modules/payment.mjs';
 import { createTelephonyOps } from './modules/telephony-ops.mjs';
 import { createBotcheck } from './core/botcheck.mjs';
+import { createPlatform } from './modules/platform.mjs';
+import { createAssist } from './assist/index.mjs';
 import { createApi } from './api.mjs';
 
 export function createAccounts({ config, db, operatorDb = null, provisionerDb = null, logger, limiter = createLimiter({ evict: true }) }) {
@@ -27,6 +30,7 @@ export function createAccounts({ config, db, operatorDb = null, provisionerDb = 
   const notify = createNotify({ db, config, logger });
   const identity = createIdentity({ db, config, notify, audit, logger });
   const assistants = createAssistants({ db, audit });
+  const calls = createCalls({ db, audit, config });
   const payment = createPayment({ config });
   const botcheck = createBotcheck({ config, db, logger });
   const billing = createBilling({ db, config, notify, audit, payment });
@@ -42,6 +46,8 @@ export function createAccounts({ config, db, operatorDb = null, provisionerDb = 
   const documents = createDocuments({ db, audit });
   if (config.provisioningWorker) { const t = setInterval(() => provisioning.tick().then(() => provisioning.activationTick()).then(() => provisioning.maintenanceTick()).catch((e) => logger?.error?.('provisioning.tick', { message: e.message })), 5e3); t.unref(); }
   if (config.payment.autoVerify && operator && config.provisioningWorker) { const t = setInterval(() => operator.autoVerifyPayments({ logger }).catch((e) => logger?.error?.('payment.autoverify', { message: e.message })), 30e3); t.unref(); }   // Standard AUS (TELVO_PAYMENT_AUTOVERIFY=1)
-  const handle = createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, telephonyOps, mailer, logger, openapi });
-  return { handle, telephonyOps, provisioning, documents, telephony, botcheck, payment, mailer, identity, assistants, billing, team, operator, notify, audit, limiter };
+  const platform = createPlatform({ db, config });
+  const assist = createAssist({ config, db, assistants, provisioning, billing, audit, botcheck, limiter, logger });   // Telvo Assist (Kern; docs/telvo-assist.md)
+  const handle = createApi({ assist, platform, calls, config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, telephonyOps, mailer, logger, openapi });
+  return { handle, assist, platform, calls, telephonyOps, provisioning, documents, telephony, botcheck, payment, mailer, identity, assistants, billing, team, operator, notify, audit, limiter };
 }

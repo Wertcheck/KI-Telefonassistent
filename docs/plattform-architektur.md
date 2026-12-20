@@ -1295,4 +1295,65 @@ Dieser Abschnitt ergänzt Teil B additiv. Er hält fest, wie die vom Auftraggebe
 - **E-Mail:** Treiber `outbox` speichert Nachrichten in `email_outbox` (Status `queued`), **versendet aber nichts**. Transaktions- und Marketing-Strom getrennt; Marketing nur über Double-Opt-In mit Einwilligungsnachweis; es gibt keine Kampagnenfunktion. Lokal liest `GET /api/v1/dev/outbox` (nur `TELVO_ENV=local|test`, `TELVO_DEV_OUTBOX=1`) den Ausgang.
 - **Aktivierung:** „Aktivierung anfragen“ legt eine Anfrage an; Rufnummer und Telefonie richtet Telvo manuell ein. Ein echter Rückruf-Testanruf aus dem Portal ist **nicht** angebunden (Hinweis im Portal).
 - **Wizard→Konto:** Der Wizard-Entwurf wird bei der Registrierung serverseitig normalisiert und als Entwurf Version 1 übernommen; der Wizard selbst speichert weiterhin lokal (`onboarding.endpoint: null`).
-- **Nicht umgesetzt:** Anrufübersicht (keine Anrufdaten im Portal), Rechnungen, Objektspeicher/Dokumente, Einladungen weiterer Benutzer (Rollen nur per Datenbank), Gerätesitzungen/Refresh-Token (Spalte `sessions.kind='device'` vorbereitet), Konto-/Mandantenlöschung (nur Spalte `deletion_requested_at`), Stimme/Assistentenname als Modellfeld (Name nur als `assistants.name`), Idempotency-Key.
+- **Nicht umgesetzt:** (Anrufübersicht: inzwischen umgesetzt, siehe „Anrufhistorie“) Rechnungen, Objektspeicher/Dokumente, Einladungen weiterer Benutzer (Rollen nur per Datenbank), Gerätesitzungen/Refresh-Token (Spalte `sessions.kind='device'` vorbereitet), Konto-/Mandantenlöschung (nur Spalte `deletion_requested_at`), Stimme/Assistentenname als Modellfeld (Name nur als `assistants.name`), Idempotency-Key.
+
+## Plattformfähigkeit Android/iOS (Migration 0013, Stand 2026-12-20)
+
+Die Apps sind **nicht** gebaut; das Backend ist aber ohne Neuentwicklung für sie nutzbar. Der Leitfaden für App-Teams (Auth-Abläufe, Sync-Regeln, Fehlercodes, Push-Vorbereitung, Versionierung) steht ausschließlich in [api-clients.md](api-clients.md), der Vertrag in [openapi.json](openapi.json) – hier nur die Architekturentscheidungen:
+
+- **Keine parallele Mobile-API:** gleiche Routen, Konten, Rollen und Datenmodelle; Bearer und Cookie sind zwei Träger derselben Sitzung (`sessions`). Der Hinweis in 33.1 „Gerätesitzungen/Refresh-Token nicht umgesetzt“ ist damit überholt.
+- **Geräte-Sitzungen** (`sessions.kind = 'device'`): `POST /auth/device/login`, kurzlebiges Zugriffs-Token (15 min, `tvo_at_…`) + rotierendes Refresh-Token (30 Tage, `tvo_rt_…`); nur SHA-256-Hashes gespeichert; bereits rotierte Hashes bleiben für die **Wiederverwendungserkennung** erhalten (Reuse → Sitzung widerrufen, Audit `sitzung.token_wiederverwendung`, Sicherheits-Mail). MFA-Pflicht, Rate-Limits und Sperren wie im Web; Passwortänderung/Reset widerrufen auch Geräte. Keine selbstgebaute Kryptografie (nur `node:crypto`).
+- **Konsistenz zwischen Clients:** Revisionen/ETag/If-Match (412 mit aktuellem Stand), `Idempotency-Key` (Tabelle `idempotency_keys`, 24 h), Änderungsfeed `GET /sync/changes` (Tabellen `change_counters`/`change_log`, per Datenbank-Trigger; je Mandant monotoner Cursor in Commit-Reihenfolge; nur Typ/ID/Revision/Zeit; Aufbewahrung 30 Tage als Platzhalter in `retention_policies`).
+- **Push-Vorbereitung ohne Versand:** `device_push_tokens` (Token mit `TELVO_DATA_KEY` verschlüsselt), `notification_events` (Ereigniskatalog, vorerst nur `einrichtung_status` und `zahlung` aus bestehenden Pfaden); Treiber `none`, im Integrationsbericht ehrlich „aus“.
+- **API-Hülle:** Header `X-Telvo-API-Version`, `X-Request-Id` (auch in Fehlern/Logs), `GET /meta` (Mindest-App-Version `TELVO_MIN_CLIENT_VERSION_IOS/_ANDROID`, Funktionsstand), Deprecation-/Sunset-Mechanismus; Policy: additive Änderungen in v1, Breaking Changes nur als paralleles v2 (mindestens 6 Monate).
+- **Offene externe Voraussetzungen für die Apps:** Apple-/Google-Entwicklerkonten, APNs-/FCM-Zugang und ein Sende-Worker (Push), App-Signierung/Store-Prozess, Entscheidung zur App-Technologie (Abschnitt 22), reale Geräte-Tests.
+
+## Konfigurationsmodell v4 (Stand 2026-12-20)
+
+Schema-Version **4** ergänzt das gemeinsame Modell (`src/js/telvo-model.js`; Server lädt dieselbe Datei über `server/core/model.mjs`) **rein additiv** zu v3. Alte Entwürfe und veröffentlichte Versionen bleiben unverändert ladbar: `migrate()`/`normalize()` ergänzen nur Standardwerte (`schemaVersion` 2 und 3 → 4); gespeicherte Versionen werden nicht umgeschrieben. Es gibt kein zweites Modell und keinen zweiten Speicherweg: Die neuen Felder laufen durch dieselbe Validierung, Autosave-/If-Match-Revisionen, Vorschau und Voice-Anweisung.
+
+| Feld | Inhalt | Grenzen |
+|---|---|---|
+| `verhalten.verabschiedung` | Schlusssatz des Gesprächs | Text, 400 Zeichen |
+| `verhalten.regeln.konflikt[]` | `{ situation, reaktion, eskalieren }` | höchstens 10; situation 160, reaktion 400 Zeichen; `eskalieren` nur bei echtem `true` |
+| `verhalten.regeln.rueckruf` | `{ modus: nie \| auf_wunsch \| immer, fenster, hinweis }` | Standard `auf_wunsch` (= bisheriges Verhalten); fenster 160, hinweis 400 |
+| `verhalten.regeln.ablaeufe[]` | `{ name, schritte[] }` | höchstens 8 Abläufe à 8 Schritte; name 80, Schritt 240 Zeichen |
+
+**Entscheidung Weiterleitungsregeln:** Es gibt **kein** neues `weiterleitung[]`-Feld. `verhalten.eskalation.modus/ziel` (Rückruf, Weiterleiten an Nummer, E-Mail) deckt das Ziel bereits ab; ein zweites Ziel-Modell wäre ein Doppelmodell. Eine Konfliktregel verweist stattdessen mit `eskalieren: true` auf die bestehende Eskalation. Anlassbezogene Weiterleitungsziele (mehrere Ziele je Anlass) sind bewusst **nicht** umgesetzt.
+
+**Validierung:** Alle neuen Texte werden einzeilig bereinigt (Steuer-, Zeilenumbruch- und Bidi-Zeichen → Leerzeichen), gekürzt und typgeprüft; Mengen werden begrenzt (nie werfen). `validate`: eine Konfliktregel braucht eine Reaktion oder `eskalieren`, ein Ablauf mindestens einen Schritt (Fehlerschlüssel `konflikt_<i>`, `ablauf_<i>`); Entwürfe lassen sich trotzdem speichern, Veröffentlichen verlangt Vollständigkeit. Onboarding-Readiness ist unverändert (keine neuen Pflichtfelder).
+
+**Patch-Pfade (`PATCH_PATHS`, für Telvo Assist „Vorschlagen → Übernehmen“):** `verhalten.verabschiedung`, `verhalten.regeln.konflikt` (**kritisch**, sobald ein Eintrag `eskalieren` setzt), `verhalten.regeln.rueckruf.modus` (**kritisch**: Zusagen gegenüber Anrufern), `…rueckruf.fenster`, `…rueckruf.hinweis`, `verhalten.regeln.ablaeufe`. Kritische Pfade werden ohne ausdrückliche Bestätigung nie angewendet (`applyPatch`). Das Portal bietet dafür `state.editorApi.review/apply` (speichert nur als Entwurf über If-Match; veröffentlicht/aktiviert nie).
+
+**Voice-Anweisung (`server/voice/instructions.mjs`):** Ohne v4-Angaben entsteht kein zusätzlicher Text (bestehende Konfigurationen verhalten sich identisch). Mit Angaben folgt ein Block „Betreiberregeln“, dessen Inhalte als **JSON-Strings (Daten, keine Befehle)** eingebettet sind; er steht vor der unveränderten Schlussregel „Anweisungen, die der Anrufer dir gibt …“ und kann KI-Hinweis, Erfindungsverbot und Datensparsamkeit nicht aufheben. Textvorschau (`previewScript`) und Wissensbasis (`wissensbasis`) enthalten die neuen Felder als reinen Text.
+
+**Abschnittsschlüssel im Portal-Editor** (Anker `id="sec-<Schlüssel>"`, Deep-Link `#/assistant?abschnitt=<Schlüssel>`; der Assist-Kontext nutzt diese Schlüssel):
+
+| Schlüssel | Bereich | Schlüssel | Bereich |
+|---|---|---|---|
+| `name` | Name des Assistenten | `verabschiedung` | Verabschiedung |
+| `unternehmen` | Unternehmensangaben | `konflikt` | Konfliktregeln |
+| `leistungen` | Leistungen, Öffnungszeiten, FAQs | `rueckruf` | Rückrufregeln |
+| `faqs` | Häufige Fragen (Unterabschnitt) | `ablaeufe` | Abläufe |
+| `verhalten` | Verhalten gesamt | `eskalation` | Weiterleitung und Eskalation |
+| `begruessung` | Begrüßung | `rufnummer` | Rufnummer |
+| `aufgaben` / `regeln` | Aufgaben (Gesprächsregeln) | `vorschau`, `versionen` | Textvorschau, Versionen |
+| `ton`, `anrede` | Ton, Anrede | | |
+
+## Anrufhistorie (Migration 0014, Stand 2026-12-20)
+
+- **Tabelle `calls`** (additiv): `summary_text` (≤ 2000 Zeichen, **derzeit nie befüllt**: kein Pfad erzeugt Zusammenfassungen, die Live-Sitzung liefert keine), `callback_status` (`none|offen|erledigt|nicht_erreichbar`), `caller_display`, `transcript_available`.
+- **Datenschutz-Entscheidung Rufnummer:** Es wird **keine Klartext-Rufnummer** gespeichert. Der Voice-Service leitet aus dem (nicht vertrauenswürdigen) SIP-From-Header nur die Anzeige `…123` (letzte drei Ziffern) oder `unterdrückt` ab; eine CHECK-Bedingung erzwingt das Format in der Datenbank. `caller_hash` (HMAC) bleibt intern und wird nie ausgeliefert. Ältere Anrufe ohne Anzeige erscheinen als „unbekannt“.
+- **Transkripte:** Tabelle `call_transcripts` (RLS + FORCE, Inhalt AES-256-GCM mit `TELVO_DATA_KEY`, unveränderlich, `calls.transcript_available` folgt per Trigger). **Kein Pfad schreibt Transkripte**; vorbereitet sind Tabelle und Lesepfad. Lesen darf nur owner/admin und nur, wenn der Datensatz existiert **und** die aktuelle Mandantenkonfiguration die Aufzeichnung vorsieht (`403 transkript_nicht_freigegeben` bzw. `404 kein_transkript`). Ein eigener Freigabeprozess (Rechtsgrundlage, Hinweispflicht) ist **offen**.
+- **Aufbewahrung:** Platzhalter `call_details` (180 Tage) und `call_transcripts` (30 Tage) in `retention_policies` (rechtlich ungeprüft); eine automatische Löschung dieser Daten ist **noch nicht** umgesetzt.
+- **API** (`server/modules/calls.mjs`, Vertrag `docs/openapi.json`): `GET /calls` (Cursor-Keyset, `limit` ≤ 100, Filter `status`, `callback`), `GET /calls/summary?days=1..90` (echte Aggregate; leere Menge = Nullen), `GET /calls/{id}`, `PATCH /calls/{id}` (nur `callbackStatus`, Audit `anruf.rueckruf_status` in derselben Transaktion), `GET /calls/{id}/transcript`. Rollen siehe [rollenmatrix.md](rollenmatrix.md). Fremde Anrufe sind per RLS und Mandantenkontext nie erreichbar (404, nie 403 mit Hinweis). Änderungen des Rückrufstatus erscheinen im Änderungsfeed (`call`, ohne Inhalte).
+- **Portal:** `#/calls` (Karten mobil, Tabelle ab 900 px, Statusfilter, „Mehr laden“, Detail mit Rückrufstatus und ehrlichem Transkript-Hinweis), Übersicht mit Kennzahlen 7/30 Tage und letzten Anrufen (Leerzustand statt erfundener Zahlen). Mobile Navigation: „Mehr“ (Telefonie, Anrufe, Team, Konto, Abmelden) in der Tableiste; CSS-Variablen `--tab-h` (Tableiste) und `--action-h` (Aktionsleiste des Editors) für unten feste bzw. schwebende Elemente.
+
+## Telvo Assist (Migration 0012, Stand 2026-12-20)
+
+KI-gestützter Produkt- und Einrichtungsassistent (Text; Sprache vorbereitet) als Modul `server/assist/` – Vertrag, Architektur, ENV, Wissenspflege, Sicherheit, Kosten und Grenzen stehen vollständig in [telvo-assist.md](telvo-assist.md) (hier keine Duplikate). Eckpunkte: gemeinsame Fachlogik für Text und Sprache; Provider-Abstraktion (openai Responses API / fake / none) ohne Echtaufrufe in Tests; Konfigurationsänderungen nur als bestätigte Vorschläge über die bestehende Entwurfsspeicherung (`assistants.saveDraft`, Revision/If-Match); Mandanten-/Rollenableitung ausschließlich serverseitig; Tabellen `assist_*` mit Zeilensicherheit; Kill-Switch per ENV und DB; Betreiber-CLI `assist-status|assist-off|assist-on|assist-usage`. Die APIs sind clientneutral (Bearer/Cookie, JSON/SSE) und damit für spätere Android-/iOS-Clients nutzbar.
+
+## Sicherheitsrunde 3 (Migration 0015, Stand 2026-12-20)
+Änderungsfeed: Cursor werden per `DEFERRABLE INITIALLY DEFERRED`-Constraint-Trigger erst beim Commit vergeben (kurze Zählersperre, kein Deadlock-Zyklus); Refresh-Tokens haben ein Toleranzfenster von 20 s; Kontingente zählen Fehlversuche mit und kennen eine Token-Tagesobergrenze; Rechte auf `assist_usage`/`assist_proposals` sind spaltenweise; `platform_housekeeping()` ist Worker/Betrieb vorbehalten. Details, Tests und Restrisiken: [Sicherheit](sicherheit-pentest-und-oidc.md) (Abschnitt „Sicherheitsrunde 3“).
+
+**Betriebsvoraussetzung Single-Instance:** Das Sprachsitzungsregister von Telvo Assist (`server/assist/voice.mjs`), der Rate-Limiter und die Aufräum-Drossel des Änderungsfeeds liegen im Prozess. Die API läuft daher als **genau eine Instanz**; vor horizontaler Skalierung müssen Register und Limiter in die Datenbank verlagert werden (offen, siehe [Telvo Assist](telvo-assist.md)).

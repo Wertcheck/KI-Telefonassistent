@@ -4,6 +4,7 @@ import http from 'node:http';
 import '../src/js/telvo-phone.js';
 import { CONSENT_VERSION, SCENARIOS } from './config.mjs';
 import { createLogger } from './logger.mjs';
+import { API_VERSION, requestIdOf } from './core/api-meta.mjs';
 import { apiSecurityHeaders } from './core/headers.mjs';
 import { createLimiter } from './ratelimit.mjs';
 import { createStore, hmac } from './store.mjs';
@@ -42,7 +43,7 @@ export function createApp({ config, provider, logger = createLogger(), now = Dat
     const ttl = (L.callMaxSeconds + 120) * 1000, t = now();
     for (const r of store.all()) if (!isFinal(r.status) && t - r.createdAt > ttl) { r.reason = 'zeitueberschreitung'; transition(r, 'fehlgeschlagen', t, r.reason); }
   };
-  const err = (req, res, code, error, message, extra) => send(req, res, code, { error, message }, extra);
+  const err = (req, res, code, error, message, extra) => send(req, res, code, { error, message, requestId: requestIdOf(req) }, { 'x-request-id': requestIdOf(req), 'x-telvo-api-version': API_VERSION, ...extra });
 
   const readBody = (req, max) => new Promise((resolve, reject) => {
     const chunks = []; let n = 0;
@@ -143,7 +144,7 @@ export function createApp({ config, provider, logger = createLogger(), now = Dat
     try {
       const url = new URL(req.url, 'http://x'); const p = url.pathname;
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { ...corsHeaders(req), 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,idempotency-key,authorization,x-status-token,if-match,x-tenant-id', 'access-control-max-age': '600' });
+        res.writeHead(204, { ...corsHeaders(req), 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,idempotency-key,authorization,x-status-token,if-match,if-none-match,x-tenant-id,x-request-id,x-telvo-client,x-assist-session,x-assist-voice-token', 'access-control-max-age': '600' });
         return res.end();
       }
       if (p === '/healthz') return send(req, res, 200, { ok: true, mode: config.mock ? 'simulation' : 'live',

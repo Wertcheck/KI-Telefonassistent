@@ -35,6 +35,8 @@
      node scripts/operator.mjs retention                                   Aufbewahrungsfristen anzeigen (PLATZHALTER sind gekennzeichnet)
      node scripts/operator.mjs retention-set <regel> <tage> [bestaetigt]   Frist ändern; „bestaetigt“ = rechtlich bestätigt (entfernt die Platzhalter-Kennzeichnung)
      node scripts/operator.mjs purge                                       Abgelaufene Daten gemäß Aufbewahrungsfristen löschen (Nachweis im Betreiberprotokoll)
+     node scripts/operator.mjs assist-status | assist-off | assist-on     Telvo Assist: DB-Kill-Switch anzeigen/aus/an (wirkt sofort ohne Neustart; zusätzlich ENV TELVO_ASSIST_ENABLED)
+     node scripts/operator.mjs assist-usage [--days N]                      Assist-Nutzung je Tag/Art (Text/Voice, öffentlich/Portal), Tokens, Latenz, Fehler, Rate-Limit-Treffer; Kosten nur Schätzung (NULL ohne Preistabelle)
      node scripts/operator.mjs alerts                                      Betreiberhinweise (Notbremsen, z. B. Übergabe-Obergrenze)
      node scripts/operator.mjs erase <tenantId>                             Mandanten endgültig löschen (nur nach Karenz; unwiderruflich) */
 import { createDb } from '../server/db/index.mjs';
@@ -94,6 +96,10 @@ try {
   else if (cmd === 'retention-set' && arg1 && arg2 !== undefined) out = await op.retentionSet(arg1, arg2, note === 'bestaetigt', who);
   else if (cmd === 'purge') out = await op.purgeExpired(who);
   else if (cmd === 'alerts') out = await op.alerts();
+  else if (cmd === 'assist-status') out = await op.assistStatus();
+  else if (cmd === 'assist-off') out = await op.assistSet(false, who);
+  else if (cmd === 'assist-on') out = await op.assistSet(true, who);
+  else if (cmd === 'assist-usage') { const i = process.argv.indexOf('--days'); out = await op.assistUsage(i > 0 ? Number(process.argv[i + 1]) : 7); }
   else if (cmd === 'erase' && tenantId) out = await op.erase(tenantId, who);
   else { console.error('Aufruf: siehe Kopfkommentar von scripts/operator.mjs'); process.exit(2); }
   console.log(JSON.stringify(out));

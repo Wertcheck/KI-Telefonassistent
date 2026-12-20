@@ -8,10 +8,39 @@ import { einrichtung } from './onboarding.js';
 
 const app = document.getElementById('app');
 const NAV = [['#/', 'Übersicht', 'home'], ['#/einrichtung', 'Einrichtung', 'check'], ['#/assistant', 'Assistent', 'mic'], ['#/plan', 'Tarif', 'card'], ['#/account', 'Konto', 'user']];
+const TAB_NAV = NAV.slice(0, 4);   // mobile Tableiste: vier Hauptbereiche + „Mehr“ (Telefonie, Anrufe, Team, Konto)
+const moreItems = () => [['#/telephony', 'Telefonie', 'phone'], ['#/calls', 'Anrufe', 'list'], ...(can.manage ? [['#/team', 'Team', 'users']] : []), ['#/account', 'Konto', 'user']];
 const sideExtra = () => [['#/telephony', 'Telefonie', 'phone'], ['#/calls', 'Anrufe', 'list'], ...(can.manage ? [['#/team', 'Team', 'users']] : [])];
 const PUBLIC = new Set(['login', 'register', 'check-email', 'verify', 'forgot', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
 const TOKENED = new Set(['verify', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
 let lastHash = '', rendering = 0;
+/* Telvo Assist (gemeinsamer Quelltext assist-*.js): nur angemeldet und ohne MFA-Einschränkung. Kontext = Route + sichtbarer Editor-Abschnitt (Whitelist-Bereich), nie Mandantendaten. */
+let assist = null;
+function assistArea() {
+  const { path, query } = parse(location.hash); let sec = query.get('abschnitt') || '', route_ = path || 'dash';
+  if (route_ === 'assistant') {
+    const vis = (el) => { const r = el && el.getBoundingClientRect(); return !!r && r.bottom > 0 && r.top < window.innerHeight; };
+    if (!(sec && vis(document.getElementById(`sec-${sec}`)))) {   // Deep-Link gilt, solange sichtbar; sonst kleinster Abschnitt an der Bildschirmoberkante
+      let best = '', size = Infinity, below = '';
+      for (const el of document.querySelectorAll('[id^="sec-"]')) { const r = el.getBoundingClientRect(); if (r.top <= 160 && r.bottom > 160 && r.height < size) { best = el.id.slice(4); size = r.height; } else if (r.top > 160 && !below && r.top < window.innerHeight) below = el.id.slice(4); }
+      sec = best || below || sec;
+    }
+  }
+  return window.TelvoAssist.core.areaFor(route_, /^[a-z]+$/.test(sec) ? sec : '');
+}
+function assistSync(path) {
+  const ok = !!(state.me && !state.me.mfaRestricted && !PUBLIC.has(path) && path !== 'mfa' && path !== 'invite' && window.TelvoAssist?.mount);
+  if (!ok) { if (assist) { assist.destroy(); assist = null; } return; }
+  if (!assist) assist = window.TelvoAssist.mount({ mode: 'portal', apiBase: window.TELVO_PORTAL.api, getContext: () => ({ area: assistArea(), tenantId: state.tenantId }), isDirty: () => state.dirty, onUnauthorized: () => hooks.onSessionLost() });
+  else assist.refresh();
+}
+/* Übernahme eines Assist-Vorschlags: Editor neu laden, damit Entwurf/Revision konsistent sind (keine eigene Schreiblogik). */
+window.addEventListener('telvo:assist-applied', () => {   // `dirty` wird hier NIE zurückgesetzt: ungespeicherte Eingaben bleiben erhalten (route() würde sie verwerfen)
+  state.assistants = null;
+  if (parse(location.hash).path !== 'assistant') return;
+  if (state.dirty) { toast('Vorschlag als Entwurf übernommen. Der Editor wurde nicht neu geladen, weil Sie ungespeicherte Änderungen haben – bitte speichern Sie oder laden Sie die Seite neu.', 'err'); return; }
+  route();
+});
 
 const parse = (hash) => { const m = /^#\/?([^?]*)(?:\?(.*))?$/.exec(hash || '') || ['', '', '']; return { path: m[1].replace(/\/$/, ''), query: new URLSearchParams(m[2] || '') }; };
 export async function refreshMe() {
@@ -27,6 +56,23 @@ hooks.onSessionLost = () => {
   toast('Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.', 'err'); navigate('#/login');
 };
 hooks.onMfaRequired = () => { if (state.me) state.me.mfaRestricted = true; navigate('#/mfa'); };
+
+/** „Mehr“-Eintrag der Tableiste: öffnet ein modales Blatt (natives <dialog>: Fokusfalle, Escape) mit den weiteren Bereichen. */
+function moreButton(current) {
+  const items = moreItems(), active = items.some(([href]) => href === current);
+  const b = h('button', { type: 'button', class: 'tab', 'aria-haspopup': 'dialog', 'aria-current': active ? 'page' : false }, icon('more'), h('span', { text: 'Mehr' }));
+  b.addEventListener('click', () => {
+    const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'more-t' }); const done = () => { d.close(); d.remove(); };
+    const close = h('button', { type: 'button', class: 'btn btn--ghost btn--sm', text: 'Schließen', onclick: () => { done(); b.focus({ preventScroll: true }); } });
+    d.append(h('div', { class: 'sheet__h' }, h('h2', { id: 'more-t', text: 'Weitere Bereiche' }), close),
+      h('ul', null, items.map(([href, label, ic]) => h('li', null, h('a', { href, 'aria-current': href === current ? 'page' : false, onclick: () => done() }, icon(ic), h('span', { text: label })))),
+        h('li', null, h('button', { type: 'button', class: 'sheet__b', onclick: () => { done(); pg.logout(); } }, icon('out'), h('span', { text: 'Abmelden' })))));
+    d.addEventListener('cancel', (e) => { e.preventDefault(); done(); b.focus({ preventScroll: true }); });
+    d.addEventListener('click', (e) => { if (e.target === d) done(); });
+    document.body.append(d); d.showModal(); d.querySelector('a')?.focus();
+  });
+  return b;
+}
 
 function shell(content, current) {
   const link = (cls) => ([href, label, ic]) => h('a', { href, class: cls, 'aria-current': href === current ? 'page' : false }, icon(ic), h('span', { text: label }));
@@ -47,7 +93,7 @@ function shell(content, current) {
       h('ul', null, [...NAV, ...sideExtra()].map((n) => h('li', null, link('navlink')(n)))),
       h('div', { class: 'side__who' }, sw('tenantsel'), h('p', { class: 'side__name', text: m.user.name || m.user.email }), h('p', { class: 'muted', text: `${ms?.name || ''} · ${ROLE_LABEL[role()] || ''}` }), h('button', { class: 'linkbtn', type: 'button', onclick: pg.logout, text: 'Abmelden' }))),
     content,
-    h('nav', { class: 'tabs', 'aria-label': 'Hauptnavigation' }, h('ul', null, NAV.map((n) => h('li', null, link('tab')(n))))));
+    h('nav', { class: 'tabs', 'aria-label': 'Hauptnavigation' }, h('ul', null, [...TAB_NAV.map((n) => h('li', null, link('tab')(n))), h('li', null, moreButton(current))])));
 }
 
 async function route() {
@@ -89,7 +135,7 @@ async function route() {
   }
   if (my !== rendering) return;
   state.dirty = false; lastHash = location.hash;
-  clear(app).append(node); app.removeAttribute('aria-busy');
+  clear(app).append(node); app.removeAttribute('aria-busy'); assistSync(path);
   const main = document.getElementById('main'); document.title = `${main?.querySelector('h1')?.textContent || 'Telvo'} – Telvo Kundenportal`;
   window.scrollTo(0, 0); main?.focus({ preventScroll: true });
 }

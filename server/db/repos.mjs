@@ -46,8 +46,8 @@ export function tenantRepo(db, tenantId) {
       setStatus: (did, status) => t((c) => c.query('UPDATE phone_routes SET status = $2 WHERE did_e164 = $1', [did, status])),
     },
     calls: {
-      create: ({ sessionId, direction, callerHash }) => t(async (c) => (await c.query(
-        'INSERT INTO calls (tenant_id, openai_session_id, direction, caller_hash) VALUES (app_tenant(), $1, $2, $3) RETURNING id', [sessionId, direction, callerHash || null])).rows[0].id),
+      create: ({ sessionId, direction, callerHash, callerDisplay }) => t(async (c) => (await c.query(
+        'INSERT INTO calls (tenant_id, openai_session_id, direction, caller_hash, caller_display) VALUES (app_tenant(), $1, $2, $3, $4) RETURNING id', [sessionId, direction, callerHash || null, /^(…[0-9]{3}|unterdrückt)$/.test(callerDisplay || '') ? callerDisplay : null])).rows[0].id),
       setStatus: (id, status) => t((c) => c.query('UPDATE calls SET status = $2 WHERE id = $1', [id, status])),
       finish: (id, { status = 'beendet', reason, seconds, confirmed }) => t((c) => c.query(
         'UPDATE calls SET status = $2, ended_at = now(), close_reason = $3, billed_seconds = $4, usage_confirmed = $5 WHERE id = $1', [id, status, reason || null, seconds ?? null, !!confirmed])),

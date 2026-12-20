@@ -11,6 +11,7 @@ import { renderLegal, LEGAL_PAGES } from '../src/components/legal.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const exists = (p) => access(p).then(() => true, () => false);
+const hasVoice = await exists(path.join(root, 'src/assist/assist-voice.js'));   // Sprach-Client (optional, vom Voice-Teil geliefert)
 
 const c = structuredClone(config);
 /* Vorschau-Modus (TELVO_PREVIEW=1): nicht produktiv, nicht indexierbar, ohne Canonical/Sitemap/Organisationsdaten. */
@@ -18,6 +19,18 @@ const preview = process.env.TELVO_PREVIEW === '1';
 c.preview = preview;
 if (preview) c.siteUrl = null;
 const TITLE_SUFFIX = preview ? ' (Vorschau)' : '';
+/* URLs, die als data-*-url im HTML landen (Assist-Widget, Wizard-Übergabe): nur https:// oder localhost (Entwicklung). Alles andere (javascript:, data:, http:// zu fremden Hosts) bricht den Build ab
+   bzw. – in der Vorschau – wird als Warnung gemeldet und leer ausgeliefert. Ein Produktions-Build verlangt https:// (die Sitzung läuft sonst unverschlüsselt). */
+const LOCAL = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i;
+function checkUrl(label, v) {
+  if (!v) return v;
+  let u; try { u = new URL(v); } catch { throw new Error(label + ' ist keine gültige URL.'); }
+  if (u.protocol === 'https:') return v;
+  if (u.protocol === 'http:' && LOCAL.test(u.hostname)) return v;
+  if (u.protocol === 'http:' && preview) { console.warn('WARNUNG: ' + label + ' verwendet http:// (nur für die lokale Vorschau; ein Produktions-Build bricht hier ab).'); return v; }
+  throw new Error(label + ': nur https:// (oder http://localhost) ist erlaubt, nicht ' + u.protocol + '//' + (u.protocol === 'http:' ? ' (Produktions-Build)' : ''));
+}
+if (c.portal) { c.portal.apiUrl = checkUrl('portal.apiUrl (TELVO_API_URL)', c.portal.apiUrl); c.portal.url = checkUrl('portal.url (TELVO_PORTAL_URL)', c.portal.url); }
 // Bilder, die laut Konfiguration existieren sollen, aber nicht in public/ liegen, werden zu Platzhaltern.
 const check = async (img) => (img && (await exists(path.join(root, 'public', img.src))) ? img : null);
 c.images.hero = await check(c.images.hero);
@@ -43,7 +56,7 @@ const jsonLd = (path) => {
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': g }).replace(/</g, '\\u003c')}</script>`;
 };
 const abs = (p) => (c.siteUrl ? c.siteUrl.replace(/\/$/, '') + p : p);
-const head = ({ title, description, path: pth = '/', noindex = false, og = true, css: extraCss = '', preloadHero = false, cover = false }) => `<!doctype html>
+const head = ({ title, description, path: pth = '/', noindex = false, og = true, css: extraCss = '', preloadHero = false, cover = false, assist = false }) => `<!doctype html>
 <html lang="${c.lang}">
 <head>
 <meta charset="utf-8">
@@ -66,6 +79,7 @@ ${preloadHero && c.images.heroMobile ? `<link rel="preload" as="image" media="(m
 ${preloadHero && c.images.hero ? `<link rel="preload" as="image" media="(min-width:641px)" href="${esc(c.images.hero.src)}" imagesrcset="${esc(c.images.hero.srcset || '')}" imagesizes="(min-width:1100px) 600px, 100vw" fetchpriority="high">` : ''}
 <link rel="stylesheet" href="/styles.css">
 ${extraCss ? `<link rel="stylesheet" href="/${extraCss}">` : ''}
+${assist ? '<link rel="stylesheet" href="/assist-widget.css">' : ''}
 </head>`;
 
 const page = (body, meta) => `${head(meta)}
@@ -78,6 +92,9 @@ ${body}
 ${S.footer(c)}
 ${S.dialogs(c, { callback: !!(meta.phone || meta.callback) })}
 ${meta.totop ? `<button type="button" class="totop" data-totop aria-label="Nach oben">${icon('arrow')}</button>` : ''}
+${meta.assist ? `<div data-assist-root data-mode="public" data-api-url="${esc((c.portal && c.portal.apiUrl) || '')}" data-privacy-url="${esc(base + '/datenschutz.html')}" data-contact-url="${esc(base + '/kontakt.html')}" data-preview="${preview ? '1' : ''}" data-lift="${meta.assist === 'lift' ? '1' : ''}" hidden></div>
+<script src="/assist-core.js" defer></script>
+<script src="/assist-widget.js" defer></script>${hasVoice ? '\n<script src="/assist-voice.js" defer></script>' : ''}` : ''}
 <script src="/main.js" defer></script>
 <script src="/motion.js" defer></script>
 ${meta.phone || meta.callback ? `<script src="/telvo-phone.js" defer></script>
@@ -89,13 +106,13 @@ ${meta.js ? `<script src="/${meta.js}" defer></script>` : ''}
 
 const home = page(
   `<main id="main">${[S.hero(c), S.industryStrip(), S.trust(), S.ways(), S.features(), S.followup(), S.industries(c), S.demo(c), S.how(c), S.pricing(c), S.integrations(c), S.faq(c), S.finalCta(c)].join('\n')}</main>`,
-  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: `KI-Telefonassistent für Unternehmen: nimmt Anrufe rund um die Uhr an, beantwortet Fragen und erfasst Anliegen${minMonthly(c) != null ? `. Pakete ab ${minMonthly(c)} € pro Monat` : ''}. Beispielgespräche anhören, selbst einrichten.`, path: '/', totop: true, phone: true },
+  { title: 'Telvo – KI-Telefonassistent für Ihr Unternehmen', description: `KI-Telefonassistent für Unternehmen: nimmt Anrufe rund um die Uhr an, beantwortet Fragen und erfasst Anliegen${minMonthly(c) != null ? `. Pakete ab ${minMonthly(c)} € pro Monat` : ''}. Beispielgespräche anhören, selbst einrichten.`, path: '/', totop: true, phone: true, assist: true },
 );
 
 const wizard = page(wizardPage(c), {
   title: 'Telefonassistent einrichten – Telvo',
   description: 'Machen Sie Ihre Angaben für Ihren Telvo-KI-Telefonassistenten in sechs kurzen Schritten und setzen Sie die Einrichtung danach im Kundenportal fort.',
-  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js', cover: true,
+  path: '/einrichtung.html', css: 'onboarding.css', js: 'onboarding.js', pre: 'telvo-model.js', cover: true, assist: 'lift',
 });
 
 const legalReport = [];
@@ -103,7 +120,7 @@ const legalPage = (key) => {
   const r = renderLegal(c, key);
   legalReport.push(`${r.file}: ${r.count} Platzhalter`);
   /* Entwürfe nie indexierbar; kontakt.html ist normal indexierbar (im Vorschau-Modus ohnehin noindex). */
-  return page(r.html, { title: `${r.title} – Telvo`, description: r.desc, path: `/${r.file}`, noindex: !r.indexable && !c.operator.rechtstexteFreigegeben, og: false, callback: key === 'kontakt' });
+  return page(r.html, { title: `${r.title} – Telvo`, description: r.desc, path: `/${r.file}`, noindex: !r.indexable && !c.operator.rechtstexteFreigegeben, og: false, callback: key === 'kontakt', assist: key === 'kontakt' });   // Assist nur auf Startseite, Einrichtung, Kontakt – nicht auf (Entwurfs-)Rechtstexten: dort soll kein KI-Assistent Rechtsfragen beantworten
 };
 
 /* dist leeren, aber den Portal-Build (dist/portal, eigenes Skript) unangetastet lassen. */
@@ -117,10 +134,12 @@ await cp(path.join(root, 'src/js/main.js'), path.join(dist, 'main.js'));
 await cp(path.join(root, 'src/js/motion.js'), path.join(dist, 'motion.js'));
 await cp(path.join(root, 'src/js/onboarding.js'), path.join(dist, 'onboarding.js'));
 await cp(path.join(root, 'src/js/telvo-model.js'), path.join(dist, 'telvo-model.js'));
+for (const f of ['assist-core.js', 'assist-widget.js', ...(hasVoice ? ['assist-voice.js'] : [])]) await cp(path.join(root, 'src/assist', f), path.join(dist, f));
+await cp(path.join(root, 'src/assist/assist-widget.css'), path.join(dist, 'assist-widget.css'));
 for (const f of ['telvo-phone.js', 'callback.js', 'hero-demo.js']) await cp(path.join(root, 'src/js', f), path.join(dist, f));
 await cp(path.join(root, 'src/styles/onboarding.css'), path.join(dist, 'onboarding.css'));
 // Cache-Busting: Inhalts-Hash an CSS/JS, damit neue Deployments sofort greifen.
-const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/motion.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-model.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-phone.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/callback.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/hero-demo.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8'));
+const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/motion.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-model.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-phone.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/callback.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/hero-demo.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8')) + (await readFile(path.join(root, 'src/assist/assist-core.js'), 'utf8')) + (await readFile(path.join(root, 'src/assist/assist-widget.js'), 'utf8')) + (await readFile(path.join(root, 'src/assist/assist-widget.css'), 'utf8')) + (hasVoice ? await readFile(path.join(root, 'src/assist/assist-voice.js'), 'utf8') : '');
 const v = createHash('sha1').update(css.join('') + js).digest('hex').slice(0, 8);
 const ver = (html) => html.replace(/(href|src)="\/([\w.-]+\.(?:css|js))"/g, `$1="/$2?v=${v}"`);
 await writeFile(path.join(dist, 'index.html'), rebase(ver(home)));

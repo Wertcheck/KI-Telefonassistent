@@ -217,7 +217,7 @@ export function createProvisioning({ db, operatorDb = null, provisionerDb = null
     const out = {};
     if (now - last.house >= 300e3) {
       last.house = now;
-      try { out.housekeeping = (await wdb.system((c) => c.query('SELECT housekeeping_expired() AS r'))).rows[0].r; } catch (e) { logger.error({ msg: 'Bereinigung fehlgeschlagen', err: e.message }); }
+      try { out.housekeeping = (await wdb.system((c) => c.query('SELECT housekeeping_expired() AS r'))).rows[0].r; out.plattform = (await wdb.system((c) => c.query('SELECT platform_housekeeping() AS r'))).rows[0].r; } catch (e) { logger.error({ msg: 'Bereinigung fehlgeschlagen', err: e.message }); }
     }
     if (operatorDb && now - last.purge >= 6 * 3600e3) {
       last.purge = now;

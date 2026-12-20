@@ -115,7 +115,7 @@ function editor(host, a, reload) {
   sect('leistungen', 'Leistungen und Öffnungszeiten', 'Was bieten Sie an, und wann sind Sie erreichbar?',
     field('leistungen', ['leistungen'], { label: 'Ihre Leistungen', area: 5, max: 4000, hint: T.BRANCHEN[model.unternehmen.branche]?.leistungen || 'Beschreiben Sie kurz, was Sie anbieten (und was nicht).' }).el,
     h('fieldset', { class: 'field group' }, h('legend', { text: 'Öffnungszeiten' }), hours),
-    h('h3', { text: 'Häufige Fragen (optional)' }), faqHost);
+    h('h3', { id: 'sec-faqs', tabindex: '-1', text: 'Häufige Fragen (optional)' }), faqHost);
 
   // Verhalten
   const greet = field('begruessung', ['verhalten', 'begruessung'], { label: 'Begrüßung', area: 3, max: 400, hint: 'Der erste Satz, den Anrufer hören (höchstens 400 Zeichen).' });
@@ -127,8 +127,61 @@ function editor(host, a, reload) {
   const ton = groupField({ legend: 'Ton', type: 'radio', options: Object.entries(T.TON), values: [model.verhalten.ton], disabled: readOnly, onChange: ([v]) => set(['verhalten', 'ton'], v) });
   const anr = groupField({ legend: 'Anrede', type: 'radio', options: [['sie', 'Sie'], ['du', 'Du']], values: [model.verhalten.anrede], disabled: readOnly, onChange: ([v]) => set(['verhalten', 'anrede'], v) });
   const rec = h('input', { type: 'checkbox', id: nextId('rec'), checked: model.verhalten.aufzeichnung, disabled: readOnly }); rec.addEventListener('change', () => set(['verhalten', 'aufzeichnung'], rec.checked));
-  sect('verhalten', 'Verhalten', 'So klingt Ihr Assistent und was er für Anrufer tut.', greet.el, h('div', { class: 'row' }, sugg), gprev, aufg.el, ton.el, anr.el,
+  greet.el.id = 'sec-begruessung'; aufg.el.id = 'sec-aufgaben'; ton.el.id = 'sec-ton'; anr.el.id = 'sec-anrede';   // Ankerpunkte für Telvo Assist (sec-<Schlüssel>); sec-regeln = Gesprächsregeln (Aufgaben)
+  sect('verhalten', 'Verhalten', 'So klingt Ihr Assistent und was er für Anrufer tut.', greet.el, h('div', { class: 'row' }, sugg), gprev, h('div', { id: 'sec-regeln' }, aufg.el), ton.el, anr.el,
     h('div', { class: 'field' }, h('label', { class: 'choice', for: rec.id }, rec, h('span', { text: 'Aufzeichnung wünschen' })), h('p', { class: 'field__hint', text: 'Dies ist ein Wunsch, der mit Ihrer Konfiguration gespeichert wird. Ob und wie Gespräche aufgezeichnet werden dürfen, klären wir vor der Aktivierung mit Ihnen (Hinweispflichten gegenüber Anrufern).' })));
+
+  /* ---- Konfigurationsmodell v4: Verabschiedung, Konfliktregeln, Rückrufregeln, Abläufe (gleiche Mechanismen: change() → Autosave/If-Match, Validierung über TelvoModel) ---- */
+  const bye = field('verabschiedung', ['verhalten', 'verabschiedung'], { label: 'Verabschiedung', area: 2, max: 400, optional: true, hint: 'Der letzte Satz am Ende des Gesprächs (höchstens 400 Zeichen). Leer lassen, wenn der Assistent sich frei verabschieden soll.' });
+  const byeSugg = button('Vorschlag einsetzen', { variant: 'secondary', sm: true, disabled: readOnly, onclick: () => { const t = model.verhalten.anrede === 'du' ? 'Vielen Dank für deinen Anruf. Auf Wiederhören!' : 'Vielen Dank für Ihren Anruf. Auf Wiederhören!'; bye.input.value = t; set(['verhalten', 'verabschiedung'], t); } });
+  sect('verabschiedung', 'Verabschiedung', 'So beendet Ihr Assistent ein Gespräch.', bye.el, h('div', { class: 'row' }, byeSugg));
+
+  const regeln = () => model.verhalten.regeln;
+  const abtn = (label, aria, o) => { const b = button(label, o); b.setAttribute('aria-label', aria); return b; };
+  const addBtn = (label, list, make, render, host) => button(label, { variant: 'secondary', sm: true, onclick: () => { list().push(make()); render(); change(); host.querySelectorAll('.rule')[list().length - 1]?.querySelector('input,textarea')?.focus(); } });
+  const konfHost = h('div', { class: 'rules' });
+  const renderKonflikt = () => {
+    clear(konfHost); Object.keys(reg).filter((k) => k.startsWith('konflikt_')).forEach((k) => delete reg[k]);
+    const list = regeln().konflikt;
+    list.forEach((k, i) => {
+      const sit = textField({ label: `Situation ${i + 1}`, value: k.situation, max: 160, disabled: readOnly, hint: i === 0 ? 'z. B. „Anrufer ist verärgert“ oder „Anrufer droht mit rechtlichen Schritten“.' : undefined, onInput: (v) => { k.situation = v; change(); } });
+      const rea = textField({ label: `Reaktion ${i + 1}`, value: k.reaktion, area: 2, max: 400, disabled: readOnly, hint: 'Wie soll der Assistent reagieren?', onInput: (v) => { k.reaktion = v; change(); } }); reg[`konflikt_${i}`] = rea;
+      const esc = h('input', { type: 'checkbox', id: nextId('ke'), checked: k.eskalieren, disabled: readOnly }); esc.addEventListener('change', () => { k.eskalieren = esc.checked; change(); });
+      konfHost.append(h('div', { class: 'rule' }, sit.el, rea.el, h('div', { class: 'field' }, h('label', { class: 'choice', for: esc.id }, esc, h('span', { text: 'Zusätzlich an die Eskalation übergeben (siehe „Weiterleitung und Eskalation“)' }))),
+        !readOnly && abtn('Entfernen', `Konfliktregel ${i + 1} entfernen`, { variant: 'ghost', sm: true, onclick: () => { list.splice(i, 1); renderKonflikt(); change(); } })));
+    });
+    if (!list.length) konfHost.append(h('p', { class: 'muted', text: 'Noch keine Konfliktregeln hinterlegt.' }));
+    if (!readOnly && list.length < T.LIMITS.konflikt) konfHost.append(addBtn('Konfliktregel hinzufügen', () => regeln().konflikt, () => ({ situation: '', reaktion: '', eskalieren: false }), renderKonflikt, konfHost));
+  };
+  renderKonflikt();
+  sect('konflikt', 'Konfliktregeln', 'Wie soll der Assistent mit schwierigen Situationen umgehen? Er bleibt dabei immer höflich und gibt sich als KI zu erkennen.', konfHost);
+
+  const rcMode = selectField({ label: 'Rückrufverhalten', value: regeln().rueckruf.modus, options: Object.entries(T.RUECKRUF), disabled: readOnly, hint: 'Ob und wann der Assistent einen Rückruf anbietet. Der Rückruf selbst erfolgt durch Ihr Team.', onInput: (v) => set(['verhalten', 'regeln', 'rueckruf', 'modus'], v) });
+  sect('rueckruf', 'Rückrufregeln', 'Wann bietet der Assistent einen Rückruf an?', rcMode.el,
+    field(null, ['verhalten', 'regeln', 'rueckruf', 'fenster'], { label: 'Rückruffenster', optional: true, max: 160, hint: 'z. B. „werktags 9 bis 12 Uhr“' }).el,
+    field(null, ['verhalten', 'regeln', 'rueckruf', 'hinweis'], { label: 'Hinweis an Anrufer', area: 2, optional: true, max: 400, hint: 'z. B. „Wir melden uns innerhalb eines Werktags.“ Machen Sie nur Zusagen, die Sie einhalten.' }).el);
+
+  const ablHost = h('div', { class: 'rules' });
+  const renderAblaeufe = () => {
+    clear(ablHost); Object.keys(reg).filter((k) => k.startsWith('ablauf_')).forEach((k) => delete reg[k]);
+    const list = regeln().ablaeufe;
+    list.forEach((a, i) => {
+      const nm = textField({ label: `Name des Ablaufs ${i + 1}`, value: a.name, max: 80, disabled: readOnly, hint: i === 0 ? 'z. B. „Terminvergabe“ oder „Notfall“.' : undefined, onInput: (v) => { a.name = v; change(); } }); reg[`ablauf_${i}`] = nm;
+      const steps = h('div', null);
+      const renderSteps = () => {
+        clear(steps);
+        a.schritte.forEach((st, j) => steps.append(h('div', { class: 'step' }, textField({ label: `Schritt ${j + 1} von Ablauf ${i + 1}`, value: st, max: 240, disabled: readOnly, onInput: (v) => { a.schritte[j] = v; change(); } }).el,
+          !readOnly && abtn('Entfernen', `Schritt ${j + 1} von Ablauf ${i + 1} entfernen`, { variant: 'ghost', sm: true, onclick: () => { a.schritte.splice(j, 1); renderSteps(); change(); } }))));
+        if (!readOnly && a.schritte.length < T.LIMITS.schritte) steps.append(button('Schritt hinzufügen', { variant: 'secondary', sm: true, onclick: () => { a.schritte.push(''); renderSteps(); change(); steps.querySelectorAll('input')[a.schritte.length - 1]?.focus(); } }));
+      };
+      renderSteps();
+      ablHost.append(h('div', { class: 'rule' }, nm.el, steps, !readOnly && abtn('Ablauf entfernen', `Ablauf ${i + 1} entfernen`, { variant: 'ghost', sm: true, onclick: () => { list.splice(i, 1); renderAblaeufe(); change(); } })));
+    });
+    if (!list.length) ablHost.append(h('p', { class: 'muted', text: 'Noch keine Abläufe hinterlegt.' }));
+    if (!readOnly && list.length < T.LIMITS.ablaeufe) ablHost.append(addBtn('Ablauf hinzufügen', () => regeln().ablaeufe, () => ({ name: '', schritte: [''] }), renderAblaeufe, ablHost));
+  };
+  renderAblaeufe();
+  sect('ablaeufe', 'Abläufe', 'Feste Schrittfolgen, die der Assistent abarbeitet, z. B. bei einer Terminanfrage.', ablHost);
 
   // Eskalation
   const esk = selectField({ label: 'Wenn der Assistent nicht weiterkommt', value: model.verhalten.eskalation.modus, options: Object.entries(T.ESKALATION), disabled: readOnly, onInput: (v) => { set(['verhalten', 'eskalation', 'modus'], v); syncEsk(); } });
@@ -238,4 +291,30 @@ function editor(host, a, reload) {
     nav, summary, h('form', { class: 'stack', novalidate: true, onsubmit: (e) => e.preventDefault() }, sections.map(([, , s]) => s)), bar);
   upd(); loadVersions();
   if (showErr) applyErrors(errs());
+
+  /* Aktionsleiste: Höhe als --action-h bereitstellen, damit unten schwebende Elemente (Telvo Assist, Hinweise) darüber liegen. */
+  if (typeof ResizeObserver === 'function') {
+    const root = document.documentElement, ro = new ResizeObserver(() => root.style.setProperty('--action-h', `${bar.offsetHeight}px`));
+    ro.observe(bar); onLeave(() => { ro.disconnect(); root.style.removeProperty('--action-h'); });
+  }
+  /* Schnittstelle für Telvo Assist („Übernehmen“ nur nach ausdrücklicher Bestätigung durch die Aufrufer): prüft Vorschläge gegen PATCH_PATHS und speichert bestätigte
+     Änderungen als Entwurf über denselben Weg wie das Formular (If-Match-Revision, serverseitige Validierung). Veröffentlicht oder aktiviert wird nie. */
+  state.editorApi = {
+    assistantId: id, readOnly,
+    review: (ops) => T.reviewPatch(model, ops),
+    sections: () => sections.map(([k]) => k),
+    async apply(ops, confirmed) {
+      if (readOnly) return { ok: false, reason: 'rolle' };
+      const prev = model, r = T.applyPatch(model, ops, new Set(confirmed || []));
+      if (!r.log.some((x) => x.angewendet)) return { ok: false, reason: 'keine_aenderung', log: r.log };
+      model = T.normalize(r.modell);
+      const done = await save(false);
+      if (!done) { model = prev; return { ok: false, reason: 'speichern_fehlgeschlagen', log: r.log }; }
+      reload(); return { ok: true, log: r.log };
+    },
+  };
+  onLeave(() => { state.editorApi = null; });
+  /* Deep-Link: #/assistant?abschnitt=<Schlüssel> springt zum Abschnitt bzw. Ankerpunkt (sec-<Schlüssel>) */
+  const want = new URLSearchParams((location.hash.split('?')[1] || '')).get('abschnitt');
+  if (want && /^[a-z]+$/.test(want)) requestAnimationFrame(() => { const el = document.getElementById(`sec-${want}`); if (el) { el.scrollIntoView({ block: 'start' }); (el.querySelector('h2') || el).setAttribute('tabindex', '-1'); (el.querySelector('h2') || el).focus({ preventScroll: true }); } });
 }

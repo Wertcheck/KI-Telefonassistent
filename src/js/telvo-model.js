@@ -5,8 +5,8 @@
  * Reine Funktionen ohne DOM-Zugriff: im Browser als `TelvoModel`, in Node per Import testbar.
  */
 (function (root) {
-  const SCHEMA_VERSION = 3;   // v3: + unternehmen.einzugsgebiet, Branche „gastronomie“ (additiv zu v2)
-  const LIMITS = { short: 160, greet: 400, text: 4000, faqs: 30, integr: 12, list: 20 };
+  const SCHEMA_VERSION = 4;   // v3: + unternehmen.einzugsgebiet, Branche „gastronomie“ (additiv zu v2); v4: + verhalten.verabschiedung, verhalten.regeln.{konflikt,rueckruf,ablaeufe} (additiv zu v3)
+  const LIMITS = { short: 160, greet: 400, text: 4000, faqs: 30, integr: 12, list: 20, konflikt: 10, ablaeufe: 8, schritte: 8, name: 80, schritt: 240 };
   const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
   /** Branchenkatalog: steuert Vorschläge im Assistenten und später den KI-Berater. */
@@ -27,6 +27,7 @@
   const TON = { freundlich: 'Freundlich', sachlich: 'Sachlich', locker: 'Locker' };
   const NUMMER = { weiterleitung: 'Bestehende Nummer weiterleiten', neu: 'Neue Nummer', unklar: 'Noch unklar' };
   const INTEGR = { kalender: 'Kalender', crm: 'CRM', shop: 'Shopsystem', buchhaltung: 'Buchhaltung', branchensoftware: 'Branchensoftware', api: 'Eigene Schnittstelle' };
+  const RUECKRUF = { nie: 'Keine Rückrufe zusagen', auf_wunsch: 'Rückruf nur auf Wunsch des Anrufers', immer: 'Immer einen Rückruf anbieten' };
 
   /**
    * Pfade, die ein Berater-Vorschlag ändern darf. `critical` = braucht ausdrückliche Bestätigung
@@ -37,6 +38,13 @@
     'unternehmen.einzugsgebiet': { type: 'short' },
     'leistungen': { type: 'text' },
     'verhalten.begruessung': { type: 'greet' },
+    'verhalten.verabschiedung': { type: 'greet' },
+    // Konfliktregeln: Einträge mit „eskalieren“ führen zur bestehenden Eskalation (verhalten.eskalation) und brauchen deshalb Bestätigung.
+    'verhalten.regeln.konflikt': { type: 'konfliktList', criticalIf: (v) => Array.isArray(v) && v.some((x) => x.eskalieren) },
+    'verhalten.regeln.rueckruf.modus': { type: 'enum', values: Object.keys(RUECKRUF), critical: true },
+    'verhalten.regeln.rueckruf.fenster': { type: 'short' },
+    'verhalten.regeln.rueckruf.hinweis': { type: 'greet' },
+    'verhalten.regeln.ablaeufe': { type: 'ablaufList' },
     'verhalten.ton': { type: 'enum', values: Object.keys(TON) },
     'verhalten.anrede': { type: 'enum', values: ['sie', 'du'] },
     'verhalten.aufgaben': { type: 'enumList', values: Object.keys(AUFGABEN) },
@@ -50,6 +58,10 @@
   };
 
   const str = (v, max) => (typeof v === 'string' ? v.replace(/\u0000/g, '').slice(0, max) : '');
+  /** Einzeiliger Text für Regelfelder (v4): Steuerzeichen und Zeilenumbrüche werden zu Leerzeichen, Mehrfach-Leerraum zusammengezogen. Kein HTML-Escaping nötig: Ausgabe immer als Text bzw. als JSON-String. */
+  const line = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const konfliktListOf = (v) => (Array.isArray(v) ? v : []).slice(0, LIMITS.konflikt * 3).map((x) => ({ situation: line(x && x.situation, LIMITS.short), reaktion: line(x && x.reaktion, LIMITS.greet), eskalieren: !!x && x.eskalieren === true })).filter((x) => x.situation).slice(0, LIMITS.konflikt);
+  const ablaufListOf = (v) => (Array.isArray(v) ? v : []).slice(0, LIMITS.ablaeufe * 3).map((x) => ({ name: line(x && x.name, LIMITS.name), schritte: (Array.isArray(x && x.schritte) ? x.schritte : []).slice(0, LIMITS.schritte * 3).map((s) => line(s, LIMITS.schritt)).filter(Boolean).slice(0, LIMITS.schritte) })).filter((x) => x.name).slice(0, LIMITS.ablaeufe);
   const pick = (v, allowed, fallback) => (allowed.includes(v) ? v : fallback);
   const pickList = (v, allowed) => (Array.isArray(v) ? [...new Set(v.filter((x) => allowed.includes(x)))].slice(0, LIMITS.list) : []);
   const timeOk = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
@@ -63,7 +75,7 @@
       leistungen: '',
       oeffnungszeiten: DAYS.map((tag, i) => ({ tag, geoeffnet: i < 5, von: '09:00', bis: '17:00' })),
       faqs: [],
-      verhalten: { begruessung: '', ton: 'freundlich', anrede: 'sie', aufgaben: ['anliegen', 'fragen'], eskalation: { modus: 'rueckruf', ziel: '' }, aufzeichnung: false },
+      verhalten: { begruessung: '', verabschiedung: '', ton: 'freundlich', anrede: 'sie', aufgaben: ['anliegen', 'fragen'], eskalation: { modus: 'rueckruf', ziel: '' }, regeln: { konflikt: [], rueckruf: { modus: 'auf_wunsch', fenster: '', hinweis: '' }, ablaeufe: [] }, aufzeichnung: false },
       rufnummer: { variante: 'weiterleitung', bestehendeNummer: '' },
       integrationenWunsch: [],
       integrationenSonstige: '',
@@ -95,6 +107,9 @@
     const e = v.eskalation || {};
     m.verhalten.eskalation = { modus: pick(e.modus, Object.keys(ESKALATION), 'rueckruf'), ziel: str(e.ziel, LIMITS.short) };
     m.verhalten.aufzeichnung = v.aufzeichnung === true;
+    m.verhalten.verabschiedung = line(v.verabschiedung, LIMITS.greet);
+    const rg = v.regeln && typeof v.regeln === 'object' ? v.regeln : {}, rr = rg.rueckruf && typeof rg.rueckruf === 'object' ? rg.rueckruf : {};
+    m.verhalten.regeln = { konflikt: konfliktListOf(rg.konflikt), rueckruf: { modus: pick(rr.modus, Object.keys(RUECKRUF), 'auf_wunsch'), fenster: line(rr.fenster, LIMITS.short), hinweis: line(rr.hinweis, LIMITS.greet) }, ablaeufe: ablaufListOf(rg.ablaeufe) };
     const r = d.rufnummer || {};
     m.rufnummer = { variante: pick(r.variante, Object.keys(NUMMER), 'weiterleitung'), bestehendeNummer: str(r.bestehendeNummer, LIMITS.short) };
     m.integrationenWunsch = pickList(d.integrationenWunsch, Object.keys(INTEGR));
@@ -109,7 +124,7 @@
   function migrate(input) {
     const d = input && typeof input === 'object' ? input : {};
     if (d.schemaVersion === SCHEMA_VERSION) return normalize(d);
-    if (d.schemaVersion === 2) return normalize({ ...d, schemaVersion: SCHEMA_VERSION });   // v2 → v3 ist rein additiv
+    if (d.schemaVersion === 3 || d.schemaVersion === 2) return normalize({ ...d, schemaVersion: SCHEMA_VERSION });   // v2 → v3 → v4 sind rein additiv: neue Felder erhalten Standardwerte, bestehende bleiben unverändert
     if (d.schemaVersion === 1) {
       const labelToId = (obj, label, fb) => Object.keys(obj).find((k) => obj[k] === label || label.indexOf(obj[k]) === 0 || (k === 'rueckruf' && /^Rückruf/.test(label))) || fb;
       const b = Object.keys(BRANCHEN).find((k) => BRANCHEN[k].label === (d.unternehmen || {}).branche || ({ Dienstleister: 'dienstleister', 'Andere Branche': 'andere' })[(d.unternehmen || {}).branche] === k) || '';
@@ -154,6 +169,8 @@
     if (all || stepOrAll === 4) {
       if (!m.verhalten.aufgaben.length) err.aufgaben = 'Bitte wählen Sie mindestens eine Aufgabe.';
       if (m.verhalten.eskalation.modus !== 'rueckruf' && !m.verhalten.eskalation.ziel.trim()) err.eskal_ziel = 'Bitte geben Sie ein Ziel für die Eskalation an.';
+      m.verhalten.regeln.konflikt.forEach((k, i) => { if (!k.reaktion && !k.eskalieren) err[`konflikt_${i}`] = `Konfliktregel ${i + 1}: Bitte beschreiben Sie die Reaktion oder wählen Sie „An die Eskalation übergeben“.`; });
+      m.verhalten.regeln.ablaeufe.forEach((a, i) => { if (!a.schritte.length) err[`ablauf_${i}`] = `Ablauf ${i + 1}: Bitte ergänzen Sie mindestens einen Schritt.`; });
     }
     if (all || stepOrAll === 5) { if (m.rufnummer.variante === 'weiterleitung' && !m.rufnummer.bestehendeNummer.trim()) err.nummer_wert = 'Bitte geben Sie Ihre bestehende Nummer an.'; }
     return err;
@@ -197,9 +214,14 @@
       out.push({ wer: 'anrufer', text: 'Ich möchte einen Termin vereinbaren.' });
       out.push({ wer: 'assistent', text: t('Gern. Wie lautet Ihr Name, und wann passt es Ihnen?', 'Gern. Wie heißt du, und wann passt es dir?') + ' Ich gebe Ihren Wunsch weiter.'.replace('Ihren', t('Ihren', 'deinen')) });
     }
+    const kf = m.verhalten.regeln.konflikt.find((k) => k.reaktion);
+    if (kf) { out.push({ wer: 'anrufer', text: `Situation: ${kf.situation}` }); out.push({ wer: 'assistent', text: kf.reaktion }); }
+    const rc = m.verhalten.regeln.rueckruf;
+    if (rc.modus === 'immer' || rc.hinweis) { out.push({ wer: 'anrufer', text: 'Kann mich jemand zurückrufen?' }); out.push({ wer: 'assistent', text: rc.hinweis || t('Gern, ich notiere Ihre Rufnummer und Ihr Anliegen.', 'Gern, ich notiere deine Rufnummer und dein Anliegen.') }); }
     out.push({ wer: 'anrufer', text: 'Können Sie mir bei einem Sonderfall helfen?' });
     const z = m.verhalten.eskalation;
     out.push({ wer: 'assistent', text: z.modus === 'weiterleiten' ? t('Das kann ich nicht sicher beantworten. Ich verbinde Sie weiter.', 'Das kann ich nicht sicher beantworten. Ich verbinde dich weiter.') : z.modus === 'mail' ? t('Das kann ich nicht sicher beantworten. Ich informiere das Team per E-Mail, Sie hören von uns.', 'Das kann ich nicht sicher beantworten. Ich informiere das Team per E-Mail, du hörst von uns.') : t('Das kann ich nicht sicher beantworten. Ich notiere Ihr Anliegen und wir rufen Sie zurück.', 'Das kann ich nicht sicher beantworten. Ich notiere dein Anliegen und wir rufen dich zurück.') });
+    if (m.verhalten.verabschiedung) { out.push({ wer: 'anrufer', text: 'Danke, das war alles.' }); out.push({ wer: 'assistent', text: m.verhalten.verabschiedung }); }
     return out;
   }
 
@@ -211,6 +233,9 @@
     m.oeffnungszeiten.forEach((o) => L.push(`- ${o.tag}: ${o.geoeffnet ? `${o.von} – ${o.bis} Uhr` : 'geschlossen'}`));
     L.push('');
     if (m.faqs.length) { L.push('## Häufige Fragen', ''); m.faqs.forEach((f) => L.push(`**${f.frage}**`, f.antwort || '(Antwort fehlt noch)', '')); }
+    const rg = m.verhalten.regeln;
+    if (rg.konflikt.length) { L.push('## Konfliktregeln', ''); rg.konflikt.forEach((k) => L.push(`- Situation: ${k.situation} → ${k.eskalieren ? 'Übergabe an die Eskalation' : k.reaktion}${k.eskalieren && k.reaktion ? ` (${k.reaktion})` : ''}`)); L.push(''); }
+    if (rg.ablaeufe.length) { L.push('## Abläufe', ''); rg.ablaeufe.forEach((a) => { L.push(`**${a.name}**`); a.schritte.forEach((s, i) => L.push(`${i + 1}. ${s}`)); L.push(''); }); }
     if (m.unternehmen.website) L.push('## Website', m.unternehmen.website, '');
     if (m.dokumente.length) L.push('## Hochgeladene Dokumente', ...m.dokumente.map((d) => `- ${d.datei}`), '');
     return L.join('\n');
@@ -227,6 +252,8 @@
       case 'bool': return typeof value === 'boolean' ? value : undefined;
       case 'enum': return rule.values.includes(value) ? value : undefined;
       case 'enumList': return Array.isArray(value) ? pickList(value, rule.values) : undefined;
+      case 'konfliktList': return Array.isArray(value) ? konfliktListOf(value) : undefined;
+      case 'ablaufList': return Array.isArray(value) ? ablaufListOf(value) : undefined;
       case 'faqList': return Array.isArray(value) ? value.slice(0, LIMITS.faqs).map((f) => ({ frage: str(f && f.frage, LIMITS.short), antwort: str(f && f.antwort, LIMITS.text) })).filter((f) => f.frage) : undefined;
       default: return undefined;
     }
@@ -236,7 +263,7 @@
     return (Array.isArray(ops) ? ops : []).slice(0, 50).map((op, i) => {
       const rule = op && typeof op.path === 'string' && Object.hasOwn(PATCH_PATHS, op.path) ? PATCH_PATHS[op.path] : undefined;
       const value = rule ? coerce(rule, op.wert) : undefined;
-      return { index: i, path: op && op.path, wert: value, alt: rule ? getAt(m, op.path) : undefined, grund: str(op && op.grund, 300), ok: !!rule && value !== undefined, critical: !!(rule && rule.critical) };
+      return { index: i, path: op && op.path, wert: value, alt: rule ? getAt(m, op.path) : undefined, grund: str(op && op.grund, 300), ok: !!rule && value !== undefined, critical: !!(rule && (rule.critical || (value !== undefined && rule.criticalIf && rule.criticalIf(value)))) };
     });
   }
   /** Wendet nur bestätigte Vorschläge an. Kritische Pfade brauchen `bestaetigt` (Set von Indizes) – sonst werden sie übersprungen. */
@@ -252,6 +279,6 @@
     return { modell: normalize(next), log };
   }
 
-  const api = { SCHEMA_VERSION, LIMITS, DAYS, BRANCHEN, AUFGABEN, ESKALATION, TON, NUMMER, INTEGR, PATCH_PATHS, create, normalize, migrate, validate, defaultGreeting, hoursText, previewScript, wissensbasis, reviewPatch, applyPatch };
+  const api = { SCHEMA_VERSION, LIMITS, DAYS, BRANCHEN, AUFGABEN, ESKALATION, TON, NUMMER, INTEGR, RUECKRUF, PATCH_PATHS, create, normalize, migrate, validate, defaultGreeting, hoursText, previewScript, wissensbasis, reviewPatch, applyPatch };
   root.TelvoModel = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -3,6 +3,8 @@ import { randomBytes, createHmac } from 'node:crypto';
 import { dataKey, dataKeys } from './core/security.mjs';
 import { validateSecrets } from './core/secrets.mjs';
 import { resolveTenantCtxKey } from './core/tenantctx.mjs';
+import { assistConfig } from './assist/config.mjs';
+import { assistVoiceConfig } from './assist/voice-config.mjs';
 
 const int = (v, d, min = 0, max = Infinity) => {
   if (v === undefined || v === '') return d;
@@ -92,6 +94,9 @@ export function loadConfig(env = process.env) {
       toolTimeoutMs: int(env.TELVO_VOICE_TOOL_TIMEOUT_MS, 5000, 500, 30000), bodyBytes: 65536,
     },
   };
+  /** Telvo Assist (Produkt-/Einrichtungsassistent, Text). Eigene Freigabe/Modellvariable; gemeinsamer OPENAI_API_KEY (docs/telvo-assist.md). */
+  cfg.assist = assistConfig(env, { production, voice: cfg.voice });
+  cfg.assist.voice = assistVoiceConfig(env, { production, assist: cfg.assist, voice: cfg.voice });   // Sprachmodus von Assist (eigene Grenzen)
   /** Konto-/Portal-API. Zahlungstreiber: none (Standard) oder mock (nur Test, nie in Produktion). Mailtreiber: outbox (nur Datenbank-Ausgang, kein Versand). */
   cfg.paymentDriver = env.TELVO_PAYMENT_DRIVER || 'none';
   if (!['none', 'mock', 'sandbox', 'checkout'].includes(cfg.paymentDriver)) throw new Error('TELVO_PAYMENT_DRIVER muss „none“, „mock“, „sandbox“ oder „checkout“ sein.');
@@ -147,6 +152,10 @@ export function loadConfig(env = process.env) {
   if (cfg.devOperator && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OPERATOR ist nur in local/test erlaubt.');
   cfg.devOutbox = env.TELVO_DEV_OUTBOX === '1';
   if (cfg.devOutbox && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OUTBOX ist nur in local/test erlaubt.');
+  // Plattform für native Clients (docs/api-clients.md): Mindest-App-Version je Plattform (leer = keine Mindestversion), Push-Treiber (nur „none“: kein Versand).
+  const ver = (k) => { const v = (env[k] || '').trim(); if (v && !/^\d+(\.\d+){0,3}$/.test(v)) throw new Error(`${k} erwartet eine Versionsnummer wie 1.2.3.`); return v; };
+  cfg.platform = { minClientVersion: { ios: ver('TELVO_MIN_CLIENT_VERSION_IOS'), android: ver('TELVO_MIN_CLIENT_VERSION_ANDROID') }, pushDriver: env.TELVO_PUSH_DRIVER || 'none', deprecations: [], pruneEveryMs: Math.max(0, Math.min(3600000, Number(env.TELVO_PLATFORM_PRUNE_EVERY_MS ?? 60000) || 0)) };
+  if (cfg.platform.pushDriver !== 'none') throw new Error('TELVO_PUSH_DRIVER: nur „none“ ist implementiert (kein Push-Versand).');
   cfg.accounts = { enabled: cfg.db.configured };
   /** H1: Die Sitzung ist ein SameSite=Lax-Cookie. Das funktioniert (und ist CSRF-seitig sicher) nur, wenn Portal und API zur selben registrierbaren Domain
       gehören (portal.telvo.de ↔ api.telvo.de). In Produktion wird das beim Start erzwungen; TELVO_API_PUBLIC_URL ist dort Pflicht. */

@@ -24,7 +24,7 @@ export function add(el, kids) {
 }
 export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
 const ICONS = {
-  home: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6', mic: 'M9 3h6v12H9zM5 11a7 7 0 0 0 14 0M12 18v3', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01', home: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6', mic: 'M9 3h6v12H9zM5 11a7 7 0 0 0 14 0M12 18v3', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   card: 'M3 6h18v12H3zM3 10h18M7 15h4', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   check: 'm5 12.5 4.5 4.5L19 7.5', alert: 'M12 4 2.5 20h19zM12 10v4M12 17v.01', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.5v.01', out: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9', users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6',
 };
@@ -43,6 +43,8 @@ let uid = 0; export const nextId = (p = 'f') => `${p}${++uid}`;
 export const eur = (cents) => { const v = cents / 100; return v.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(v) ? 0 : 2 }); };
 const dtf = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 export const dt = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? dtf.format(d) : '–'; };
+/** Dauer in Sekunden → „2 Min. 05 Sek.“ bzw. „45 Sek.“; null (läuft noch/unbekannt) → „–“. */
+export const durText = (s) => { if (s == null || !Number.isFinite(Number(s))) return '–'; s = Math.max(0, Math.round(Number(s))); return s < 60 ? `${s} Sek.` : `${Math.floor(s / 60)} Min. ${String(s % 60).padStart(2, '0')} Sek.`; };
 export const waitText = (s) => { s = Math.max(1, Math.round(Number(s) || 0)); return s < 90 ? `${s} Sekunden` : `${Math.ceil(s / 60)} Minuten`; };
 
 /* ---------- Zustand ---------- */

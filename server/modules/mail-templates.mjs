@@ -15,6 +15,7 @@ export const EXTRA_TEMPLATES = {
   team_role_changed: (d) => ({ subject: 'Telvo: Ihre Rolle im Team wurde geändert', body: `${hello(d)}Ihre Rolle im Team „${d.tenant}“ ist jetzt: ${d.role}.${d.portal ? `\n\n${d.portal}` : ''}${sign}` }),
   team_member_removed: (d) => ({ subject: 'Telvo: Ihr Teamzugang wurde beendet', body: `${hello(d)}Ihr Zugang zum Team „${d.tenant}“ wurde beendet. Ihr eigenes Konto bleibt bestehen.${sign}` }),
   pool_low: (d) => ({ subject: 'Telvo (Betrieb): Rufnummern-Pool fast leer', body: `Betriebshinweis:\n\nEs sind nur noch ${d.free} freie Rufnummern im Pool (Warnschwelle: ${d.threshold}). Bitte Nummern beim Anbieter einrichten und mit „scripts/operator.mjs pool-add“ aufnehmen. Neue Einrichtungen stoppen sonst im Status „wartet auf Voraussetzung“.\n\nDiese Warnung wird höchstens einmal am Tag gesendet.` }),
+  device_session_revoked: () => ({ subject: 'Sicherheitshinweis: Ein Gerät wurde aus Ihrem Telvo-Konto abgemeldet', body: `Guten Tag,\n\nein bereits verwendeter Anmelde-Schlüssel einer App-Sitzung wurde erneut vorgelegt. Aus Sicherheitsgründen wurde diese Geräte-Sitzung beendet. Waren Sie das nicht, ändern Sie Ihr Passwort und prüfen Sie Ihre angemeldeten Geräte im Kundenportal.${sign}` }),
   test_mail: () => ({ subject: 'Telvo: Testnachricht', body: `Guten Tag,\n\ndies ist eine Testnachricht zur Prüfung des E-Mail-Versands.${sign}` }),
 };
 

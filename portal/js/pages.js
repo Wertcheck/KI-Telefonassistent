@@ -1,8 +1,9 @@
-/* Übersicht, Telefonie/Aktivierung, Tarif & Abo, Konto & Sicherheit, Anrufübersicht. */
+/* Übersicht, Telefonie/Aktivierung, Tarif & Abo, Konto & Sicherheit (Anrufe: calls.js). */
 import { planName, h, clear, state, api, get, post, ApiError, can, role, membership, selectTenant, ROLE_LABEL, banner, errorBox, textField, button, busy, toast, confirmDialog, loading, dt, eur, icon, pwMessage, errText } from './core.js';
 import { loadAssistant, STATUS, statusLabel } from './assistant.js';
 import { mfa, go } from './auth.js';
 import { STAGE_PILL } from './onboarding.js';
+import { callsPage, dashboardCallsCard } from './calls.js';
 
 const page = (title, lead) => h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: title }), lead && h('p', { class: 'lead', text: lead }));
 /** Lädt asynchron in einen Container; bei Fehler „Erneut versuchen“. */
@@ -33,23 +34,32 @@ export function dashboard() {
   load(host, async (el) => {
     const a = await loadAssistant();
     if (!a) { el.append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), h('a', { class: 'btn btn--primary', href: '#/assistant', text: 'Zum Assistenten' })); return; }
-    const [ob, sub] = await Promise.all([get(`/assistants/${a.id}/onboarding`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null)]);
+    const [ob, sub, callsCard] = await Promise.all([get(`/assistants/${a.id}/onboarding`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null), dashboardCallsCard()]);
     const [stL, stT] = STATUS[a.status] || [a.status, ''];
     const job = ob.job, running = job && !['active', 'sandbox_complete', 'canceled'].includes(job.stage);
-    const done = ob.steps.filter((x) => x.state === 'done').length, nextStep = ob.steps.find((x) => x.id === ob.next);
+    const done = ob.steps.filter((x) => x.state === 'done').length;
     el.append(
       h('section', { class: 'card card--hero', 'aria-labelledby': 'dash-onb' }, h('h2', { id: 'dash-onb', text: 'Einrichtung Ihres Assistenten' }),
         h('p', null, h('strong', { text: a.name }), ' ', h('span', { class: STAGE_PILL(job?.stage), text: job ? job.label : stL })), h('p', { text: job ? job.description : stT }),
         job?.simulated && job.stage !== 'canceled' && h('p', { class: 'muted', text: 'Testmodus – der Assistent wird nicht aktiviert.' }),
         h('p', { class: 'muted', text: `${done} von ${ob.steps.length} Schritten erledigt` }), h('progress', { class: 'meter', max: ob.steps.length, value: done, 'aria-label': 'Fortschritt der Einrichtung', text: `${done} von ${ob.steps.length}` }),
         h('a', { class: 'btn btn--primary', href: '#/einrichtung', text: running ? 'Fortschritt ansehen' : ob.canSubmit ? 'Einrichtung starten' : 'Zur Einrichtung' })),
-      h('section', { class: 'card' }, h('h2', { text: 'Nächster Schritt' }), nextStep ? h('p', null, nextStep.label, '. ', nextStep.hint || '', ' ', h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' })) : h('p', { text: 'Aktuell ist nichts weiter zu tun.' })),
+      openSteps(ob),
       h('section', { class: 'card' }, h('h2', { text: 'Tarif' }), !sub ? h('p', { class: 'muted', text: NO_BILLING_READ }) : h('p', { text: sub.subscription ? `${SUB[sub.subscription.status] || sub.subscription.status}: ${planName(sub.subscription.planId)}${sub.subscription.simulated ? ' (Testmodus, keine echte Zahlung)' : ''}` : 'Noch kein Tarif gewählt.' }), h('a', { href: '#/plan', text: 'Tarif & Abo' })),
       h('section', { class: 'card' }, h('h2', { text: 'Telefonie' }), h('p', { text: 'Rufnummer, Weiterleitung und die Anleitung für Ihren Telefonanbieter.' }), h('a', { href: '#/telephony', text: 'Zur Telefonie' })),
-      h('section', { class: 'card' }, h('h2', { text: 'Anrufe' }), h('p', { class: 'muted', text: 'Die Anrufübersicht ist noch nicht verfügbar.' }), h('a', { href: '#/calls', text: 'Mehr dazu' })),
+      callsCard,
+      h('section', { class: 'card', 'aria-labelledby': 'dash-set' }, h('h2', { id: 'dash-set', text: 'Einstellungen' }), h('p', { text: 'Begrüßung, Verabschiedung, Regeln und Rufnummer Ihres Assistenten ändern.' }), h('a', { class: 'btn btn--secondary', href: '#/assistant', text: 'Assistent einstellen' })),
       can.manage && h('section', { class: 'card' }, h('h2', { text: 'Team' }), h('p', { text: 'Personen einladen und Rollen verwalten.' }), h('a', { href: '#/team', text: 'Zum Team' })));
   });
   return root;
+}
+
+/** „Offene Konfigurationsschritte“ aus den Einrichtungsdaten (Server); nur tatsächlich offene, nicht optionale Schritte. */
+function openSteps(ob) {
+  const open = ob.steps.filter((x) => !['done', 'optional'].includes(x.state));
+  return h('section', { class: 'card', 'aria-labelledby': 'dash-open' }, h('h2', { id: 'dash-open', text: 'Offene Konfigurationsschritte' }),
+    open.length ? h('ul', { class: 'gates' }, open.slice(0, 5).map((x) => h('li', { class: 'is-open' }, h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon('alert')), h('div', null, h('strong', { text: x.label }), x.hint && h('p', { class: 'muted', text: x.hint }), h('a', { href: /^#\//.test(x.href || '') ? x.href : '#/einrichtung', text: 'Zum Schritt' })))))
+      : h('p', { text: 'Aktuell ist nichts weiter zu tun.' }));
 }
 
 /* ---------- Telefonie / Aktivierung ---------- */
@@ -292,7 +302,4 @@ export function account(refreshMe, rerender) {
 }
 
 /* ---------- Anrufe ---------- */
-export function calls() {
-  return h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Anrufe' }),
-    h('section', { class: 'card' }, h('h2', { text: 'Noch nicht verfügbar' }), h('p', { text: 'Die Anrufübersicht ist noch nicht verfügbar. Sobald Ihr Assistent aktiv ist und diese Funktion bereitsteht, finden Sie hier Ihre Anrufe. Bis dahin zeigen wir keine Platzhalter- oder Beispieldaten an.' }), h('a', { href: '#/', text: 'Zurück zur Übersicht' })));
-}
+export const calls = callsPage;

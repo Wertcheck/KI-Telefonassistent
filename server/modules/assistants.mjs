@@ -52,7 +52,8 @@ export function createAssistants({ db, audit }) {
     },
 
     /** Entwurf speichern. `ifMatch` = rev des Entwurfs, den der Client geladen hat (optimistisches Sperren). Ohne Entwurf wird aus der aktiven Version ein neuer angelegt. */
-    async saveDraft(tenantId, id, userId, model, ifMatch) {
+    /** inTx(c, out): optionaler Haken in DERSELBEN Transaktion nach dem Speichern (z. B. Assist-Vorschlag atomar beanspruchen); wirft er, wird auch das Speichern zurückgenommen. */
+    async saveDraft(tenantId, id, userId, model, ifMatch, inTx = null) {
       checkModel(model);
       return T(tenantId, async (c) => {
         const a = await mustGet(c, id, true); const m = normalizeModel(model);
@@ -66,7 +67,9 @@ export function createAssistants({ db, audit }) {
           d = (await c.query(`UPDATE assistant_configs SET model = $3, rev = rev + 1, updated_at = now() WHERE assistant_id = $1 AND version = $2 RETURNING *`, [id, d.version, JSON.stringify(m)])).rows[0];
         }
         await c.query('UPDATE assistants SET updated_at = now() WHERE id = $1', [id]);
-        return { assistantId: a.id, draft: cfgView(d), validation: validateModel(m).errors };
+        const out = { assistantId: a.id, draft: cfgView(d), validation: validateModel(m).errors };
+        if (inTx) await inTx(c, out);
+        return out;
       });
     },
 

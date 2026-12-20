@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Telvo API",
-    "version": "0.1.0",
-    "description": "Konto-/Portal-API (Phase A–D, Entwurf). Fehlerformat: {error, message, details?}. Mandant stets aus der Sitzung, nie aus dem Body. Nicht implementiert: Idempotency-Key, Gerätesitzungen mit Refresh-Token, Anrufliste, Zahlungsanbieter. Fehlercodes: 409 zustand = unzulässiger Zustandswechsel; 503 ausgelastet = Passwort-Hashing-Kapazität erschöpft (Retry-After)."
+    "version": "1.1.0",
+    "description": "Konto-/Portal-API (Phase A–D, Entwurf). Fehlerformat: {error, message, fields?, details?, requestId}. Mandant stets aus der Sitzung, nie aus dem Body. Plattform für native Clients (Apps folgen später): Geräte-Sitzungen mit Refresh-Rotation, Idempotency-Key, ETag/If-Match, Änderungsfeed (/sync/changes), Push-Registrierung (kein Versand). Nicht implementiert: Push-Versand, echter Zahlungsanbieter. Fehlercodes: 409 zustand = unzulässiger Zustandswechsel; 503 ausgelastet = Passwort-Hashing-Kapazität erschöpft (Retry-After). Versionierung: Pfadpräfix /api/v1, Header X-Telvo-API-Version; additive Änderungen sind in v1 erlaubt, Breaking Changes erscheinen als /api/v2 parallel (mindestens 6 Monate), angekündigt per Deprecation-/Sunset-Header. Details: docs/api-clients.md."
   },
   "servers": [
     {
@@ -33,7 +33,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/plans": {
@@ -46,7 +47,29 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Plan"
+                      }
+                    },
+                    "payment": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "plans",
+                    "payment"
+                  ]
+                }
+              }
+            }
           },
           "4XX": {
             "description": "Fehler",
@@ -58,7 +81,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/auth/register": {
@@ -112,6 +136,15 @@
           "202": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -122,7 +155,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/auth/login": {
@@ -169,7 +203,49 @@
         },
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/User"
+                    },
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Membership"
+                      }
+                    },
+                    "mfaRestricted": {
+                      "type": "boolean"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "user",
+                    "memberships",
+                    "mfaRestricted"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -181,7 +257,10 @@
               }
             }
           }
-        }
+        },
+        "deprecated": false,
+        "description": " Native Clients verwenden POST /auth/device/login (kurzlebiges Token + Refresh-Rotation); client=app liefert nur ein 14 Tage gültiges Sitzungs-Token ohne Rotation und ist für neue Clients nicht vorgesehen. Hinweis: Der Body-Parameter client=app ist veraltet (Antwort mit Deprecation-Header); native Apps verwenden /auth/device/login.",
+        "x-roles": []
       }
     },
     "/auth/logout": {
@@ -203,6 +282,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -213,7 +301,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/auth/verify-email": {
@@ -246,6 +337,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -256,7 +356,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/auth/resend-verification": {
@@ -289,6 +390,15 @@
           "202": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -299,7 +409,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/auth/forgot-password": {
@@ -332,6 +443,15 @@
           "202": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -342,7 +462,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/auth/reset-password": {
@@ -379,6 +500,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -389,7 +519,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/newsletter/subscribe": {
@@ -426,6 +557,15 @@
           "202": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -436,7 +576,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/newsletter/confirm": {
@@ -469,6 +610,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -479,7 +629,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/newsletter/unsubscribe": {
@@ -512,6 +663,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -523,7 +683,8 @@
             }
           }
         },
-        "description": "Abmeldung über den signierten Link in jeder Werbe-Mail (Token = signierte Adresse; kein Login nötig). Idempotent; ungültiges Token → 400."
+        "description": "Abmeldung über den signierten Link in jeder Werbe-Mail (Token = signierte Adresse; kein Login nötig). Idempotent; ungültiges Token → 400.",
+        "x-roles": []
       }
     },
     "/me": {
@@ -543,7 +704,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -555,7 +729,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       },
       "patch": {
         "summary": "Profil ändern",
@@ -591,6 +768,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -601,7 +787,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/me/password": {
@@ -645,6 +834,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -655,7 +853,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/me/mfa/setup": {
@@ -677,6 +878,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -687,7 +897,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/me/mfa/enable": {
@@ -727,6 +940,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -737,7 +959,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/me/mfa/disable": {
@@ -780,6 +1005,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -790,7 +1024,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/me/sessions": {
@@ -810,7 +1047,31 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Session"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sessions"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -822,7 +1083,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/me/sessions/{id}": {
@@ -854,6 +1118,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -864,7 +1137,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/assistants": {
@@ -896,7 +1172,42 @@
         ],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Revision/Validator der Fassung"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "assistants": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Assistant"
+                      }
+                    }
+                  },
+                  "required": [
+                    "assistants"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -908,7 +1219,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       },
       "post": {
         "summary": "Assistent anlegen (max. 3)",
@@ -934,6 +1252,9 @@
               "format": "uuid"
             },
             "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
@@ -954,7 +1275,32 @@
         },
         "responses": {
           "201": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assistant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -966,7 +1312,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}": {
@@ -1007,7 +1357,34 @@
         ],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg (schwacher ETag; If-None-Match → 304)",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Revision/Validator der Fassung"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -1019,7 +1396,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       },
       "patch": {
         "summary": "Umbenennen",
@@ -1076,6 +1460,21 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1086,7 +1485,12 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
       }
     },
     "/assistants/{id}/draft": {
@@ -1132,6 +1536,9 @@
               "type": "string"
             },
             "description": "Revision des geladenen Entwurfs (ETag der letzten Antwort). Pflicht, wenn ein Entwurf existiert."
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
@@ -1155,7 +1562,49 @@
         },
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg; Header ETag = neue Revision",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Revision/Validator der Fassung"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -1166,6 +1615,85 @@
                 }
               }
             }
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
+      },
+      "get": {
+        "summary": "Entwurf einzeln laden (ETag = Revision)",
+        "description": "ETag \"<rev>\" entspricht dem If-Match-Wert beim Speichern; If-None-Match → 304.",
+        "tags": [
+          "assistants"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Revision/Validator der Fassung"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unverändert"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -1210,6 +1738,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1220,7 +1760,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/assistants/{id}/publish": {
@@ -1257,6 +1804,9 @@
               "format": "uuid"
             },
             "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
@@ -1279,6 +1829,27 @@
           "200": {
             "description": "Erfolg"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1289,7 +1860,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/versions": {
@@ -1332,6 +1907,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1342,7 +1929,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/assistants/{id}/versions/{version}": {
@@ -1393,6 +1987,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1403,7 +2009,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/assistants/{id}/rollback": {
@@ -1464,6 +2077,21 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1474,7 +2102,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/pause": {
@@ -1517,6 +2149,21 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1527,7 +2174,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/resume": {
@@ -1570,6 +2221,21 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1580,7 +2246,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/readiness": {
@@ -1623,6 +2293,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1633,7 +2315,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/assistants/{id}/activation": {
@@ -1676,6 +2365,21 @@
           "202": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1686,7 +2390,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/config/validate": {
@@ -1737,6 +2445,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1747,7 +2467,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/billing/subscription": {
@@ -1779,7 +2506,42 @@
         ],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscription": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Subscription"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "payment": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "subscription",
+                    "payment"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -1791,7 +2553,12 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "billing"
+        ]
       },
       "post": {
         "summary": "Tarif wählen/wechseln (ohne Zahlungsanbieter nur Vormerkung)",
@@ -1848,6 +2615,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1858,7 +2637,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "billing"
+        ]
       }
     },
     "/billing/subscription/cancel": {
@@ -1892,6 +2675,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -1902,7 +2697,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "billing"
+        ]
       }
     },
     "/audit": {
@@ -1987,7 +2786,47 @@
         ],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Seite (JSON) oder CSV bei format=csv",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    },
+                    "nextBefore": {
+                      "type": [
+                        "string",
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "entries",
+                    "nextBefore"
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -1999,7 +2838,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/team/members": {
@@ -2031,7 +2874,89 @@
         ],
         "responses": {
           "200": {
-            "description": "Erfolg"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "owner",
+                              "admin",
+                              "editor",
+                              "viewer",
+                              "billing"
+                            ]
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "userId",
+                          "role"
+                        ]
+                      }
+                    },
+                    "invitations": {
+                      "type": "array"
+                    },
+                    "you": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "owner",
+                            "admin",
+                            "editor",
+                            "viewer",
+                            "billing"
+                          ]
+                        }
+                      },
+                      "required": []
+                    }
+                  },
+                  "required": [
+                    "members",
+                    "invitations",
+                    "you"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -2043,7 +2968,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/team/members/{userId}": {
@@ -2110,6 +3039,21 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -2120,7 +3064,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       },
       "delete": {
         "summary": "Mitglied entfernen oder selbst austreten (Inhaber nie)",
@@ -2161,6 +3109,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -2171,7 +3131,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/team/invitations": {
@@ -2234,6 +3198,18 @@
           "201": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -2244,7 +3220,14 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/team/invitations/{id}": {
@@ -2287,6 +3270,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -2297,7 +3292,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/me/invitations/accept": {
@@ -2337,6 +3336,15 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -2347,7 +3355,10 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "authenticated"
+        ]
       }
     },
     "/dev/outbox": {
@@ -2380,7 +3391,8 @@
               }
             }
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/dev/operator/confirm-subscription": {
@@ -2414,6 +3426,18 @@
           "200": {
             "description": "Erfolg"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Fehler",
             "content": {
@@ -2424,7 +3448,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/account/deletion": {
@@ -2445,8 +3473,25 @@
         "responses": {
           "200": {
             "description": "Status"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ]
       },
       "post": {
         "summary": "Löschung des Mandanten beantragen (14 Tage Karenz)",
@@ -2483,8 +3528,28 @@
         "responses": {
           "200": {
             "description": "Beantragt"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ]
       },
       "delete": {
         "summary": "Löschantrag widerrufen",
@@ -2503,8 +3568,25 @@
         "responses": {
           "200": {
             "description": "Widerrufen"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ]
       }
     },
     "/billing/invoices": {
@@ -2524,9 +3606,46 @@
         ],
         "responses": {
           "200": {
-            "description": "Liste"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invoices": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Invoice"
+                      }
+                    }
+                  },
+                  "required": [
+                    "invoices"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ]
       }
     },
     "/webhooks/payments": {
@@ -2546,8 +3665,12 @@
           },
           "422": {
             "description": "Ereignis ungültig"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/botcheck": {
@@ -2561,8 +3684,12 @@
         "responses": {
           "200": {
             "description": "Token"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/assistants/{id}/onboarding": {
@@ -2589,13 +3716,54 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
-            "description": "Status"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ProvisioningJob"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/assistants/{id}/onboarding/submit": {
@@ -2622,16 +3790,44 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "Zustand nicht passend"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/onboarding/test": {
@@ -2658,16 +3854,39 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "Zustand nicht passend"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
       }
     },
     "/assistants/{id}/onboarding/approve": {
@@ -2694,6 +3913,9 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "requestBody": {
@@ -2722,10 +3944,29 @@
           "200": {
             "description": "OK"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "Zustand nicht passend"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/onboarding/retry": {
@@ -2752,16 +3993,38 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "Zustand nicht passend"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/onboarding/cancel": {
@@ -2788,16 +4051,38 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "Zustand nicht passend"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/assistants/{id}/documents": {
@@ -2823,13 +4108,57 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
-            "description": "Liste"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Document"
+                      }
+                    },
+                    "limits": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "documents",
+                    "limits"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       },
       "post": {
         "summary": "Dokument hochladen (roher Body, ?name=Dateiname)",
@@ -2862,6 +4191,12 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "requestBody": {
@@ -2877,15 +4212,45 @@
         },
         "responses": {
           "201": {
-            "description": "Hochgeladen"
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "413": {
             "description": "Zu groß"
           },
           "422": {
             "description": "Typ/Inhalt ungültig"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
       }
     },
     "/assistants/{id}/documents/{docId}": {
@@ -2920,13 +4285,33 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
           "200": {
             "description": "Gelöscht"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
       }
     },
     "/onboarding/handover": {
@@ -2959,6 +4344,9 @@
           "201": {
             "description": "Token"
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "422": {
             "description": "Ungültig"
           },
@@ -2968,7 +4356,8 @@
           "503": {
             "description": "Notbremse: Gesamtobergrenze erreicht (Betreiberhinweis wird erzeugt)"
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/billing/usage": {
@@ -2989,8 +4378,27 @@
         "responses": {
           "200": {
             "description": "Nutzung"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ]
       }
     },
     "/dev/payments/scenario": {
@@ -3042,6 +4450,12 @@
           "200": {
             "description": "Szenario angewendet (SANDBOX)"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "Treiber nicht sandbox"
           },
@@ -3050,6 +4464,9 @@
           },
           "422": {
             "description": "Unbekanntes Szenario"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -3061,7 +4478,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "billing"
+        ]
       }
     },
     "/dev/payments/scenarios": {
@@ -3095,8 +4516,17 @@
           "200": {
             "description": "Liste (SANDBOX)"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "Treiber nicht sandbox"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Fehler",
@@ -3108,7 +4538,11 @@
               }
             }
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "billing"
+        ]
       }
     },
     "/webhooks/telephony": {
@@ -3134,8 +4568,12 @@
           },
           "422": {
             "description": "Unbekanntes oder unvollständiges Ereignis"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/webhooks/mail": {
@@ -3161,8 +4599,12 @@
           },
           "422": {
             "description": "Ereignis ungültig"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": []
       }
     },
     "/telephony/status": {
@@ -3198,8 +4640,21 @@
           },
           "401": {
             "description": "Nicht angemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/system/status": {
@@ -3235,8 +4690,21 @@
           },
           "401": {
             "description": "Nicht angemeldet"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
       }
     },
     "/dev/telephony/sandbox-mode": {
@@ -3270,13 +4738,26 @@
           "200": {
             "description": "Gesetzt (SANDBOX)"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "Kein Sandbox-/Testtreiber"
           },
           "422": {
             "description": "Unbekannter Modus"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/dev/telephony/simulate-call": {
@@ -3310,8 +4791,2049 @@
           "200": {
             "description": "Ablauf (SANDBOX)"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "Kein Sandbox-/Testtreiber"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/calls": {
+      "get": {
+        "summary": "Anrufliste des Mandanten (Cursor-Paginierung)",
+        "description": "Rollen: alle. Neueste zuerst; limit 1–100 (Standard 20); nextCursor = null → Ende. Filter: status (klingelt|aktiv|beendet|fehlgeschlagen|abgewiesen), callback (none|offen|erledigt|nicht_erreichbar). Ungültige Werte → 422. Nur Anrufe des eigenen Mandanten (Zeilensicherheit in der Datenbank).",
+        "tags": [
+          "calls"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "nextCursor der vorigen Seite (undurchsichtig)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "klingelt",
+                "aktiv",
+                "beendet",
+                "fehlgeschlagen",
+                "abgewiesen"
+              ]
+            }
+          },
+          {
+            "name": "callback",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "offen",
+                "erledigt",
+                "nicht_erreichbar"
+              ]
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calls": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Call"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "calls",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
+      }
+    },
+    "/calls/summary": {
+      "get": {
+        "summary": "Kennzahlen der Anrufe (echte Aggregate)",
+        "description": "Rollen: alle. days = 1–90 (Standard 30), sonst 422. Anzahl, Status-Verteilung, Gesamt- und Durchschnittsdauer sowie offene Rückrufe. Keine erfundenen Werte: ohne Anrufe sind alle Zahlen 0 (Durchschnitt null).",
+        "tags": [
+          "calls"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
+      }
+    },
+    "/calls/{id}": {
+      "get": {
+        "summary": "Einzelner Anruf",
+        "description": "Rollen: alle. Fremde oder unbekannte ID → 404.",
+        "tags": [
+          "calls"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ]
+      },
+      "patch": {
+        "summary": "Rückrufstatus ändern",
+        "description": "Rollen: owner, admin, editor. Einziges änderbares Feld: callbackStatus (Alias callback_status); jedes weitere Feld → 422. Wird im Audit-Protokoll vermerkt (anruf.rueckruf_status). Ungültiger Wert → 422.",
+        "tags": [
+          "calls"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "callbackStatus": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "offen",
+                      "erledigt",
+                      "nicht_erreichbar"
+                    ]
+                  }
+                },
+                "required": [
+                  "callbackStatus"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
+      }
+    },
+    "/calls/{id}/transcript": {
+      "get": {
+        "summary": "Transkript eines Anrufs (nur mit Freigabe)",
+        "description": "Rollen: owner, admin. 404 kein_transkript = es ist keines gespeichert (derzeit schreibt kein Pfad Transkripte); 403 transkript_nicht_freigegeben = die Mandantenkonfiguration sieht keine Aufzeichnung vor. Antwort mit Cache-Control: no-store; Rate-Limit 30/min je Nutzer.",
+        "tags": [
+          "calls"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "createdAt",
+                    "text"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "4XX": {
+            "description": "Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/meta": {
+      "get": {
+        "summary": "API-Metadaten (ohne Anmeldung): Version, Mindest-App-Version, Funktionsstand, Serverzeit",
+        "description": "Für native Clients vor dem Login: apiVersion, minClientVersion je Plattform (TELVO_MIN_CLIENT_VERSION_IOS/_ANDROID; leer = keine), capabilities, features (nur {id, level}: live | vorbereitet | simuliert | aus), Deprecations, Serverzeit (Uhrenabgleich). Policy: docs/api-clients.md.",
+        "tags": [
+          "platform"
+        ],
+        "security": [],
+        "x-roles": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/auth/device/login": {
+      "post": {
+        "summary": "Geräte-Anmeldung (native Clients): Zugriffs- + Refresh-Token",
+        "description": "E-Mail + Passwort (+ totp/recoveryCode bei aktiver MFA). Rollen mit MFA-Pflicht ohne eingerichtete MFA erhalten eine eingeschränkte Sitzung (mfaRestricted=true; nur /me, /me/mfa/*, Logout). Gleiche Rate-Limits und Sperren wie /auth/login. Kein Cookie, kein CSRF.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "x-roles": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceLoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceLoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "426": {
+            "$ref": "#/components/responses/UpgradeRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/auth/token/refresh": {
+      "post": {
+        "summary": "Refresh-Token rotieren",
+        "description": "Löst das Refresh-Token einmalig ein und liefert ein neues Paar. Wird ein bereits rotiertes Token erneut vorgelegt, wird die gesamte Geräte-Sitzung widerrufen (Audit + Sicherheits-Mail) – 401 refresh_ungueltig. Toleranzfenster 20 s: wiederholte Vorlage des gerade rotierten Tokens liefert ein neues Paar ohne Widerruf; danach gilt Wiederverwendung als Diebstahl (401 refresh_ungueltig, Sitzung widerrufen).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "x-roles": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/auth/device/logout": {
+      "post": {
+        "summary": "Aktuelles Gerät abmelden (Sitzung widerrufen, Push-Registrierung entfernen)",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "authenticated"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/auth/devices": {
+      "get": {
+        "summary": "Eigene Geräte- und Web-Sitzungen",
+        "description": "Ohne IP-Hash und Tokens; die aktuelle Sitzung ist mit current=true markiert.",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "authenticated"
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Device"
+                      }
+                    }
+                  },
+                  "required": [
+                    "devices"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/auth/devices/revoke-others": {
+      "post": {
+        "summary": "Alle anderen Sitzungen/Geräte abmelden",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "authenticated"
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "revoked": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "revoked"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/auth/devices/{id}": {
+      "delete": {
+        "summary": "Gerät/Sitzung abmelden",
+        "description": "Nur eigene Sitzungen; fremde oder unbekannte IDs → 404.",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "authenticated"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/devices/push-token": {
+      "put": {
+        "summary": "Push-Token der Geräte-Sitzung registrieren (nur Vorbereitung – es wird nichts versendet)",
+        "description": "Nur für Geräte-Sitzungen (sonst 409 kein_geraet). Das Token wird verschlüsselt gespeichert und mit Abmeldung/Widerruf gelöscht. Versand-Treiber „none“ (nicht konfiguriert). Ist das Token bereits einem anderen Konto zugeordnet, antwortet die API mit 409 push_token_vergeben (kein Übernehmen fremder Registrierungen).",
+        "tags": [
+          "platform"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "authenticated"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "apns",
+                      "fcm"
+                    ]
+                  },
+                  "token": {
+                    "type": "string"
+                  },
+                  "appVersion": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "platform",
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "delivery": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Push-Registrierung der Geräte-Sitzung entfernen",
+        "tags": [
+          "platform"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "authenticated"
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/sync/changes": {
+      "get": {
+        "summary": "Änderungsfeed des Mandanten (since-Cursor)",
+        "description": "Monotoner Cursor je Mandant (Dezimalstring, undurchsichtig behandeln). Ohne since: nur der aktuelle Cursor (Neustart: erst Cursor holen, dann Vollabgleich über die GET-Routen, dann ab diesem Cursor). since=0: von Beginn der Aufbewahrung (30 Tage, Platzhalter). Cursor vor der Aufbewahrungsgrenze → 410 cursor_zu_alt (Vollabgleich). Einträge nach Rolle gefiltert; keine Inhalte.",
+        "tags": [
+          "platform"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeFeed"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/notifications/events": {
+      "get": {
+        "summary": "Ereignisfeed (Push-Vorbereitung): verpasster_anruf, neue_zusammenfassung, systemmeldung, einrichtung_status, zahlung",
+        "description": "Neueste zuerst; zahlung nur für owner/admin/billing. Zustellstatus „offen“, solange kein Versand-Treiber konfiguriert ist (nur Struktur).",
+        "tags": [
+          "platform"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor",
+          "viewer",
+          "billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationEvent"
+                      }
+                    }
+                  },
+                  "required": [
+                    "events"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/assist/status": {
+      "get": {
+        "summary": "Telvo Assist: Verfügbarkeit, Limits, ggf. Kontingent (öffentlich; mit Sitzung zusätzlich portal)",
+        "description": "Vertrag: docs/telvo-assist.md. Ehrlicher Zustand (aktiv/simuliert/deaktiviert/nicht_konfiguriert/nicht_freigegeben); voice.available nur true, wenn der Sprachmodus freigeschaltet ist.",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {},
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/assist/public/messages": {
+      "post": {
+        "summary": "Öffentliche Frage an Telvo Assist (anonym, nur öffentliche Wissensbasis)",
+        "description": "Kein Mandantenbezug. Neue Unterhaltung liefert sessionToken (Besitznachweis). Botcheck/Honeypot wie Kontaktformular; Origin-Prüfung; Rate-Limit je IP und Tageskontingent je Netz. stream:true → text/event-stream.",
+        "tags": [
+          "assist"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Antwort (JSON) oder – bei stream:true – Server-Sent Events (Content-Type text/event-stream; Ereignisse siehe AssistStreamEvent).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistMessageResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistStreamEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/assist/messages": {
+      "post": {
+        "summary": "Frage im Portal (mandantenbezogen, kontextabhängig; kann Konfigurationsvorschläge erzeugen)",
+        "description": "Mandant/Rolle/Nutzer ausschließlich aus der Sitzung. Rollen: alle Mitglieder (Vorschläge nur owner/admin/editor). Wird nichts geändert: Vorschläge werden erst durch /assist/proposals/{id}/apply übernommen. stream:true → text/event-stream (start, delta, tool, proposal, done, error).",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Antwort (JSON) oder – bei stream:true – Server-Sent Events (Content-Type text/event-stream; Ereignisse siehe AssistStreamEvent).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistMessageResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistStreamEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/assist/conversations": {
+      "get": {
+        "summary": "Eigene Portal-Unterhaltungen (neueste zuerst)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssistConversation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/assist/conversations/{id}": {
+      "get": {
+        "summary": "Unterhaltung mit Nachrichten und Vorschlägen (nur Ersteller; öffentlich per X-Assist-Session)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {},
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Assist-Session",
+            "in": "header",
+            "required": false,
+            "description": "sessionToken einer öffentlichen Unterhaltung (nur für anonyme Zugriffe).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistConversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unterhaltung löschen (Nachrichten; offene Vorschläge werden verworfen)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {},
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Assist-Session",
+            "in": "header",
+            "required": false,
+            "description": "sessionToken einer öffentlichen Unterhaltung (nur für anonyme Zugriffe).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/assist/proposals/{id}/apply": {
+      "post": {
+        "summary": "Vorschlag nach ausdrücklicher Bestätigung in den ENTWURF übernehmen",
+        "description": "Rollen: owner, admin, editor; nur der Ersteller des Vorschlags. Body confirm:true und proposalId == Pfad-ID zwingend; bei kritischen Feldern zusätzlich confirmCritical:true. Frische: baseRev muss der aktuellen Entwurfsrevision entsprechen, sonst 409 veraltet. Nutzt die bestehende Entwurfsspeicherung (Revision +1, Audit assist.vorschlag_uebernommen). Veröffentlichen/Aktivieren/Tarif/Zahlung sind nicht möglich. Antwort enthält ETag der neuen Revision. Kritische Felder (Weiterleitung/Eskalationsziel/Rufnummer) übernehmen nur Inhaber/Administratoren (403 rolle_kritisch). Die Übernahme ist atomar: gleichzeitige Übernahmen desselben Vorschlags → genau eine 200, die übrigen 409 bereits_entschieden/veraltet.",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm",
+                  "proposalId"
+                ],
+                "properties": {
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "proposalId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "confirmCritical": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "proposal": {
+                      "$ref": "#/components/schemas/AssistProposal"
+                    },
+                    "draft": {
+                      "type": "object",
+                      "description": "Neuer Entwurf (rev, model, …)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/assist/proposals/{id}/dismiss": {
+      "post": {
+        "summary": "Vorschlag verwerfen (ändert nichts)",
+        "description": "Rollen: owner, admin, editor; nur der Ersteller.",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "proposal": {
+                      "$ref": "#/components/schemas/AssistProposal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/assist/usage": {
+      "get": {
+        "summary": "Eigene Assist-Nutzung heute (nur Inhaber; ohne Kosten)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "messagesToday": {
+                      "type": "integer"
+                    },
+                    "limitToday": {
+                      "type": "integer"
+                    },
+                    "remainingToday": {
+                      "type": "integer"
+                    },
+                    "userLimitToday": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/assist/voice/status": {
+      "get": {
+        "summary": "Verfügbarkeit des Sprachmodus (ehrlich: nicht live verifiziert)",
+        "tags": [
+          "assist"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "aktiv",
+                        "simuliert",
+                        "deaktiviert",
+                        "nicht_konfiguriert",
+                        "nicht_freigegeben"
+                      ]
+                    },
+                    "simulated": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "transport": {
+                      "type": "string"
+                    },
+                    "maxSeconds": {
+                      "type": "integer"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/assist/voice/public/session": {
+      "post": {
+        "summary": "Öffentliche Sprachsitzung starten: liefert ein kurzlebiges Client-Secret (kein Portalkontext, nur lesende Wissens-Tools)",
+        "tags": [
+          "assist"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bt": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistVoiceSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "description": "Provider-Fehler (anbieter_fehler)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "504": {
+            "description": "Provider-Zeitüberschreitung (anbieter_zeitueberschreitung)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assist/voice/session": {
+      "post": {
+        "summary": "Portal-Sprachsitzung starten (Mandant/Rolle aus der Sitzung; Bereich und assistantId nur als Hinweis, serverseitig geprüft)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "area": {
+                    "type": "string"
+                  },
+                  "assistantId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistVoiceSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/assist/voice/session/{id}/end": {
+      "post": {
+        "summary": "Sprachsitzung beenden: Dauer wird serverseitig gemessen und abgerechnet (idempotent)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Assist-Voice-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "öffentliche Sitzungen: controlToken; Portal: nicht nötig (Cookie/Bearer)"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ended": {
+                      "type": "boolean"
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "timeout",
+                        "error"
+                      ]
+                    },
+                    "seconds": {
+                      "type": "number"
+                    },
+                    "simulated": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/assist/voice/session/{id}/tools": {
+      "post": {
+        "summary": "Tool-Aufruf der Sprachsitzung (Allowlist/Schema/Berechtigung wie Text); Ergebnis ist nicht vertrauenswürdig (untrusted: true)",
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Assist-Voice-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "öffentliche Sitzungen: controlToken; Portal: nicht nötig (Cookie/Bearer)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "arguments": {
+                    "oneOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "callId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "output": {
+                      "type": "string",
+                      "description": "JSON-Text, nicht vertrauenswürdige Daten"
+                    },
+                    "untrusted": {
+                      "type": "boolean"
+                    },
+                    "proposal": {
+                      "$ref": "#/components/schemas/AssistProposal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -3322,22 +6844,32 @@
       "cookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "telvo_session"
+        "name": "telvo_session",
+        "description": "Browser-Sitzung (HttpOnly, SameSite=Lax); zustandsändernde Anfragen müssen eine erlaubte Origin tragen (CSRF)."
       },
       "bearer": {
         "type": "http",
-        "scheme": "bearer"
+        "scheme": "bearer",
+        "bearerFormat": "opaque (tvo_at_…)",
+        "description": "Zugriffs-Token aus /auth/device/login bzw. /auth/token/refresh (15 min). Bearer-Anfragen sind nicht CSRF-anfällig und brauchen keine Origin."
       }
     },
     "schemas": {
       "Error": {
         "type": "object",
+        "description": "Einheitliches Fehlerformat aller Routen. `error` ist der maschinenlesbare Code (Katalog: docs/api-clients.md), `message` ein deutscher Anzeigetext, `requestId` entspricht dem Header X-Request-Id, `fields` benennt fehlerhafte Eingabefelder (422), `details` enthält codespezifische Zusatzangaben (z. B. current bei 412, minVersion bei 426, fullSync bei 410).",
         "properties": {
           "error": {
             "type": "string"
           },
           "message": {
             "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
           },
           "details": {
             "type": "object"
@@ -3346,8 +6878,1826 @@
         "required": [
           "error",
           "message"
+        ],
+        "example": {
+          "error": "validierung",
+          "message": "Das Passwort erfüllt die Anforderungen nicht.",
+          "fields": {
+            "password": [
+              "zu_kurz"
+            ]
+          },
+          "details": {
+            "fields": {
+              "password": [
+                "zu_kurz"
+              ]
+            }
+          },
+          "requestId": "3f1c2a9e-5c1d-4d63-9a0e-0f6a7e1b2c3d"
+        }
+      },
+      "Call": {
+        "type": "object",
+        "description": "Anruf (Anrufhistorie). Keine Klartext-Rufnummer: callerDisplay ist „…123“ (letzte drei Ziffern), „unterdrückt“ oder „unbekannt“.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "eingehend",
+              "ausgehend"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "klingelt",
+              "aktiv",
+              "beendet",
+              "fehlgeschlagen",
+              "abgewiesen"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "durationSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Abgerechnete bzw. gemessene Dauer; null solange der Anruf läuft."
+          },
+          "callerDisplay": {
+            "type": "string",
+            "description": "Maskierte Anzeige, z. B. „…123“, „unterdrückt“ oder „unbekannt“ (ältere Anrufe)."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Zusammenfassung; derzeit wird keine erzeugt (immer null), das Feld ist vorbereitet."
+          },
+          "callbackStatus": {
+            "type": "string",
+            "enum": [
+              "none",
+              "offen",
+              "erledigt",
+              "nicht_erreichbar"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcriptAvailable": {
+            "type": "boolean",
+            "description": "true nur, wenn ein Transkript gespeichert ist. Derzeit schreibt kein Pfad Transkripte."
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "startedAt",
+          "callerDisplay",
+          "callbackStatus",
+          "transcriptAvailable"
         ]
+      },
+      "CallSummary": {
+        "type": "object",
+        "description": "Echte Aggregate der letzten days Tage; leere Menge = Nullen.",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "byStatus": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "totalDurationSeconds": {
+            "type": "integer"
+          },
+          "averageDurationSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "openCallbacks": {
+            "type": "integer",
+            "description": "Anrufe mit Rückrufstatus „offen“ (unabhängig vom Zeitraum)."
+          }
+        },
+        "required": [
+          "days",
+          "total",
+          "byStatus",
+          "totalDurationSeconds",
+          "openCallbacks"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "emailVerified",
+          "mfaEnabled"
+        ]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "editor",
+              "viewer",
+              "billing"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenantId",
+          "role"
+        ]
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "memberships": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            }
+          },
+          "mfaRestricted": {
+            "type": "boolean"
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "device"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "user",
+          "memberships",
+          "mfaRestricted",
+          "session"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "web",
+              "device"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userAgent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "current"
+        ]
+      },
+      "Device": {
+        "type": "object",
+        "description": "Eigene Web-/Geräte-Sitzung (ohne IP-Hash und ohne Tokens).",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "web",
+              "device"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "web",
+              "other"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "platform",
+          "current"
+        ]
+      },
+      "DeviceLoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "totp": {
+            "type": "string"
+          },
+          "recoveryCode": {
+            "type": "string"
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "platform": {
+                "type": "string",
+                "enum": [
+                  "ios",
+                  "android",
+                  "web",
+                  "other"
+                ]
+              },
+              "appVersion": {
+                "type": "string"
+              },
+              "deviceId": {
+                "type": "string",
+                "description": "Optionale stabile Gerätekennung; wird nur gehasht gespeichert."
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "TokenPair": {
+        "type": "object",
+        "description": "Kurzlebiges Zugriffs-Token (Bearer, Präfix tvo_at_, 15 Minuten) und rotierendes Refresh-Token (Präfix tvo_rt_, 30 Tage, einmal verwendbar).",
+        "properties": {
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "refreshExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "tokenType",
+          "accessToken",
+          "expiresAt",
+          "refreshToken",
+          "refreshExpiresAt",
+          "deviceId"
+        ],
+        "example": {
+          "tokenType": "Bearer",
+          "accessToken": "tvo_at_BEISPIEL",
+          "expiresAt": "2026-12-20T12:15:00.000Z",
+          "refreshToken": "tvo_rt_BEISPIEL",
+          "refreshExpiresAt": "2027-01-19T12:00:00.000Z",
+          "deviceId": "0b6a3f59-2f0b-4a7e-8d0c-6d5d7f1d9e11"
+        }
+      },
+      "DeviceLoginResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TokenPair"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "user": {
+                "$ref": "#/components/schemas/User"
+              },
+              "memberships": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Membership"
+                }
+              },
+              "mfaRestricted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "user",
+              "memberships",
+              "mfaRestricted"
+            ]
+          }
+        ]
+      },
+      "Assistant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "entwurf",
+              "bereit",
+              "aktivierung_angefragt",
+              "aktiv",
+              "pausiert"
+            ]
+          },
+          "activeVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "activeVersion"
+        ]
+      },
+      "AssistantConfig": {
+        "type": "object",
+        "description": "Konfigurationsversion. Entwurf: state=draft, rev = optimistischer Sperrwert (ETag/If-Match). Veröffentlicht: unveränderlich, version = Versionsnummer.",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "veroeffentlicht",
+              "abgeloest"
+            ]
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "object",
+            "description": "TelvoModel"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "version",
+          "state",
+          "rev",
+          "model"
+        ]
+      },
+      "AssistantDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Assistant"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "draft": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AssistantConfig"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "active": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AssistantConfig"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "draft",
+              "active"
+            ]
+          }
+        ]
+      },
+      "DraftResponse": {
+        "type": "object",
+        "properties": {
+          "assistantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/AssistantConfig"
+          }
+        },
+        "required": [
+          "assistantId",
+          "draft"
+        ]
+      },
+      "DraftSaved": {
+        "type": "object",
+        "properties": {
+          "assistantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/AssistantConfig"
+          },
+          "validation": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "Validierungsfehler des Entwurfs je Feld (leer = vollständig); bricht das Speichern nie ab."
+          }
+        },
+        "required": [
+          "assistantId",
+          "draft",
+          "validation"
+        ]
+      },
+      "PhoneRoute": {
+        "type": "object",
+        "description": "Rufnummern-Zuordnung eines Mandanten. Es gibt (noch) keinen eigenen Endpunkt; der Änderungsfeed nennt Änderungen unter dem Typ phone_route (ohne Inhalte/Rufnummern). Zustand der Telefonie: GET /telephony/status.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "aktiv",
+              "pausiert"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "priceConfirmed": {
+            "type": "boolean"
+          },
+          "monthlyCents": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "setupCents": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "setupFrom": {
+            "type": "boolean"
+          },
+          "includedMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "features": {
+            "type": "array"
+          },
+          "selectable": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "selectable"
+        ]
+      },
+      "Subscription": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "planVersion": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ausgewaehlt",
+              "aktiv",
+              "zahlungsproblem",
+              "gekuendigt",
+              "beendet"
+            ]
+          },
+          "paymentState": {
+            "type": "string"
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "periodStart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "periodEnd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cancelRequestedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "pendingPlanId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "planId",
+          "status"
+        ]
+      },
+      "Invoice": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "number",
+          "amountCents",
+          "currency",
+          "status"
+        ]
+      },
+      "ProvisioningJob": {
+        "type": "object",
+        "description": "Einrichtungsauftrag (Zustandsautomat submitted → … → awaiting_approval → activating → active; failed/blocked/canceled). simulated=true: Sandbox, keine echte Schaltung.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assistantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "configVersion": {
+            "type": "integer"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "telephony": {
+            "type": "object"
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tests": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "assistantId",
+          "stage"
+        ]
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "ext": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "textChars": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "status"
+        ]
+      },
+      "AuditEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "actor": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "actor",
+          "action",
+          "at"
+        ]
+      },
+      "Change": {
+        "type": "object",
+        "description": "Ein Eintrag des Änderungsfeeds: nur Typ, ID, Revision, Zeit und Operation – nie Inhalte. Typen: assistant, assistant_draft (rev = Entwurfs-Revision), assistant_published (rev = Version), phone_route, subscription (nur owner/admin/billing), provisioning_job, call, member (nur owner/admin; id = Benutzer-ID).",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "assistant",
+              "assistant_draft",
+              "assistant_published",
+              "phone_route",
+              "subscription",
+              "provisioning_job",
+              "call",
+              "member"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rev": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "delete"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "rev",
+          "at",
+          "op"
+        ],
+        "example": {
+          "type": "assistant_draft",
+          "id": "0b6a3f59-2f0b-4a7e-8d0c-6d5d7f1d9e11",
+          "rev": 4,
+          "at": "2026-12-20T12:00:00.000Z",
+          "op": "update"
+        }
+      },
+      "ChangeFeed": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cursor",
+          "changes",
+          "hasMore"
+        ],
+        "example": {
+          "cursor": "42",
+          "changes": [],
+          "hasMore": false
+        }
+      },
+      "NotificationEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "verpasster_anruf",
+              "neue_zusammenfassung",
+              "systemmeldung",
+              "einrichtung_status",
+              "zahlung"
+            ]
+          },
+          "refType": {
+            "type": "string"
+          },
+          "refId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "offen",
+              "zugestellt",
+              "fehlgeschlagen",
+              "verworfen"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "refType",
+          "status",
+          "createdAt"
+        ]
+      },
+      "Meta": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": "string"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minClientVersion": {
+            "type": "object",
+            "properties": {
+              "ios": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "android": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": []
+          },
+          "auth": {
+            "type": "object"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "level"
+              ]
+            }
+          },
+          "deprecations": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "apiVersion",
+          "serverTime",
+          "minClientVersion",
+          "capabilities",
+          "features"
+        ],
+        "example": {
+          "apiVersion": "1",
+          "serverTime": "2026-12-20T12:00:00.000Z",
+          "minClientVersion": {
+            "ios": null,
+            "android": null
+          },
+          "capabilities": [
+            "device_sessions",
+            "etag",
+            "sync_changes",
+            "idempotency_key",
+            "push_registration"
+          ],
+          "features": [
+            {
+              "id": "push",
+              "level": "aus"
+            }
+          ],
+          "deprecations": []
+        }
+      },
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "AssistMessageRequest": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionToken": {
+            "type": "string",
+            "description": "Nur öffentlich: Besitznachweis der Unterhaltung."
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "wizard",
+              "unternehmen",
+              "leistungen",
+              "oeffnungszeiten",
+              "begruessung",
+              "gespraechsregeln",
+              "faqs",
+              "konfliktregeln",
+              "eskalation",
+              "rueckruf",
+              "weiterleitung",
+              "integrationen",
+              "dokumente",
+              "tarif",
+              "onboarding",
+              "dashboard",
+              "anrufe",
+              "team",
+              "allgemein"
+            ],
+            "description": "Nur Whitelist; Mandant/Rolle/Nutzer werden NIE aus dem Body übernommen. Öffentlich nur allgemein."
+          },
+          "assistantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Nur Portal; wird gegen den Mandanten geprüft (fremd → 404)."
+          },
+          "stream": {
+            "type": "boolean",
+            "description": "true = Server-Sent Events (text/event-stream)."
+          }
+        }
+      },
+      "AssistSource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistProposalOp": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "wert": {},
+          "alt": {},
+          "label": {
+            "type": "string"
+          },
+          "critical": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssistProposal": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "area",
+          "ops",
+          "baseRev"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "vorgeschlagen",
+              "bestaetigt_uebernommen",
+              "verworfen",
+              "abgelaufen"
+            ]
+          },
+          "area": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "baseRev": {
+            "type": "integer",
+            "description": "Entwurfsrevision, auf die der Vorschlag aufbaut (0 = noch kein Entwurf)."
+          },
+          "requiresCriticalConfirm": {
+            "type": "boolean"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistProposalOp"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssistMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistSource"
+            }
+          },
+          "followUps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknown": {
+            "type": "boolean"
+          },
+          "supportHint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AssistQuota": {
+        "type": "object",
+        "properties": {
+          "remainingToday": {
+            "type": "integer"
+          },
+          "limitToday": {
+            "type": "integer"
+          }
+        }
+      },
+      "AssistMessageResponse": {
+        "type": "object",
+        "required": [
+          "conversationId",
+          "message"
+        ],
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionToken": {
+            "type": "string",
+            "description": "Nur bei neuer öffentlicher Unterhaltung."
+          },
+          "message": {
+            "$ref": "#/components/schemas/AssistMessage"
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistProposal"
+            }
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/AssistQuota"
+          }
+        }
+      },
+      "AssistStreamEvent": {
+        "type": "object",
+        "description": "SSE-Ereignisse (event: <name>, data: JSON): start {conversationId, sessionToken?, simulated}; delta {text}; tool {name, status}; proposal (AssistProposal); done {message, proposals, quota, simulated}; error {error, message, retryAfterSec?}. Fehler vor Beginn des Streams kommen als normale JSON-Fehlerantwort.",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "start",
+              "delta",
+              "tool",
+              "proposal",
+              "done",
+              "error"
+            ]
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "AssistConversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "public",
+              "portal"
+            ]
+          },
+          "area": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistMessage"
+            }
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistProposal"
+            }
+          }
+        }
+      },
+      "AssistStatus": {
+        "type": "object",
+        "required": [
+          "available",
+          "state"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "aktiv",
+              "simuliert",
+              "deaktiviert",
+              "nicht_konfiguriert",
+              "nicht_freigegeben"
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "streaming": {
+            "type": "boolean"
+          },
+          "voice": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "public": {
+            "type": "object"
+          },
+          "portal": {
+            "type": "object",
+            "description": "Nur mit Sitzung: Kontingent, Rolle, canPropose."
+          }
+        }
+      },
+      "AssistVoiceSession": {
+        "type": "object",
+        "required": [
+          "sessionId",
+          "clientSecret",
+          "maxSeconds"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "fake"
+            ]
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "webrtc"
+            ]
+          },
+          "simulated": {
+            "type": "boolean",
+            "description": "true = kein echtes Audio (Fake-Treiber oder lokaler Testserver)"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "immer false: Vertrag zu OpenAI ist nicht live verifiziert"
+          },
+          "model": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "description": "kurzlebiges Client-Secret (nie der API-Schlüssel); nur für den SDP-Austausch"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "connect": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "dataChannel": {
+                "type": "string"
+              }
+            }
+          },
+          "maxSeconds": {
+            "type": "integer"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "area": {
+            "type": "string"
+          },
+          "controlToken": {
+            "type": "string",
+            "description": "nur öffentlich: Besitznachweis für end/tools (Header X-Assist-Voice-Token)"
+          },
+          "quota": {
+            "type": "object",
+            "properties": {
+              "remainingToday": {
+                "type": "integer"
+              },
+              "limitToday": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "TenantId": {
+        "name": "X-Tenant-Id",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft. Der Mandant wird nie aus dem Body bestimmt."
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,64}$"
+        },
+        "description": "Optional (empfohlen für mobile Netze): Wiederholung mit gleichem Schlüssel und gleichem Inhalt liefert die gespeicherte Antwort (Header Idempotent-Replay: true), anderer Inhalt → 422 idempotency_key_konflikt, laufende Erstanfrage → 409 idempotency_laeuft. Gültigkeit 24 h."
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Revision des geladenen Entwurfs (ETag der letzten Antwort, z. B. \"3\"). Pflicht, wenn ein Entwurf existiert (428 ohne); veraltet → 412 mit aktuellem Stand."
+      },
+      "IfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "ETag der zuletzt geladenen Fassung; unverändert → 304 ohne Körper."
+      },
+      "RequestId": {
+        "name": "X-Request-Id",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{8,64}$"
+        },
+        "description": "Optionale Korrelations-ID; wird sonst vom Server erzeugt und in jeder Antwort (Header und Fehlerkörper) zurückgegeben."
+      },
+      "ClientHeader": {
+        "name": "X-Telvo-Client",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^(ios|android|web|other)/\\d+(\\.\\d+){0,3}"
+        },
+        "description": "App-Kennung \"<plattform>/<version>\"; unter der konfigurierten Mindestversion → 426 client_veraltet."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "400 – ungültige Anfrage (json, if_match, idempotency_key, botcheck, token_ungueltig)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "401 – nicht angemeldet bzw. Sitzung/Token ungültig (nicht_angemeldet, refresh_ungueltig, anmeldung_fehlgeschlagen, mfa_erforderlich)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "403 – Rolle fehlt (rolle), kein Zugriff auf den Mandanten (kein_zugriff), Origin (origin), MFA-Einrichtung nötig (mfa_einrichtung_erforderlich)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "404 – nicht gefunden (nicht_gefunden); auch für fremde Ressourcen",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "409 – Zustandskonflikt (zustand, konflikt, idempotency_laeuft, kein_mandant, …)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Gone": {
+        "description": "410 – cursor_zu_alt: Vollabgleich nötig (details.fullSync)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "PreconditionFailed": {
+        "description": "412 – If-Match veraltet (konflikt); details.current enthält den aktuellen Stand, Header ETag die aktuelle Revision",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "422 – Validierung (validierung, idempotency_key_konflikt); fields nennt die Felder",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "428 – If-Match fehlt (if_match_fehlt)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UpgradeRequired": {
+        "description": "426 – App-Version zu alt (client_veraltet); details.minVersion",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "429 – Rate-Limit (zu_viele_anfragen); Header Retry-After in Sekunden",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "503 – ausgelastet; Header Retry-After",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "platform",
+      "description": "Plattformfunktionen für native Clients"
+    },
+    {
+      "name": "assist",
+      "description": "Telvo Assist: KI-gestützter Produkt- und Einrichtungsassistent (Text; Sprache vorbereitet). Vertrag: docs/telvo-assist.md"
+    }
+  ]
 }

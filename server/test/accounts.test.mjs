@@ -97,10 +97,10 @@ test('Login: Fehlermeldung einheitlich, Sperre nach 5 Fehlversuchen, E-Mail-Best
   const c = client();
   const unknown = await c.post('/auth/login', { email: 'nobody@example.test', password: PW });
   const wrong = await c.post('/auth/login', { email: 'lock@example.test', password: 'falsch-falsch-1' });
-  assert.equal(unknown.status, 401); assert.deepEqual(unknown.body, wrong.body, 'keine Benutzer-Erkennung');
+  assert.equal(unknown.status, 401); assert.deepEqual({ ...unknown.body, requestId: undefined }, { ...wrong.body, requestId: undefined }, 'keine Benutzer-Erkennung');   // requestId ist je Anfrage verschieden
   for (let i = 0; i < 4; i++) await c.post('/auth/login', { email: 'lock@example.test', password: 'falsch-falsch-1' });
   const locked = await c.post('/auth/login', { email: 'lock@example.test', password: PW });
-  assert.equal(locked.status, 401); assert.deepEqual(locked.body, unknown.body, 'Sperre ist von falschem Passwort nicht unterscheidbar');
+  assert.equal(locked.status, 401); assert.deepEqual({ ...locked.body, requestId: undefined }, { ...unknown.body, requestId: undefined }, 'Sperre ist von falschem Passwort nicht unterscheidbar');
   assert.ok((await mails('lock@example.test')).some((m) => m.template === 'login_locked'));
 });
 

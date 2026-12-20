@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { totpAt } from '../server/core/security.mjs';
 import { contrastFn } from './qa-contrast-fn.mjs';
+import cp from 'node:child_process';
+/* Optional: lokale Dev-Datenbank für synthetische Anrufe. QA_PSQL = Befehl|Argumente|…|-c (SQL wird angehängt), z. B. wsl|--|psql|-h|/tmp/telvo-pgtest|-p|5499|-U|postgres|-d|telvo_dev_calls|-At|-c. Ohne Variable: nur Leerzustände werden geprüft. */
+const psql = (sql) => { const pre = process.env.QA_PSQL; if (!pre) return null; const [c, ...a] = pre.split('|'); return cp.execFileSync(c, [...a, sql], { encoding: 'utf8' }); };
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', PORT = Number(process.env.CDP_PORT) || 9355;
 const BASE = process.env.PORTAL_BASE || 'http://localhost:4173/portal/', API = process.env.API_BASE || 'http://localhost:8787/api/v1';
 const SHOTS = (process.env.SHOTS || 'artifacts/qa/telvo/portal-regression/'); mkdirSync(SHOTS, { recursive: true });
@@ -104,7 +107,8 @@ async function flow(vw, vh, idx) {
   ok(await wait(`location.hash === '#/'`) && await has('Einrichtung Ihres Assistenten'), `[${vw}] Weiter → Übersicht`);
   ok(!(await ev(`JSON.stringify([localStorage, sessionStorage])`)).includes(codes[0]), `[${vw}] Recovery-Codes nicht im Web-Storage`);
   await has('Einrichtung'); await sleep(500);
-  ok(await has('Nächster Schritt') && await has('Schritten erledigt') && await has('Die Anrufübersicht ist noch nicht verfügbar'), `[${vw}] Übersicht: Einrichtungsstand, nächster Schritt + ehrlicher Hinweis`);   // Runde 4: Checkliste liegt jetzt unter „Einrichtung“
+  ok(await has('Offene Konfigurationsschritte') && await has('Schritten erledigt') && await has('Noch keine Anrufe. Sobald Ihr Assistent Anrufe annimmt'), `[${vw}] Übersicht: Einrichtungsstand, offene Schritte + ehrlicher Leerzustand für Anrufe (keine erfundenen Zahlen)`);
+  ok(!/\b\d+\s*Anrufe\b/.test(await txt()) && await has('Assistent einstellen'), `[${vw}] Übersicht: keine Anrufzahlen ohne Anrufe, Zugang zu Einstellungen`);   // Runde 4: Checkliste liegt jetzt unter „Einrichtung“
   await audit(vw, 'Übersicht'); await shot(`${vw}-dash`);
   const nav = await ev(`[...document.querySelectorAll('nav[aria-label="Hauptnavigation"]')].filter(__q.vis).length`); ok(nav === 1, `[${vw}] Genau eine sichtbare Hauptnavigation (${vw < 900 ? 'Tab-Leiste' : 'Seitenleiste'})`);
   await go('#/assistant'); await has('Name des Assistenten'); await sleep(600);
@@ -149,6 +153,28 @@ async function flow(vw, vh, idx) {
   await click('Textvorschau laden'); await sleep(900); const bubs = await ev(`document.querySelectorAll('.chat .bub').length`); ok(bubs >= 3, `[${vw}] Textvorschau (/preview) zeigt Gespräch`, `${bubs} Beiträge`);
   ok((await txt()).includes('keine KI und keine Sprachausgabe'), `[${vw}] Vorschau ehrlich als Simulation gekennzeichnet`);
   await audit(vw, 'Assistent (voll)');
+  /* Konfigurationsmodell v4: neue Abschnitte, Anker, Autosave/If-Match, Validierung */
+  ok(await ev(`['name','unternehmen','leistungen','verhalten','verabschiedung','konflikt','rueckruf','ablaeufe','eskalation','rufnummer','begruessung','aufgaben','regeln','ton','faqs'].every((k) => !!document.getElementById('sec-' + k))`), `[${vw}] Editor v4: Anker sec-<Schlüssel> für Assist-Kontext vorhanden`);
+  ok(await ev(`['Verabschiedung','Konfliktregeln','Rückrufregeln','Abläufe'].every((t) => [...document.querySelectorAll('.subnav .chip')].some((c) => c.textContent === t))`), `[${vw}] Editor v4: Abschnitte in der Navigation`);
+  await fill('Verabschiedung', 'Vielen Dank für Ihren Anruf und einen schönen Tag!');
+  await click('Konfliktregel hinzufügen'); await fill('Situation 1', 'Anrufer ist verärgert'); await click('Entwurf speichern'); await sleep(900);
+  ok((await txt()).includes('Konfliktregel 1: Bitte beschreiben Sie die Reaktion') && await ev(`__q.L('Reaktion 1').getAttribute('aria-invalid') === 'true'`), `[${vw}] Editor v4: Validierung am Feld „Reaktion 1“`);
+  await fill('Reaktion 1', 'Ruhig bleiben, Verständnis zeigen und einen Rückruf anbieten.');
+  await click('Ablauf hinzufügen'); await fill('Name des Ablaufs 1', 'Terminanfrage'); await fill('Schritt 1 von Ablauf 1', 'Namen erfragen'); await click('Schritt hinzufügen'); await fill('Schritt 2 von Ablauf 1', 'Wunschtermin erfragen');
+  await fill('Rückrufverhalten', 'immer'); await fill('Rückruffenster', 'werktags 9 bis 12 Uhr');
+  const revPre = await ev(`/Revision (\\d+)/.exec(document.querySelector('.actionbar__st').textContent)?.[1] ?? '0'`);
+  await click('Entwurf speichern'); await sleep(900);
+  const rev3 = await ev(`/Revision (\\d+)/.exec(document.querySelector('.actionbar__st').textContent)[1]`); ok(Number(rev3) > Number(revPre), `[${vw}] Editor v4: Speichern mit If-Match-Revision`, `${revPre} → ${rev3}`);
+  const d4 = await ev(`(async () => { const a = await (await fetch('${API}/assistants', { credentials: 'include' })).json(); const g = await (await fetch('${API}/assistants/' + a.assistants[0].id, { credentials: 'include' })).json(); return g.draft.model; })()`);
+  ok(d4.schemaVersion === 4 && d4.verhalten.verabschiedung.startsWith('Vielen Dank') && d4.verhalten.regeln.konflikt.length === 1 && d4.verhalten.regeln.rueckruf.modus === 'immer' && d4.verhalten.regeln.ablaeufe[0].schritte.length === 2, `[${vw}] Editor v4: Felder serverseitig gespeichert (Schema 4)`, JSON.stringify([d4.schemaVersion, d4.verhalten.verabschiedung, d4.verhalten.regeln]).slice(0, 400));
+  await ev(`location.reload()`); await sleep(1200); await has('Name des Assistenten'); await sleep(500);
+  ok(await ev(`__q.L('Situation 1').value === 'Anrufer ist verärgert' && __q.L('Schritt 2 von Ablauf 1').value === 'Wunschtermin erfragen' && __q.L('Rückrufverhalten').value === 'immer'`), `[${vw}] Editor v4: Werte nach Neuladen vorhanden`);
+  await go('#/assistant?abschnitt=konflikt'); await sleep(800); ok(await ev(`(() => { const r = document.getElementById('sec-konflikt').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight; })()`), `[${vw}] Editor v4: Deep-Link ?abschnitt=konflikt scrollt zum Abschnitt`);
+  ok(await ev(`(() => { const ab = document.querySelector('.actionbar'); const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--action-h')); return Math.abs(h - ab.offsetHeight) <= 1 && h > 0; })()`), `[${vw}] Editor: --action-h entspricht der Höhe der Aktionsleiste`);
+  await click('Konfliktregel hinzufügen'); await click('Entfernen', '.rules'); await sleep(200);
+  ok(await ev(`document.querySelectorAll('#sec-konflikt .rule').length === 1`), `[${vw}] Editor v4: Eintrag hinzufügen/entfernen`);
+  await audit(vw, 'Assistent (v4)'); await shot(`${vw}-assistant-v4`);
+  await click('Entwurf speichern'); await sleep(700);
   await go('#/plan'); await has('Business'); await sleep(500);
   ok(await has('Zahlungsabwicklung ist noch nicht aktiviert'), `[${vw}] Tarif: Banner „Zahlung nicht aktiviert“ (driver none)`);
   ok((await txt()).replace(/\u00a0/g,' ').includes('299 €') && (await txt()).replace(/\u00a0/g,' ').includes('999 €'), `[${vw}] Preise formatiert (Cent→€, „ab“ bei Setup)`);
@@ -161,7 +187,47 @@ async function flow(vw, vh, idx) {
   ok((await txt()).includes('Tarif gewählt') && (await txt()).includes('Die Aktivierung läuft vollständig über die Einrichtung') && await ev(`!!__q.B('Zur Einrichtung')`), `[${vw}] Aktivierung nur über die Einrichtung (Tarif noch offen, kein „Anfragen“-Button)`);   // Runde 4: alter Ablauf „Aktivierung bei Telvo anfragen“ entfiel
   ok(!(await txt()).includes('Assistent pausieren'), `[${vw}] Pause nur bei aktiv/pausiert sichtbar`);
   await audit(vw, 'Telefonie'); await shot(`${vw}-tel`);
-  await go('#/calls'); ok(await has('noch nicht verfügbar'), `[${vw}] Anrufe: Platzhalter ehrlich`); await audit(vw, 'Anrufe');
+  await go('#/calls'); ok(await has('Noch keine Anrufe') && await has('Kennzahlen der letzten 30 Tage') && await has('keine Anrufe'), `[${vw}] Anrufe: ehrlicher Leerzustand statt Platzhalter-/Beispieldaten`); await audit(vw, 'Anrufe (leer)');
+  const tenantId = await ev(`(async () => (await (await fetch('${API}/me', { credentials: 'include' })).json()).memberships[0].tenantId)()`);
+  if (psql) {
+    psql(`INSERT INTO calls (tenant_id, direction, status, caller_hash, caller_display, started_at, ended_at, billed_seconds, summary_text, callback_status)
+      SELECT '${tenantId}', 'eingehend', CASE WHEN i <= 20 THEN 'beendet' WHEN i <= 23 THEN 'fehlgeschlagen' ELSE 'abgewiesen' END, repeat('a', 64), CASE WHEN i % 4 = 0 THEN 'unterdrückt' ELSE '…' || lpad((i * 37 % 1000)::text, 3, '0') END,
+        now() - i * interval '3 hours', now() - i * interval '3 hours' + interval '90 seconds', CASE WHEN i <= 20 THEN 90 END,
+        CASE WHEN i = 1 THEN '<img src=x onerror="window.__xss=1">Test-Zusammenfassung' END, CASE WHEN i IN (2, 3) THEN 'offen' ELSE 'none' END FROM generate_series(1, 25) AS i`);
+    await go('#/calls'); await go('#/'); await sleep(400); await go('#/calls'); await has('Mehr laden', 8000);
+    ok(await ev(`document.querySelectorAll('tr[data-call]').length === 20`), `[${vw}] Anrufe: erste Seite 20 Einträge`);
+    ok((await txt()).includes('25') && await has('offene Rückrufe') && await has('1 Min. 30 Sek.'), `[${vw}] Anrufe: echte Kennzahlen (25 Anrufe, offene Rückrufe, Dauer)`);
+    ok(!/Rufnummer \+?\d{6,}|\+49|0151/.test(await txt()) && /Rufnummer …\d{3}/.test(await txt()) && (await txt()).includes('Nummer unterdrückt'), `[${vw}] Anrufe: nur maskierte Rufnummern (…123) bzw. „unterdrückt“`);
+    ok(await ev(`document.querySelector('.calls').getAttribute('role') === 'table' && !!document.querySelector('.calls tr[role=row] td[role=cell]')`), `[${vw}] Anrufe: Tabellensemantik auch als Karten`);
+    await audit(vw, 'Anrufe (Liste)'); await shot(`${vw}-calls`);
+    await click('Mehr laden'); await wait(`document.querySelectorAll('tr[data-call]').length === 25`); ok(await ev(`document.querySelectorAll('tr[data-call]').length === 25`) && !(await ev(`!!__q.B('Mehr laden')`)), `[${vw}] Anrufe: „Mehr laden“ lädt den Rest, Button verschwindet`);
+    await fill('Status', 'abgewiesen'); await wait(`document.querySelectorAll('tr[data-call]').length === 2`); ok(await ev(`document.querySelectorAll('tr[data-call]').length === 2`), `[${vw}] Anrufe: Statusfilter`);
+    await fill('Status', ''); await wait(`document.querySelectorAll('tr[data-call]').length === 20`);
+    await ev(`document.querySelector('tr[data-call] button').click()`); ok(await has('Anruf im Detail'), `[${vw}] Anrufe: Detaildialog`);
+    ok((await txt()).includes('<img src=x') && !(await ev(`!!document.querySelector('dialog img, .calls img')`)) && !(await ev(`window.__xss === 1`)), `[${vw}] Anrufe: Zusammenfassung als Text (kein HTML/XSS)`);
+    ok(await has('Kein Transkript vorhanden') && await has('1 Min. 30 Sek.'), `[${vw}] Anrufe: Detail mit Dauer und ehrlichem Transkript-Hinweis`);
+    await audit(vw, 'Anruf-Detail'); await shot(`${vw}-call-detail`);
+    await fill('Rückrufstatus', 'offen'); await click('Rückrufstatus speichern'); ok(await has('Rückrufstatus gespeichert'), `[${vw}] Anrufe: Rückrufstatus ändern`);
+    await click('Schließen', 'dialog'); await sleep(300);
+    ok(await ev(`!!document.querySelector('tr[data-call] .pill--blocked')`) && (await txt()).includes('Rückruf offen'), `[${vw}] Anrufe: Rückrufstatus in Liste sichtbar`);
+    const cbApi = await ev(`(async () => (await (await fetch('${API}/calls?callback=offen', { credentials: 'include' })).json()).calls.length)()`); ok(cbApi === 3, `[${vw}] Anrufe: Rückrufstatus serverseitig gespeichert`, `${cbApi}`);
+    await go('#/'); await has('Letzte Anrufe'); await sleep(500);
+    ok((await txt()).includes('Letzte 7 Tage') && await has('Alle Anrufe ansehen') && await ev(`document.querySelectorAll('#dash-calls ~ .vlist li').length === 5`), `[${vw}] Übersicht: echte Kennzahlen + 5 letzte Anrufe`);
+    await audit(vw, 'Übersicht (mit Anrufen)'); await shot(`${vw}-dash-calls`);
+  } else console.log('INFO QA_PSQL nicht gesetzt: Anrufliste mit Daten wird nicht geprüft');
+  /* Mobile Navigation: „Mehr“ (Telefonie, Anrufe, Team, Konto) in der Tableiste; Seitenleiste am Desktop */
+  await go('#/');
+  if (vw < 900) {
+    ok(await ev(`!!__q.B('Mehr') && [...document.querySelectorAll('.tabs a.tab')].length === 4`), `[${vw}] Tableiste: 4 Bereiche + „Mehr“`);
+    ok(await ev(`parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tab-h')) >= 0 || getComputedStyle(document.documentElement).getPropertyValue('--tab-h').includes('60px')`) && await ev(`getComputedStyle(document.documentElement).getPropertyValue('--action-h').trim() === '0px'`), `[${vw}] CSS-Variablen --tab-h/--action-h vorhanden`);
+    await click('Mehr'); ok(await ev(`!!document.querySelector('dialog.sheet[open]')`) && await has('Weitere Bereiche') && await ev(`['Telefonie','Anrufe','Konto','Abmelden'].every((t) => !!__q.B(t, document.querySelector('dialog.sheet')))`), `[${vw}] „Mehr“ öffnet Blatt mit Telefonie, Anrufe, Konto, Abmelden`);
+    ok(await ev(`[...document.querySelectorAll('dialog.sheet a, dialog.sheet button')].every((e) => e.getBoundingClientRect().height >= 44)`), `[${vw}] „Mehr“-Blatt: Touch-Ziele ≥44px`); await shot(`${vw}-more`);
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(300);
+    ok(await ev(`!document.querySelector('dialog.sheet')`), `[${vw}] „Mehr“-Blatt schließt mit Escape`);
+    await click('Mehr'); await click('Anrufe', 'dialog.sheet'); ok(await wait(`location.hash === '#/calls'`) && await ev(`!document.querySelector('dialog.sheet')`) && await ev(`document.querySelector('.tabs button.tab').getAttribute('aria-current') === 'page'`), `[${vw}] „Mehr“ → Anrufe erreichbar, „Mehr“ als aktuell markiert`);
+  } else {
+    ok(await ev(`!!__q.B('Anrufe') && !!__q.B('Telefonie') && !!__q.B('Konto')`), `[${vw}] Seitenleiste enthält Telefonie, Anrufe, Konto`);
+  }
   await go('#/plan'); await has('Vormerkung zurückziehen'); await click('Vormerkung zurückziehen'); ok(await has('Vormerkung zurückziehen?'), `[${vw}] Bestätigungsdialog Kündigen/Zurückziehen`); await click('Ja, kündigen', 'dialog'); await sleep(900);
   ok((await txt()).includes('Beendet'), `[${vw}] Vormerkung beendet`);
   await go('#/account'); await has('Aktive Sitzungen'); await sleep(900);

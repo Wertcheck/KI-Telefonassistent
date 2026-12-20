@@ -11,6 +11,8 @@ export class ApiError extends Error {
 }
 const PRIVILEGED = new Set(['owner', 'admin', 'billing']);
 const SESSION_ABSOLUTE_H = 24 * 14, SESSION_IDLE_H = 24;
+/** Geräte-Sitzungen (native Clients): kurzlebiges Zugriffs-Token, rotierendes Refresh-Token (docs/api-clients.md). */
+export const DEVICE = { accessMin: 15, refreshDays: 30, maxDays: 180, refreshGraceSec: 20, atPrefix: 'tvo_at_', rtPrefix: 'tvo_rt_', platforms: ['ios', 'android', 'web', 'other'] };
 export const TERMS_VERSION = '2026-1';
 
 export function createIdentity({ db, config, notify, audit, logger }) {
@@ -42,6 +44,23 @@ export function createIdentity({ db, config, notify, audit, logger }) {
     return { token, id: s.id, expiresAt: s.expires_at };
   }
 
+  /** Geräteangaben bereinigen (Anzeigename, Plattform, App-Version, optionale Gerätekennung → nur gehasht gespeichert). */
+  function cleanDevice(d = {}) {
+    const platform = DEVICE.platforms.includes(d.platform) ? d.platform : 'other';
+    const appVersion = typeof d.appVersion === 'string' && /^[0-9A-Za-z.+_-]{1,32}$/.test(d.appVersion) ? d.appVersion : null;
+    const name = cleanName(typeof d.name === 'string' ? d.name : '').slice(0, 80) || (platform === 'ios' ? 'iPhone/iPad' : platform === 'android' ? 'Android-Gerät' : 'Gerät');
+    const deviceHash = typeof d.deviceId === 'string' && d.deviceId.length >= 8 && d.deviceId.length <= 200 ? sha256(config.hashSecret + 'dev:' + d.deviceId).slice(0, 64) : null;
+    return { platform, appVersion, name, deviceHash };
+  }
+  async function createDeviceSession(user, { mfaOk, ip, ua, device }) {
+    const d = cleanDevice(device), at = DEVICE.atPrefix + randomToken(32), rt = DEVICE.rtPrefix + randomToken(32);
+    const s = await db.system(async (c) => (await c.query(
+      `INSERT INTO sessions (user_id, token_hash, kind, mfa_ok, expires_at, access_expires_at, refresh_hash, user_agent, ip_hash, device_name, platform, app_version, device_hash)
+       VALUES ($1,$2,'device',$3, now() + ($4 || ' days')::interval, now() + ($5 || ' minutes')::interval, $6, $7, $8, $9, $10, $11, $12) RETURNING id, expires_at, access_expires_at`,
+      [user.id, sha256(at), mfaOk, String(DEVICE.refreshDays), String(DEVICE.accessMin), sha256(rt), String(ua || '').slice(0, 200), ip ? sha256(config.hashSecret + ip).slice(0, 32) : null, d.name, d.platform, d.appVersion, d.deviceHash])).rows[0]);
+    return { token: at, refreshToken: rt, id: s.id, expiresAt: s.access_expires_at, refreshExpiresAt: s.expires_at, device: d };
+  }
+
   async function issueEmailToken(userId, purpose, hours) {
     const token = randomToken(32);
     await db.system((c) => c.query(`UPDATE email_tokens SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`, [userId, purpose]));   // ältere offene Token ungültig
@@ -52,8 +71,12 @@ export function createIdentity({ db, config, notify, audit, logger }) {
     return db.system(async (c) => (await c.query(
       `UPDATE email_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now() RETURNING user_id`, [sha256(String(token || '')), purpose])).rows[0]?.user_id || null);
   }
+  /** Widerruft Sitzungen und entfernt zugehörige Push-Registrierungen in einer Anweisung. Gibt die Anzahl zurück. */
   async function revokeSessions(userId, exceptId = null) {
-    await db.system((c) => c.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND ($2::uuid IS NULL OR id <> $2)`, [userId, exceptId]));
+    return db.system(async (c) => (await c.query(
+      `WITH r AS (UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND ($2::uuid IS NULL OR id <> $2) RETURNING id),
+            d AS (DELETE FROM device_push_tokens WHERE session_id IN (SELECT id FROM r))
+       SELECT count(*)::int AS n FROM r`, [userId, exceptId])).rows[0].n);
   }
 
   /** N1: Antwortzeit unabhängig davon, ob die Adresse bekannt ist (kein Mailversand-/Insert-Zeitunterschied): Mindestdauer je Aufruf. */
@@ -104,7 +127,7 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       return { ok: true };
     },
 
-    async login({ email, password, totp, recovery, ip, ua }) {
+    async login({ email, password, totp, recovery, ip, ua, device = null }) {
       email = normEmail(email);
       const u = await db.system(async (c) => (await c.query('SELECT * FROM users WHERE email = $1', [email])).rows[0]);
       const fail = () => new ApiError(401, 'anmeldung_fehlgeschlagen', 'E-Mail-Adresse oder Passwort stimmen nicht.');
@@ -132,8 +155,8 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       if (!mfaOk && !restricted) mfaOk = true;   // Rollen ohne MFA-Pflicht
       if (needsRehash(u.pw_hash)) { const nh = await hashPassword(password); await db.system((c) => c.query('UPDATE users SET pw_hash = $2 WHERE id = $1', [u.id, nh])); }
       await db.system((c) => c.query('UPDATE users SET failed_logins = 0, last_failed_at = NULL, locked_until = NULL, last_login_at = now() WHERE id = $1', [u.id]));
-      const s = await createSession(u, { mfaOk, ip, ua });
-      for (const m of ms) await audit.log({ tenantId: m.tenantId, actor: `user:${u.id}`, action: 'anmeldung', detail: { mfa: mfaOk } });
+      const s = device ? await createDeviceSession(u, { mfaOk, ip, ua, device }) : await createSession(u, { mfaOk, ip, ua });
+      for (const m of ms) await audit.log({ tenantId: m.tenantId, actor: `user:${u.id}`, action: device ? 'anmeldung.geraet' : 'anmeldung', detail: { mfa: mfaOk, ...(device ? { plattform: s.device.platform } : {}) } });
       return { session: s, user: userView(u), memberships: ms, mfaRestricted: restricted };
     },
 
@@ -142,18 +165,56 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       if (!token || typeof token !== 'string' || token.length > 200) return null;
       const row = await db.system(async (c) => (await c.query(
         `UPDATE sessions SET last_seen_at = CASE WHEN last_seen_at < now() - interval '1 minute' THEN now() ELSE last_seen_at END
-         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() AND last_seen_at > now() - ($2 || ' hours')::interval RETURNING id, user_id, mfa_ok, kind, expires_at`, [sha256(token), String(SESSION_IDLE_H)])).rows[0]);
+         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() AND (access_expires_at IS NULL OR access_expires_at > now()) AND last_seen_at > now() - ($2 || ' hours')::interval RETURNING id, user_id, mfa_ok, kind, expires_at`, [sha256(token), String(SESSION_IDLE_H)])).rows[0]);
       if (!row) return null;
       const u = await getUser(row.user_id); if (!u) return null;
       const ms = await memberships(u.id);
       return { session: { id: row.id, kind: row.kind, mfaOk: row.mfa_ok, expiresAt: row.expires_at }, user: userView(u), memberships: ms, mfaRestricted: !row.mfa_ok && mfaRequired(ms) };
     },
-    async logout(sessionId) { await db.system((c) => c.query('UPDATE sessions SET revoked_at = now() WHERE id = $1', [sessionId])); },
+    async logout(sessionId) { await db.system((c) => c.query('WITH r AS (UPDATE sessions SET revoked_at = now() WHERE id = $1 RETURNING id) DELETE FROM device_push_tokens WHERE session_id IN (SELECT id FROM r)', [sessionId])); },
     async listSessions(userId, currentId) {
       return db.system(async (c) => (await c.query(`SELECT id, kind, created_at, last_seen_at, user_agent FROM sessions WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY last_seen_at DESC`, [userId])).rows
         .map((r) => ({ id: r.id, kind: r.kind, createdAt: r.created_at, lastSeenAt: r.last_seen_at, userAgent: r.user_agent, current: r.id === currentId })));
     },
-    async revokeSession(userId, sessionId) { const ok = await db.system(async (c) => (await c.query('UPDATE sessions SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL', [sessionId, userId])).rowCount === 1); if (ok) await auditUser(userId, 'sitzung.beendet'); return ok; },
+    async revokeSession(userId, sessionId) {
+      const ok = await db.system(async (c) => (await c.query('WITH r AS (UPDATE sessions SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id), d AS (DELETE FROM device_push_tokens WHERE session_id IN (SELECT id FROM r)) SELECT count(*)::int AS n FROM r', [sessionId, userId])).rows[0].n === 1);
+      if (ok) await auditUser(userId, 'sitzung.beendet'); return ok;
+    },
+    /** Eigene Geräte-/Web-Sitzungen (ohne IP-Hash, ohne Tokens). */
+    async listDevices(userId, currentId) {
+      return db.system(async (c) => (await c.query(`SELECT id, kind, device_name, platform, app_version, created_at, last_seen_at, expires_at FROM sessions WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY last_seen_at DESC`, [userId])).rows
+        .map((r) => ({ id: r.id, kind: r.kind, name: r.device_name || (r.kind === 'web' ? 'Browser' : 'Gerät'), platform: r.platform || (r.kind === 'web' ? 'web' : 'other'), appVersion: r.app_version || null,
+          createdAt: r.created_at, lastSeenAt: r.last_seen_at, expiresAt: r.expires_at, current: r.id === currentId })));
+    },
+    async revokeOthers(userId, currentId) { const n = await revokeSessions(userId, currentId); if (n) await auditUser(userId, 'sitzung.alle_anderen_beendet', { anzahl: n }); return n; },
+
+    /** Refresh-Token einlösen und rotieren. Wiederverwendung eines bereits rotierten Tokens widerruft die Geräte-Sitzung (Diebstahlverdacht). */
+    async refresh(refreshToken, { ip } = {}) {
+      const bad = () => new ApiError(401, 'refresh_ungueltig', 'Das Refresh-Token ist ungültig oder abgelaufen. Bitte melden Sie sich erneut an.');
+      if (typeof refreshToken !== 'string' || !refreshToken.startsWith(DEVICE.rtPrefix) || refreshToken.length > 200) throw bad();
+      const old = sha256(refreshToken), at = DEVICE.atPrefix + randomToken(32), rt = DEVICE.rtPrefix + randomToken(32);
+      const row = await db.system(async (c) => (await c.query(
+        `UPDATE sessions SET token_hash = $2, refresh_hash = $3, refresh_used = (array_append(refresh_used, refresh_hash))[greatest(1, cardinality(refresh_used) + 1 - 19):],
+           refresh_prev = refresh_hash, refresh_rotated_at = now(), access_expires_at = now() + ($4 || ' minutes')::interval, expires_at = least(now() + ($5 || ' days')::interval, created_at + ($6 || ' days')::interval), last_seen_at = now(),
+           ip_hash = coalesce($7, ip_hash)
+         WHERE (refresh_hash = $1 OR (refresh_prev = $1 AND refresh_rotated_at > now() - ($8 || ' seconds')::interval))   -- Toleranzfenster: wiederholte Vorlage des GERADE rotierten Tokens (Antwort verloren/Parallelanfrage) ist kein Diebstahl; es entsteht ein neues Paar, ohne Widerruf
+           AND kind = 'device' AND revoked_at IS NULL AND expires_at > now() RETURNING id, user_id, access_expires_at, expires_at`,
+        [old, sha256(at), sha256(rt), String(DEVICE.accessMin), String(DEVICE.refreshDays), String(DEVICE.maxDays), ip ? sha256(config.hashSecret + ip).slice(0, 32) : null, String(DEVICE.refreshGraceSec)])).rows[0]);
+      if (!row) {
+        const reused = await db.system(async (c) => (await c.query(
+          `WITH r AS (UPDATE sessions SET revoked_at = now() WHERE $1 = ANY(refresh_used) AND revoked_at IS NULL RETURNING id, user_id), d AS (DELETE FROM device_push_tokens WHERE session_id IN (SELECT id FROM r)) SELECT id, user_id FROM r`, [old])).rows[0]);
+        if (reused) {
+          await auditUser(reused.user_id, 'sitzung.token_wiederverwendung', { sitzung: reused.id });
+          const u = await getUser(reused.user_id);
+          if (u) await notify.send({ template: 'device_session_revoked', to: u.email, userId: u.id }).catch(() => {});
+          logger?.warn?.('auth.refresh_reuse', { sessionId: reused.id });
+        }
+        throw bad();
+      }
+      const u = await getUser(row.user_id);
+      if (!u || (u.locked_until && new Date(u.locked_until) > new Date())) { await db.system((c) => c.query('UPDATE sessions SET revoked_at = now() WHERE id = $1', [row.id])); throw bad(); }
+      return { token: at, refreshToken: rt, expiresAt: row.access_expires_at, refreshExpiresAt: row.expires_at, sessionId: row.id };
+    },
 
     async forgotPassword(email) {
       email = normEmail(email);
@@ -213,12 +274,13 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       for (const m of await memberships(userId)) await audit.log({ tenantId: m.tenantId, actor: `user:${userId}`, action: 'mfa.aktiviert' });
       return { recoveryCodes: codes };    // werden genau einmal angezeigt
     },
-    async mfaDisable(userId, password, code) {
+    async mfaDisable(userId, password, code, currentSessionId = null) {
       const u = await getUser(userId), ms = await memberships(userId);
       if (mfaRequired(ms)) throw new ApiError(403, 'mfa_pflicht', 'Für Ihre Rolle ist die Zwei-Faktor-Anmeldung verpflichtend und kann nicht deaktiviert werden.');
       if (!(await verifyPassword(String(password || ''), u.pw_hash))) throw new ApiError(403, 'passwort_falsch', 'Das Passwort stimmt nicht.');
       if (u.totp_enabled_at && verifyTotp(decrypt(u.totp_secret_enc, key), code) === null) throw new ApiError(422, 'code_falsch', 'Der Code stimmt nicht.');
       await db.system((c) => c.query('UPDATE users SET totp_enabled_at = NULL, totp_secret_enc = NULL, recovery_hashes = \'{}\' WHERE id = $1', [userId]));
+      if (currentSessionId) { const n = await revokeSessions(userId, currentSessionId); if (n) await auditUser(userId, 'sitzung.alle_anderen_beendet', { anzahl: n, grund: 'mfa_deaktiviert' }); }   // andere (ggf. gestohlene) Sitzungen verlieren mit dem zweiten Faktor ihre Gültigkeit
       await auditUser(userId, 'mfa.deaktiviert');
       await notify.send({ template: 'mfa_disabled', to: u.email, userId });
       return { ok: true };

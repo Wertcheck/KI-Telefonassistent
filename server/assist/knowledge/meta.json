@@ -1,0 +1,26 @@
+{
+  "version": "2026-12-20.1",
+  "beschreibung": "Wissensbasis von Telvo Assist. Jeder Eintrag trägt Quelle und Status. Pflege: docs/telvo-assist.md (Abschnitt Wissensbasis-Pflege).",
+  "support": {
+    "text": "Bitte wenden Sie sich an den Telvo-Support (Kontaktformular auf der Website bzw. Support-Bereich im Portal). Die endgültigen Support-Kontaktdaten und Servicezeiten sind noch nicht festgelegt (Platzhalter).",
+    "platzhalter": true
+  },
+  "synonyme": {
+    "kostet": "preis", "kosten": "preis", "preise": "preis", "gebuehr": "preis", "gebuehren": "preis", "euro": "preis", "bezahlen": "preis", "teuer": "preis", "guenstig": "preis",
+    "abo": "tarif", "vertrag": "tarif", "paket": "tarif", "tarife": "tarif", "kuendigen": "kuendigung",
+    "anruf": "telefon", "anrufe": "telefon", "telefonat": "telefon", "anrufer": "telefon", "telefonieren": "telefon", "telefonnummer": "rufnummer", "nummer": "rufnummer",
+    "aerztin": "praxis", "arzt": "praxis", "physiotherapie": "praxis", "physio": "praxis", "zahnarzt": "praxis", "patient": "praxis", "patienten": "praxis",
+    "handwerker": "handwerk", "installateur": "handwerk", "elektriker": "handwerk", "anwalt": "kanzlei", "anwaelte": "kanzlei", "rechtsanwalt": "kanzlei", "makler": "immobilien", "shop": "onlineshop", "webshop": "onlineshop",
+    "beschwerde": "konflikt", "beschwerden": "konflikt", "streit": "konflikt", "aerger": "konflikt", "reklamation": "konflikt", "unzufrieden": "konflikt", "wuetend": "konflikt", "konflikte": "konflikt", "konfliktregeln": "konflikt",
+    "weiterverbinden": "weiterleitung", "verbinden": "weiterleitung", "umleitung": "weiterleitung", "rufumleitung": "weiterleitung", "weiterleiten": "weiterleitung", "durchstellen": "weiterleitung",
+    "eskalieren": "eskalation", "eskalationsregeln": "eskalation", "notfall": "eskalation",
+    "begruessen": "begruessung", "willkommen": "begruessung", "ansage": "begruessung",
+    "ki": "kuenstlich", "roboter": "kuenstlich", "bot": "kuenstlich",
+    "datenschutz": "datenschutz", "dsgvo": "datenschutz", "aufzeichnen": "aufzeichnung", "mitschnitt": "aufzeichnung", "aufnahme": "aufzeichnung",
+    "hochladen": "dokument", "upload": "dokument", "datei": "dokument", "dateien": "dokument", "pdf": "dokument", "word": "dokument",
+    "registrieren": "konto", "registrierung": "konto", "anmelden": "konto", "login": "konto", "passwort": "konto",
+    "starten": "einrichtung", "einrichten": "einrichtung", "onboarding": "einrichtung", "ersteinrichtung": "einrichtung", "einrichtungsassistent": "einrichtung",
+    "veroeffentlichen": "veroeffentlichung", "publizieren": "veroeffentlichung", "live": "aktivierung", "aktivieren": "aktivierung", "freischalten": "aktivierung",
+    "app": "mobil", "android": "mobil", "ios": "mobil", "iphone": "mobil", "handy": "mobil", "smartphone": "mobil"
+  }
+}

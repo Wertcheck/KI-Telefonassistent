@@ -77,6 +77,10 @@ export function createOperator({ db, eventKey = '' }) {
     retentionList: () => run('SELECT * FROM operator_retention_list()'),
     async retentionSet(key, days, confirmed, actor) { const n = Number(days); if (!/^[a-z_]{1,40}$/.test(String(key)) || !Number.isInteger(n) || n < 0 || n > 36500) throw new ApiError(422, 'validierung', 'Regel oder Tage ungültig (0–36500).'); await run('SELECT operator_retention_set($1,$2,$3,$4)', [key, n, Boolean(confirmed), actor]); return { ok: true }; },
     async purgeExpired(actor) { return (await run('SELECT operator_purge_expired($1) AS r', [actor]))[0].r; },
+    /** Telvo Assist (Migration 0012): DB-Schalter (Kill-Switch ohne Neustart) und Nutzungsauswertung (ohne Inhalte; Kosten nur Schätzungen/NULL). */
+    async assistStatus() { return (await run('SELECT * FROM operator_assist_status()'))[0]; },
+    async assistSet(enabled, actor) { await run('SELECT operator_assist_set($1,$2)', [Boolean(enabled), actor]); return { enabled: Boolean(enabled) }; },
+    assistUsage: (days = 7) => run('SELECT * FROM operator_assist_usage($1)', [Math.min(400, Math.max(1, Number(days) || 7))]),
     alerts: (limit = 50) => run('SELECT * FROM operator_alerts($1)', [Math.min(200, Math.max(1, Number(limit) || 50))]),
     async erase(tenantId, actor) { need(tenantId); await run('SELECT operator_erase_tenant($1,$2)', [tenantId, actor]); return { ok: true }; },
   };

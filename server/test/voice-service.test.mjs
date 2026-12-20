@@ -101,6 +101,7 @@ test('Ende-zu-Ende (Fake): Webhook → accept → Sideband → Tool aus Wissen �
     const row = await T.db4.withTenant(ctx.A, async (c) => (await c.query("SELECT * FROM calls WHERE openai_session_id = 'live_e2e'")).rows[0]);
     assert.equal(row.status, 'beendet'); assert.equal(row.close_reason, 'remote_hangup'); assert.equal(row.billed_seconds, 42); assert.equal(row.usage_confirmed, true);
     assert.match(row.caller_hash, /^[0-9a-f]{64}$/); assert.ok(!row.caller_hash.includes('1511234'));
+    assert.equal(row.caller_display, '…678', 'nur maskierte Anzeige (letzte drei Ziffern), nie die Rufnummer'); assert.ok(!JSON.stringify(row).includes('15112345678') && row.summary_text === null && row.callback_status === 'none' && row.transcript_available === false, 'keine Klartext-Nummer, keine erfundene Zusammenfassung');
     assert.equal(await a.usage.total('live_seconds'), 42); assert.equal(await a.usage.total('tool_call'), 2);      // zwei erlaubte Tool-Läufe; das nicht erlaubte Tool wird nicht gezählt
     const events = await T.db4.withTenant(ctx.A, async (c) => (await c.query('SELECT type FROM call_events WHERE call_id = $1', [row.id])).rows.map((r) => r.type));
     assert.ok(events.includes('transport.answered') && events.includes('session.closed'));

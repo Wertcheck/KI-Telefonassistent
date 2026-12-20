@@ -24,7 +24,7 @@ Wird beim Abschluss mit den tatsächlichen Läufen gefüllt (siehe Abschlussberi
 | E-Mail (Outbox, Double-Opt-In) | getestet; **kein Versand** (blockiert: Anbieter) |
 | Aktivierungsanfrage + Prüfliste | getestet; Rufnummer/Telefonie manuell durch Telvo |
 | OpenAPI-Vertrag | getestet (Vertrag ↔ Router) |
-| Anrufübersicht, Rechnungen, Dokumentenspeicher, Benutzereinladungen, Konto-Löschung, App | nicht umgesetzt / vorbereitet |
+| Rechnungen, Dokumentenspeicher, Benutzereinladungen, Konto-Löschung, App | nicht umgesetzt / vorbereitet (Anrufübersicht: umgesetzt, Migration 0014) |
 | Rechtstexte | rechtlich ungeprüft (`docs/rechtliche-pruefpunkte.md`) |
 
 ## Abschlussstand (2026-12-20)

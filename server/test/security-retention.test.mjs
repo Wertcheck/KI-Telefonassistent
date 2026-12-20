@@ -257,7 +257,7 @@ test('Bot-Zähler fail closed: Datenbank nicht erreichbar → Produktion lehnt a
 // ───────────────────────── 4) Aufbewahrung ─────────────────────────
 test('Aufbewahrung: alle Standardfristen sind als PLATZHALTER gekennzeichnet; Betreiberfunktionen nur für telvo_operator', { skip }, async () => {
   const pol = (await T.dbOp.system((c) => c.query('SELECT * FROM operator_retention_list()'))).rows;
-  assert.deepEqual(pol.map((p) => p.key).sort(), ['audit_log', 'audit_log_erased', 'consent_evidence', 'consent_unconfirmed', 'email_outbox', 'email_tokens', 'invoice_archive', 'sessions', 'telephony_events', 'telephony_events_unresolved', 'webhook_deliveries']);
+  for (const k of ['audit_log', 'audit_log_erased', 'consent_evidence', 'consent_unconfirmed', 'email_outbox', 'email_tokens', 'invoice_archive', 'sessions', 'telephony_events', 'telephony_events_unresolved', 'webhook_deliveries', 'change_log', 'idempotency_keys', 'notification_events']) assert.ok(pol.some((p) => p.key === k), 'Frist vorhanden: ' + k);   // weitere Module (Assist, Anrufe) ergänzen eigene Fristen
   assert.ok(pol.every((p) => p.is_placeholder === true), 'nie stillschweigend endgültig'); assert.ok(pol.find((p) => p.key === 'consent_evidence').retain_days >= 365 * 3 - 1);
   assert.match(pol.find((p) => p.key === 'invoice_archive').legal_note, /rechtlich zu klären/);
   for (const q of ['SELECT operator_purge_expired($1)', 'SELECT * FROM operator_retention_list()', 'SELECT operator_retention_set($1, 1, true, $1)', 'SELECT * FROM operator_alerts(5)']) {
@@ -427,7 +427,7 @@ test('Geheimnis-Scan: Logs und Antworten enthalten keine Geheimnisse, Hashes, To
   // Serverfehler erzwingen (geschlossene Datenbank) → generische Antwort
   const sick = await stack({}, { dbs: { db: { withTenant: () => Promise.reject(new Error('postgres://telvo_app:GEHEIMESPW@db/telvo kaputt')), withUser: () => Promise.reject(new Error('x')), system: () => Promise.reject(new Error('postgres://telvo_app:GEHEIMESPW@db/telvo kaputt')) } } });
   const e500 = await sick.client().get('/me', { authorization: 'Bearer ' + 'a'.repeat(43) }); responses.push(JSON.stringify([e500.status, e500.body]));
-  assert.ok([401, 500].includes(e500.status)); if (e500.status === 500) assert.deepEqual(e500.body, { error: 'intern', message: 'Interner Fehler.' });
+  assert.ok([401, 500].includes(e500.status)); if (e500.status === 500) assert.deepEqual({ ...e500.body, requestId: undefined }, { error: 'intern', message: 'Interner Fehler.', requestId: undefined });
   const hay = responses.join('\n') + '\n' + logs.join('\n');
   const rows = (await owner('SELECT pw_hash, totp_secret_enc FROM users WHERE email = $1', ['scan1@example.test'])).rows[0];
   for (const [n, v] of [['hash', secrets.hash], ['webhook', secrets.webhook], ['pw', PW], ['pwhash', rows.pw_hash], ['totp', rows.totp_secret_enc], ['totpklar', u.secret], ['GEHEIMESPW', 'GEHEIMESPW'], ['dataKey', S.config.dataKey.toString('base64')], ['sessionhash', sha256('x').slice(0, 0) || 'scrypt$']].filter(([, v]) => v)) assert.ok(!hay.includes(v), `Geheimnis „${n}“ in Logs/Antworten`);
@@ -482,7 +482,9 @@ export const MATRIX = [
   ['GET', '/billing/invoices', undefined, R.billingRead], ['POST', '/billing/subscription/cancel', {}, R.billing],
   ['GET', '/team/members', undefined, R.manage], ['POST', '/team/invitations', {}, R.manage], ['DELETE', `/team/invitations/${FAKE}`, undefined, R.manage], ['PATCH', `/team/members/${FAKE}`, { role: 'viewer' }, R.manage],
   ['GET', '/account/deletion', undefined, R.owner], ['POST', '/account/deletion', { password: 'falsch-falsch-1' }, R.owner], ['DELETE', '/account/deletion', undefined, R.owner],
+  ['GET', '/calls', undefined, R.read], ['GET', '/calls/summary', undefined, R.read], ['GET', `/calls/${FAKE}`, undefined, R.read], ['PATCH', `/calls/${FAKE}`, { callbackStatus: 'offen' }, R.edit], ['GET', `/calls/${FAKE}/transcript`, undefined, R.manage],
   ['GET', '/audit', undefined, R.manage], ['GET', '/audit?format=csv', undefined, R.manage],
+  ['GET', '/assistants/{a}/draft', undefined, R.read], ['GET', '/sync/changes', undefined, R.read], ['GET', '/notifications/events', undefined, R.read],   // Plattform (Migration 0013)
 ];
 test('Rollenmatrix: jede Route × jede Rolle – erlaubt (nie 403 „rolle“) bzw. verboten (403 „rolle“), tabellengetrieben', { skip }, async () => {
   const S = await stack(); const o = await S.user('rm-owner@example.test'); const clients = { owner: o.c };
