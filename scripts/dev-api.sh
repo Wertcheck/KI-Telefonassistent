@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Lokale Entwicklungs-API (nur Test-/Entwicklungsdaten!). Voraussetzung: Testcluster läuft (scripts/test-pg.sh start).
+# Legt die Datenbank telvo_dev NEU an (alle lokalen Daten gehen verloren), migriert und startet die API auf Port 8787.
+# Mailversand gibt es nicht: Nachrichten landen in email_outbox und sind lokal unter GET /api/v1/dev/outbox?to=… lesbar.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+H=${TELVO_TEST_PG_HOST:-/tmp/telvo-pgtest}; P=${TELVO_TEST_PG_PORT:-5499}
+psql -h "$H" -p "$P" -U postgres -d postgres -q -v ON_ERROR_STOP=1 -f db/setup-roles.sql
+psql -h "$H" -p "$P" -U postgres -d postgres -q -c "DROP DATABASE IF EXISTS telvo_dev WITH (FORCE)" -c "CREATE DATABASE telvo_dev OWNER telvo_owner"
+node -e "import('./server/db/migrate.mjs').then(m=>m.migrate({host:'$H',port:$P,database:'telvo_dev',user:'telvo_owner'},{log:console.log}))"
+export TELVO_ENV=local TELVO_DEV_OUTBOX=1 TELVO_ACCOUNT_LIMIT_SCALE=${TELVO_ACCOUNT_LIMIT_SCALE:-100}
+export TELVO_ALLOWED_ORIGINS=${TELVO_ALLOWED_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173}
+export TELVO_PORTAL_BASE_URL=${TELVO_PORTAL_BASE_URL:-http://localhost:4173/portal/}
+export TELVO_DATABASE_URL="postgres://telvo_app@/telvo_dev?host=$H&port=$P"
+exec node server/index.mjs

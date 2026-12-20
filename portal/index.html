@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0B3025">
+<title>Telvo Kundenportal</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<div id="app" aria-busy="true"><p class="boot">Portal wird geladen …</p></div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<noscript><p class="boot">Für das Kundenportal wird JavaScript benötigt.</p></noscript>
+<script src="config.js"></script>
+<script src="telvo-model.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

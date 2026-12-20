@@ -1,0 +1,97 @@
+/* Hash-Router und Anwendungsrahmen des Kundenportals. */
+import { h, clear, state, hooks, get, ApiError, icon, logoMark, toast, dialog, role, ROLE_LABEL } from './core.js';
+import * as auth from './auth.js';
+import { assistantPage } from './assistant.js';
+import * as pg from './pages.js';
+
+const app = document.getElementById('app');
+const NAV = [['#/', 'Übersicht', 'home'], ['#/assistant', 'Assistent', 'mic'], ['#/telephony', 'Telefonie', 'phone'], ['#/plan', 'Tarif', 'card'], ['#/account', 'Konto', 'user']];
+const SIDE_EXTRA = [['#/calls', 'Anrufe', 'list']];
+const PUBLIC = new Set(['login', 'register', 'check-email', 'verify', 'forgot', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
+const TOKENED = new Set(['verify', 'reset', 'newsletter/confirm', 'newsletter/unsubscribe']);
+let lastHash = '', rendering = 0;
+
+const parse = (hash) => { const m = /^#\/?([^?]*)(?:\?(.*))?$/.exec(hash || '') || ['', '', '']; return { path: m[1].replace(/\/$/, ''), query: new URLSearchParams(m[2] || '') }; };
+export async function refreshMe() {
+  try { state.me = await get('/me', { quiet: true }); } catch (e) { if (e instanceof ApiError && e.status === 401) state.me = null; else throw e; }
+  return state.me;
+}
+const navigate = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+
+hooks.onSessionLost = () => {
+  if (!state.me) return; state.me = null;
+  const p = parse(location.hash).path; if (!PUBLIC.has(p)) state.returnTo = location.hash; state.dirty = false;
+  toast('Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.', 'err'); navigate('#/login');
+};
+hooks.onMfaRequired = () => { if (state.me) state.me.mfaRestricted = true; navigate('#/mfa'); };
+
+function shell(content, current) {
+  const link = (cls) => ([href, label, ic]) => h('a', { href, class: cls, 'aria-current': href === current ? 'page' : false }, icon(ic), h('span', { text: label }));
+  const m = state.me;
+  return h('div', { class: 'shell' },
+    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })), h('span', { class: 'topbar__who', text: m.memberships[0]?.name || '' })),
+    h('nav', { class: 'side', 'aria-label': 'Hauptnavigation' }, h('a', { class: 'brand brand--side', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })),
+      h('ul', null, [...NAV, ...SIDE_EXTRA].map((n) => h('li', null, link('navlink')(n)))),
+      h('div', { class: 'side__who' }, h('p', { class: 'side__name', text: m.user.name || m.user.email }), h('p', { class: 'muted', text: `${m.memberships[0]?.name || ''} · ${ROLE_LABEL[role()] || ''}` }), h('button', { class: 'linkbtn', type: 'button', onclick: pg.logout, text: 'Abmelden' }))),
+    content,
+    h('nav', { class: 'tabs', 'aria-label': 'Hauptnavigation' }, h('ul', null, NAV.map((n) => h('li', null, link('tab')(n))))));
+}
+
+async function route() {
+  const my = ++rendering;
+  let { path, query } = parse(location.hash);
+  if (path === '') path = 'dash';
+  let token = '';
+  if (TOKENED.has(path)) { token = query.get('token') || ''; if (query.has('token')) history.replaceState(null, '', `${location.pathname}${location.search}#/${path}`); }   // Token sofort aus der URL entfernen
+  if (state.me === undefined || (state.me === null && !PUBLIC.has(path))) { if (state.me === undefined) await refreshMe().catch(() => { state.me = null; }); }
+  if (my !== rendering) return;
+  const me = state.me; let node, current = '', pub = PUBLIC.has(path);
+  if (pub && me && ['login', 'register'].includes(path)) return navigate(me.mfaRestricted ? '#/mfa' : '#/');
+  if (!pub) {
+    if (!me) { state.returnTo = location.hash && location.hash !== '#/login' ? location.hash : ''; return navigate('#/login'); }
+    if (me.mfaRestricted && path !== 'mfa') return navigate('#/mfa');
+  }
+  switch (path) {
+    case 'login': node = auth.login(async (r) => { const to = r.mfaRestricted ? '#/mfa' : state.returnTo || '#/'; state.returnTo = ''; navigate(to); }); break;
+    case 'register': node = auth.register(); break;
+    case 'check-email': node = auth.checkEmail(); break;
+    case 'verify': node = auth.verify(token); break;
+    case 'forgot': node = auth.forgot(); break;
+    case 'reset': node = auth.reset(token); break;
+    case 'newsletter/confirm': node = auth.newsletter('confirm', token); break;
+    case 'newsletter/unsubscribe': node = auth.newsletter('unsubscribe', token); break;
+    case 'mfa': node = auth.mfa(async () => { await refreshMe(); navigate('#/'); }); break;
+    case 'dash': node = shell(pg.dashboard(), (current = '#/')); break;
+    case 'assistant': node = shell(assistantPage(), (current = '#/assistant')); break;
+    case 'telephony': node = shell(pg.telephony(), (current = '#/telephony')); break;
+    case 'plan': node = shell(pg.plan(), (current = '#/plan')); break;
+    case 'account': node = shell(pg.account(refreshMe, () => route()), (current = '#/account')); break;
+    case 'calls': node = shell(pg.calls(), (current = '#/calls')); break;
+    default: node = shell(h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Seite nicht gefunden' }), h('p', null, h('a', { href: '#/', text: 'Zur Übersicht' }))), '');
+  }
+  if (my !== rendering) return;
+  state.dirty = false; lastHash = location.hash;
+  clear(app).append(node); app.removeAttribute('aria-busy');
+  const main = document.getElementById('main'); document.title = `${main?.querySelector('h1')?.textContent || 'Telvo'} – Telvo Kundenportal`;
+  window.scrollTo(0, 0); main?.focus({ preventScroll: true });
+}
+
+/* Ungespeicherte Änderungen: beim Wechsel nachfragen, beim Schließen warnen */
+window.addEventListener('hashchange', async () => {
+  if (state.dirty && parse(location.hash).path !== parse(lastHash).path) {
+    const target = location.hash; history.replaceState(null, '', location.pathname + location.search + lastHash);
+    const r = await dialog({ title: 'Ungespeicherte Änderungen', body: h('p', { text: 'Sie haben Änderungen an Ihrem Assistenten nicht gespeichert. Wenn Sie die Seite verlassen, gehen sie verloren.' }), actions: [{ label: 'Hier bleiben', value: false, cls: 'btn--primary' }, { label: 'Verwerfen und wechseln', value: true }] });
+    if (r) { state.dirty = false; location.hash = target; }
+    return;
+  }
+  route();
+});
+window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('main')?.focus(); });
+
+(async () => {
+  if (!window.TELVO_PORTAL?.api || !window.TelvoModel) { clear(app).append(h('p', { class: 'boot', text: 'Das Portal ist nicht korrekt konfiguriert (config.js oder telvo-model.js fehlt).' })); return; }
+  state.me = undefined;
+  try { await refreshMe(); } catch { state.me = null; }
+  route();
+})();
