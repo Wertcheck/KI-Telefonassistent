@@ -2375,112 +2375,6 @@
         }
       }
     },
-    "/dev/operator/activate/{id}": {
-      "post": {
-        "summary": "NUR lokal/Test: simulierter Betreiberschritt „Assistent aktivieren“",
-        "description": "Rollen: owner, admin",
-        "tags": [
-          "dev"
-        ],
-        "security": [
-          {
-            "cookie": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Erfolg"
-          },
-          "4XX": {
-            "description": "Fehler",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/dev/operator/reject/{id}": {
-      "post": {
-        "summary": "NUR lokal/Test: simulierter Betreiberschritt „Aktivierung ablehnen“",
-        "description": "Rollen: owner, admin",
-        "tags": [
-          "dev"
-        ],
-        "security": [
-          {
-            "cookie": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Optional; muss einer Mitgliedschaft der Sitzung entsprechen. Standard: erste Mitgliedschaft."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Erfolg"
-          },
-          "4XX": {
-            "description": "Fehler",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/account/deletion": {
       "get": {
         "summary": "Status des Löschantrags",
@@ -2615,6 +2509,428 @@
         "responses": {
           "200": {
             "description": "Token"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/onboarding": {
+      "get": {
+        "summary": "Einrichtungsstatus (Checkliste, Auftrag, Verlauf, Tests, Dokumente)",
+        "description": "Alle Rollen mit Leserecht.",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/onboarding/submit": {
+      "post": {
+        "summary": "Einrichtung starten (idempotent)",
+        "description": "Rolle: owner, admin. Erstellt den Provisionierungsauftrag (submitted → validating → provisioning → testing → awaiting_approval).",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "Zustand nicht passend"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/onboarding/test": {
+      "post": {
+        "summary": "Simuliertes Testgespräch",
+        "description": "Rolle: owner, admin, editor. Textsimulation; kein echter Anruf.",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "Zustand nicht passend"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/onboarding/approve": {
+      "post": {
+        "summary": "Ausdrückliche Freigabe nach dem Test",
+        "description": "Rolle: owner, admin. Verlangt confirm=true und das Passwort. Live: activating (Betreiber-Worker aktiviert); Sandbox: sandbox_complete (nichts wird aktiv).",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm",
+                  "password"
+                ],
+                "properties": {
+                  "confirm": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "Zustand nicht passend"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/onboarding/retry": {
+      "post": {
+        "summary": "Fehlgeschlagene Einrichtung erneut starten",
+        "description": "Rolle: owner, admin.",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "Zustand nicht passend"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/onboarding/cancel": {
+      "post": {
+        "summary": "Laufende Einrichtung abbrechen",
+        "description": "Rolle: owner, admin. Assistent zurück auf „bereit“.",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "Zustand nicht passend"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/documents": {
+      "get": {
+        "summary": "Dokumente der Wissensbasis",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste"
+          }
+        }
+      },
+      "post": {
+        "summary": "Dokument hochladen (roher Body, ?name=Dateiname)",
+        "description": "Rolle: owner, admin, editor. pdf/txt/md/docx/csv, max. 5 MB, 10 Dateien, 25 MB gesamt; Inhaltsprüfung.",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Hochgeladen"
+          },
+          "413": {
+            "description": "Zu groß"
+          },
+          "422": {
+            "description": "Typ/Inhalt ungültig"
+          }
+        }
+      }
+    },
+    "/assistants/{id}/documents/{docId}": {
+      "delete": {
+        "summary": "Dokument löschen",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gelöscht"
+          }
+        }
+      }
+    },
+    "/onboarding/handover": {
+      "post": {
+        "summary": "Angaben aus dem Website-Assistenten übergeben (anonym, einmalig einlösbar, 2 h)",
+        "description": "Gibt ein Token zurück; die Registrierung löst es über „handover“ ein. Gespeichert wird nur der Hash. Bot-Schutz und Rate-Limit.",
+        "tags": [
+          "onboarding"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Token"
+          },
+          "422": {
+            "description": "Ungültig"
+          }
+        }
+      }
+    },
+    "/billing/usage": {
+      "get": {
+        "summary": "Nutzung (Minuten) gegen Kontingent im Abrechnungszeitraum",
+        "description": "Rollen: owner, admin, billing.",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nutzung"
           }
         }
       }

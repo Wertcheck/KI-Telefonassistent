@@ -31,7 +31,7 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
   const T = (tid, fn) => db.withTenant(tid, fn);
   const sha = (o) => createHash('sha256').update(typeof o === 'string' ? o : JSON.stringify(o)).digest('hex');
   const ev = (c, job, level, code, message, stage = job.stage) => c.query('INSERT INTO provisioning_events (tenant_id, job_id, stage, level, code, message) VALUES (app_tenant(), $1, $2, $3, $4, $5)', [job.id, stage, level, code || null, String(message).slice(0, 500)]);
-  const jobView = (j, tests = []) => j && ({
+  const jobView = (j, tests = []) => !j ? null : ({
     id: j.id, assistantId: j.assistant_id, configVersion: j.config_version, stage: j.stage, label: STAGE_INFO[j.stage][0], description: STAGE_INFO[j.stage][1],
     mode: j.mode, simulated: j.mode !== 'live', attempts: j.attempts, error: j.error_code ? { code: j.error_code, message: j.error_message } : null,
     telephony: j.telephony && Object.keys(j.telephony).length ? { provider: j.telephony.provider, sandbox: Boolean(j.telephony.sandbox), variant: j.telephony.variant, didE164: j.telephony.didE164 || null, forwardingTarget: j.telephony.forwardingTarget || null, note: j.telephony.note || '' } : null,
@@ -126,13 +126,15 @@ export function createProvisioning({ db, operatorDb = null, config, telephony, n
   const withTimeout = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Zeitüberschreitung'), { code: 'zeitueberschreitung' })), STEP_TIMEOUT_MS).unref())]);
   async function recordError(j, e) {
     logger.error({ msg: 'Provisionierungsschritt fehlgeschlagen', job: j.job_id, stage: j.stage, err: e.message });
-    await T(j.tenant_id, async (c) => {
-      const cur = (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1 FOR UPDATE', [j.job_id])).rows[0]; if (!cur) return;
+    const failedNow = await T(j.tenant_id, async (c) => {
+      const cur = (await c.query('SELECT * FROM provisioning_jobs WHERE id = $1 FOR UPDATE', [j.job_id])).rows[0]; if (!cur) return null;
       const attempts = cur.attempts + 1, last = attempts >= MAX_ATTEMPTS;
       await c.query(`UPDATE provisioning_jobs SET attempts = $2, error_code = $3, error_message = $4, locked_until = NULL, next_run_at = now() + $5 * interval '1 second', stage = $6 WHERE id = $1`,
         [cur.id, attempts, (e.code && String(e.code).length < 60 ? String(e.code) : 'schritt_fehlgeschlagen'), 'Ein technischer Fehler ist aufgetreten. Der Schritt wird automatisch wiederholt.'.slice(0, 500), backoffSec(attempts), last ? 'failed' : cur.stage]);
       await ev(c, cur, 'error', 'technischer_fehler', last ? 'Nach mehreren Versuchen nicht abgeschlossen. Bitte erneut starten; wenn der Fehler bleibt, meldet sich Telvo.' : `Technischer Fehler, neuer Versuch (${attempts}/${MAX_ATTEMPTS}).`);
-    }).catch((err) => logger.error({ msg: 'Fehlerprotokoll fehlgeschlagen', err: err.message }));
+      return last ? cur : null;
+    }).catch((err) => { logger.error({ msg: 'Fehlerprotokoll fehlgeschlagen', err: err.message }); return null; });
+    if (failedNow) await mail(failedNow, 'onboarding_failed', { message: 'Nach mehreren Versuchen konnte ein technischer Schritt nicht abgeschlossen werden.' });
   }
 
   /** Ein Durchlauf des Kunden-/App-Workers: beansprucht Aufträge und führt je einen Schritt aus. */

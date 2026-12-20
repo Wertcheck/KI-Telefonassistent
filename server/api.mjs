@@ -134,8 +134,6 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         const out = await billing.applyEvent(tenantId, { id: String(ev.id || '').slice(0, 200), type: String(ev.type || ''), invoice: ev.invoice });
         send(req, res, 200, { ok: true, applied: Boolean(out.applied), duplicate: Boolean(out.duplicate) }); return true;
       }
-      if (r === '/billing/usage' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, await billing.usage(t.tenantId)); return true; }
-      if (r === '/billing/invoices' && method === 'GET') { /* nach Authentifizierung unten */ }
       // ── angemeldet ──
       const s = await authenticate(req);
       csrf(req, s);
@@ -223,6 +221,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       }
       if (r === '/billing/subscription' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { subscription: await billing.current(t.tenantId), payment: billing.capabilities() }); return true; }
       if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email, b.interval === undefined ? 'monthly' : str(b.interval, 10))); return true; }
+      if (r === '/billing/usage' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, await billing.usage(t.tenantId)); return true; }
       if (r === '/billing/invoices' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { invoices: await billing.invoices(t.tenantId) }); return true; }
       if (r === '/billing/subscription/cancel' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); send(req, res, 200, await billing.cancel(t.tenantId, s.user.id, s.user.email)); return true; }
       // Team (Mitglieder, Einladungen)

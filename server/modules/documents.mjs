@@ -18,7 +18,7 @@ export function createDocuments({ db, audit }) {
   }
   return {
     limits: DOC_LIMITS,
-    async list(tenantId, assistantId) { return T(tenantId, async (c) => (await c.query('SELECT * FROM assistant_documents WHERE assistant_id = $1 ORDER BY created_at', [assistantId])).rows.map(view)); },
+    async list(tenantId, assistantId) { return T(tenantId, async (c) => { if (!(await c.query('SELECT 1 FROM assistants WHERE id = $1', [assistantId])).rows[0]) throw new ApiError(404, 'nicht_gefunden', 'Assistent nicht gefunden.'); return (await c.query('SELECT * FROM assistant_documents WHERE assistant_id = $1 ORDER BY created_at', [assistantId])).rows.map(view); }); },
     async add(tenantId, assistantId, userId, { filename, buffer }) {
       const name = cleanName(filename); const ext = (name.split('.').pop() || '').toLowerCase();
       if (!name || !DOC_LIMITS.exts.includes(ext)) throw new ApiError(422, 'dateityp', `Nicht unterstützter Dateityp. Erlaubt: ${DOC_LIMITS.exts.join(', ')}.`);
