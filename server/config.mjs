@@ -1,6 +1,6 @@
 /* Konfiguration ausschließlich aus Umgebungsvariablen (Server). Geheimnisse stehen nie im Repository und nie im Frontend. */
 import { randomBytes } from 'node:crypto';
-import { dataKey } from './core/security.mjs';
+import { dataKey, dataKeys } from './core/security.mjs';
 
 const int = (v, d, min = 0, max = Infinity) => {
   if (v === undefined || v === '') return d;
@@ -110,7 +110,9 @@ export function loadConfig(env = process.env) {
   if (cfg.operator.legalForm && !['einzelunternehmen', 'ug'].includes(cfg.operator.legalForm)) throw new Error('TELVO_OPERATOR_FORM muss „einzelunternehmen“ oder „ug“ sein.');
   cfg.portalBase = env.TELVO_PORTAL_BASE_URL || 'http://localhost:4173/portal/';
   cfg.cookieSecure = env.TELVO_COOKIE_SECURE === '1';
-  cfg.dataKey = dataKey(env);
+  cfg.dataKey = dataKey(env);          // aktueller Schlüssel (Verschlüsselung)
+  cfg.dataKeys = dataKeys(env);        // aktuell + vorherige (Entschlüsselung während einer Rotation)
+  cfg.hashSecretPrev = (env.TELVO_HASH_SECRET_PREV || '').split(',').map((s) => s.trim()).filter((s) => s.length >= 32);   // frühere Geheimnisse: alte Abmeldelinks bleiben gültig
   cfg.accountLimitScale = int(env.TELVO_ACCOUNT_LIMIT_SCALE, 1, 1, 1000);
   if (cfg.accountLimitScale !== 1 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test erlaubt.');   // nur für Tests erhöhen
   cfg.accountMinMs = int(env.TELVO_ACCOUNT_MIN_MS, 600, 0, 5000);   // N1: Mindestantwortzeit für Registrierung/Passwort-Reset/Erneut-senden

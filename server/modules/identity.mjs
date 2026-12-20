@@ -14,7 +14,7 @@ const SESSION_ABSOLUTE_H = 24 * 14, SESSION_IDLE_H = 24;
 export const TERMS_VERSION = '2026-1';
 
 export function createIdentity({ db, config, notify, audit, logger }) {
-  const key = config.dataKey;
+  const key = config.dataKeys;   // verschlüsselt wird in encrypt() mit config.dataKey
   /** Fehlversuch (Passwort ODER zweiter Faktor): Zähler mit 15-Minuten-Fenster; ab 5 Fehlversuchen 15 Minuten Sperre. Atomar in einer Anweisung. */
   const recordFailure = async (u) => {
     const n = await db.system(async (c) => (await c.query(
@@ -191,7 +191,7 @@ export function createIdentity({ db, config, notify, audit, logger }) {
     async mfaSetup(userId) {
       const u = await getUser(userId); if (u.totp_enabled_at) throw new ApiError(409, 'mfa_bereits_aktiv', 'Die Zwei-Faktor-Anmeldung ist bereits aktiv.');
       const secret = newTotpSecret();
-      await db.system((c) => c.query('UPDATE users SET totp_secret_enc = $2, totp_last_step = NULL WHERE id = $1', [userId, encrypt(secret, key)]));
+      await db.system((c) => c.query('UPDATE users SET totp_secret_enc = $2, totp_last_step = NULL WHERE id = $1', [userId, encrypt(secret, config.dataKey)]));
       return { secret, otpauthUri: otpauthUri(secret, u.email) };
     },
     async mfaEnable(userId, sessionId, code) {

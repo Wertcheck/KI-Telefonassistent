@@ -14,7 +14,12 @@ export async function testDb() {
   const port = Number(process.env.TELVO_TEST_PG_PORT || 5432);
   const name = 'telvo_t_' + randomBytes(5).toString('hex');
   const admin = { host, port, user: process.env.TELVO_TEST_PG_ADMIN || 'postgres', database: 'postgres' };
-  execFileSync('psql', ['-h', host, '-p', String(port), '-U', admin.user, '-d', 'postgres', '-q', '-v', 'ON_ERROR_STOP=1', '-f', path.join(ROOT, 'db/setup-roles.sql')], { stdio: 'pipe' });
+  for (let k = 0; ; k++) {   // parallele Testdateien führen die Rollen-Einrichtung gleichzeitig aus („tuple concurrently updated“) → wiederholen
+    try {
+    execFileSync('psql', ['-h', host, '-p', String(port), '-U', admin.user, '-d', 'postgres', '-q', '-v', 'ON_ERROR_STOP=1', '-f', path.join(ROOT, 'db/setup-roles.sql')], { stdio: 'pipe' });
+      break;
+    } catch (e) { if (k >= 4) throw e; await new Promise((r) => setTimeout(r, 150 * (k + 1))); }
+  }
   const a = new pg.Client(admin); await a.connect();
   await a.query(`CREATE DATABASE ${name} OWNER telvo_owner`); await a.end();
   const base = { host, port, database: name };

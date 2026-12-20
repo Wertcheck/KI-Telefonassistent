@@ -28,13 +28,13 @@ const b64u = (s) => Buffer.from(s, 'utf8').toString('base64url');
 
 export function createNotify({ db, config, logger }) {
   const base = config.portalBase;
-  const key = config.dataKey;
+  const key = config.dataKey, keys = config.dataKeys;
   /** Abmelde-Token (N11): signiert statt gespeichert – <b64(email)>.<HMAC>. Lässt sich nicht erraten oder für andere Adressen fälschen und bleibt dauerhaft gültig. */
   const unsubToken = (email) => `${b64u(email)}.${hmac(config.hashSecret, 'unsub:' + email).slice(0, 40)}`;
   const parseUnsub = (token) => {
     const [p, sig] = String(token || '').split('.'); if (!p || !sig || p.length > 400) return null;
     let email; try { email = Buffer.from(p, 'base64url').toString('utf8'); } catch { return null; }
-    return email && safeEqual(sig, hmac(config.hashSecret, 'unsub:' + email).slice(0, 40)) ? email : null;
+    return email && [config.hashSecret, ...(config.hashSecretPrev || [])].some((sec) => safeEqual(sig, hmac(sec, 'unsub:' + email).slice(0, 40))) ? email : null;
   };
 
   /** N12: Der Link (mit Token) wird NICHT im Klartext gespeichert: body_text enthält {{LINK}}, der Link liegt verschlüsselt (AES-256-GCM) mit Ablauf in secret_enc.
@@ -99,7 +99,7 @@ export function createNotify({ db, config, logger }) {
       const rows = await db.system(async (c) => (await c.query(`SELECT * FROM email_outbox ${to ? 'WHERE to_email = $2' : ''} ORDER BY id DESC LIMIT $1`, to ? [limit, to] : [limit])).rows);
       return rows.map(({ secret_enc, secret_expires_at, ...r }) => {
         const live = secret_enc && new Date(secret_expires_at) > new Date();
-        return { ...r, has_secret: Boolean(secret_enc), body_text: reveal && live ? r.body_text.replace('{{LINK}}', decrypt(secret_enc, key)) : r.body_text };
+        return { ...r, has_secret: Boolean(secret_enc), body_text: reveal && live ? r.body_text.replace('{{LINK}}', decrypt(secret_enc, keys)) : r.body_text };
       });
     },
     /** Bereinigung: abgelaufene Links werden gelöscht, Mails älter als 30 Tage entfernt (Aufbewahrung begrenzt). */

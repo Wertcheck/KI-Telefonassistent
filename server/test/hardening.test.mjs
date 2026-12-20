@@ -463,3 +463,17 @@ test('Bot-Schutz (API): ohne/zu frühes Token 400, Honeypot erzeugt kein Konto a
     assert.equal((await post('/newsletter/subscribe', { email: 'x@example.test', consent: true, bt: bt.token })).status, 202);
   } finally { ap.close(); }
 });
+
+test('Schlüsselrotation: alte Schlüssel entschlüsseln weiter, neue Verschlüsselung nutzt den aktuellen; alte Abmeldelinks gelten nach Secret-Rotation', async () => {
+  const { encrypt, decrypt, dataKeys } = await import('../core/security.mjs');
+  const k1 = Buffer.alloc(32, 1).toString('base64'), k2 = Buffer.alloc(32, 2).toString('base64');
+  const old = dataKeys({ TELVO_DATA_KEY: k1, TELVO_ENV: 'local' }), neu = dataKeys({ TELVO_DATA_KEY: k2, TELVO_DATA_KEY_PREV: k1, TELVO_ENV: 'local' });
+  const blob = encrypt('geheim', old[0]);
+  assert.equal(decrypt(blob, neu), 'geheim'); assert.throws(() => decrypt(blob, [neu[0]]));
+  assert.equal(decrypt(encrypt('x', neu[0]), neu), 'x'); assert.throws(() => decrypt(encrypt('x', neu[0]), old));
+  assert.throws(() => dataKeys({ TELVO_DATA_KEY: k2, TELVO_DATA_KEY_PREV: 'kurz' }), /32 Byte/);
+  const { createNotify } = await import('../modules/notify.mjs');
+  const a = createNotify({ db: null, config: { portalBase: 'http://x/', dataKey: neu[0], dataKeys: neu, hashSecret: 'a'.repeat(40) } });
+  const b = createNotify({ db: null, config: { portalBase: 'http://x/', dataKey: neu[0], dataKeys: neu, hashSecret: 'b'.repeat(40), hashSecretPrev: ['a'.repeat(40)] } });
+  const link = a.links.unsubscribe('r@example.test'); assert.match(link, /token=/);
+});

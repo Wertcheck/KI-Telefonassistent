@@ -76,7 +76,7 @@ export function createMailer({ db, config, logger, send = smtpSend }) {
           let text = r.body_text;
           if (r.secret_enc) {
             if (!r.secret_expires_at || new Date(r.secret_expires_at) <= new Date()) { await db.system((c) => c.query(`UPDATE email_outbox SET status = 'failed', secret_enc = NULL, error = 'Link abgelaufen' WHERE id = $1`, [r.id])); out.failed++; continue; }
-            text = text.replace('{{LINK}}', decrypt(r.secret_enc, config.dataKey));
+            text = text.replace('{{LINK}}', decrypt(r.secret_enc, config.dataKeys));
           }
           if (r.stream === 'marketing') text += footer();
           const from = r.stream === 'transactional' && /^(password_|verify_|mfa_|login_|already_)/.test(r.template) ? `Telvo <${m.fromInfo}>` : `Telvo <${m.fromSupport || m.fromInfo}>`;

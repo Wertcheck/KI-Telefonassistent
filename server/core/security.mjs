@@ -87,7 +87,17 @@ export function dataKey(env = process.env) {
   return createHash('sha256').update('telvo-dev-only-data-key').digest();   // nur lokal/Test
 }
 export function encrypt(plain, key) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key, iv), ct = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]); return ['v1', iv.toString('base64'), c.getAuthTag().toString('base64'), ct.toString('base64')].join('.'); }
-export function decrypt(blob, key) { const [v, iv, tag, ct] = String(blob).split('.'); if (v !== 'v1') throw new Error('Format'); const d = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64')); d.setAuthTag(Buffer.from(tag, 'base64')); return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8'); }
+/** Entschlüsselt mit dem aktuellen Schlüssel; bei einer Liste werden bei Schlüsselrotation auch die vorherigen Schlüssel versucht (GCM-Tag verhindert Fehlentschlüsselung). */
+export function decrypt(blob, keys) {
+  const [v, iv, tag, ct] = String(blob).split('.'); if (v !== 'v1') throw new Error('Format');
+  let last; for (const key of [].concat(keys)) { try { const d = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64')); d.setAuthTag(Buffer.from(tag, 'base64')); return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8'); } catch (e) { last = e; } }
+  throw last || new Error('Kein Schlüssel');
+}
+/** Aktueller Schlüssel + vorherige Schlüssel (TELVO_DATA_KEY_PREV, kommagetrennt, Base64) für die Rotation. */
+export function dataKeys(env = process.env) {
+  const prev = String(env.TELVO_DATA_KEY_PREV || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => { const k = Buffer.from(s, 'base64'); if (k.length !== 32) throw new Error('TELVO_DATA_KEY_PREV: jeder Schlüssel muss 32 Byte (Base64) lang sein.'); return k; });
+  return [dataKey(env), ...prev];
+}
 
 export const hmac = (secret, s) => createHmac('sha256', secret).update(s).digest('hex');
 export const isEmail = (s) => typeof s === 'string' && s.length <= 254 && /^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}$/.test(s);
