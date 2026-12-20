@@ -11,8 +11,9 @@ export const EVENT_TYPES = ['payment_succeeded', 'payment_failed', 'period_renew
 
 export function createBilling({ db, config, notify, audit, payment }) {
   const T = (tid, fn) => db.withTenant(tid, fn);
-  const planView = (p) => ({ id: p.id, name: p.name, monthlyCents: p.monthly_cents, setupCents: p.setup_cents, setupFrom: p.setup_from, includedMinutes: p.included_minutes, features: p.features, selectable: p.selectable });
-  const subView = (s) => s && ({ planId: s.plan_id, status: s.status, provider: s.provider, simulated: s.simulated, periodEnd: s.period_end, cancelRequestedAt: s.cancel_requested_at, pendingPlanId: s.pending_plan_id });
+  const yearly = (p) => p.monthly_cents == null ? null : { discountPct: p.yearly_discount_pct, perMonthCents: Math.round(p.monthly_cents * (100 - p.yearly_discount_pct) / 100), totalCents: Math.round(p.monthly_cents * 12 * (100 - p.yearly_discount_pct) / 100) };
+  const planView = (p) => ({ id: p.id, name: p.name, priceConfirmed: p.price_confirmed, yearly: yearly(p), monthlyCents: p.monthly_cents, setupCents: p.setup_cents, setupFrom: p.setup_from, includedMinutes: p.included_minutes, features: p.features, selectable: p.selectable });
+  const subView = (s) => s && ({ planId: s.plan_id, status: s.status, billingInterval: s.billing_interval, provider: s.provider, simulated: s.simulated, periodEnd: s.period_end, cancelRequestedAt: s.cancel_requested_at, pendingPlanId: s.pending_plan_id });
   const moveTo = (s, to) => { if (s.status !== to && !TRANSITIONS[s.status].includes(to)) throw new ApiError(409, 'zustand', `Der Wechsel von „${s.status}“ nach „${to}“ ist nicht möglich.`); };
 
   return {
@@ -21,7 +22,8 @@ export function createBilling({ db, config, notify, audit, payment }) {
     async current(tenantId) { return T(tenantId, async (c) => subView((await c.query('SELECT * FROM subscriptions')).rows[0]) || null); },
 
     /** Tarif wählen/wechseln. Upgrade gilt sofort, Downgrade zum Periodenende (nur bei aktivem Abo). */
-    async select(tenantId, userId, planId, email) {
+    async select(tenantId, userId, planId, email, interval = 'monthly') {
+      if (!['monthly', 'yearly'].includes(interval)) throw new ApiError(422, 'validierung', 'Ungültiges Zahlungsintervall.', { fields: { interval: 'ungueltig' } });
       const plan = await db.system(async (c) => (await c.query('SELECT * FROM plans WHERE id = $1', [String(planId)])).rows[0]);
       if (!plan) throw new ApiError(422, 'validierung', 'Unbekannter Tarif.', { fields: { planId: 'unbekannt' } });
       if (!plan.selectable) throw new ApiError(409, 'nur_auf_anfrage', 'Dieser Tarif wird individuell angeboten. Bitte nehmen Sie Kontakt auf.');
@@ -45,6 +47,9 @@ export function createBilling({ db, config, notify, audit, payment }) {
         const r = (await c.query(`UPDATE subscriptions SET plan_id=$1, plan_version=$2, pending_plan_id=NULL, updated_at=now() WHERE id=$3 RETURNING *`, [plan.id, plan.version, s.id])).rows[0];
         return { sub: r, change: 'gewechselt' };
       });
+      if (out.sub.billing_interval !== interval && ['ausgewaehlt', 'zahlungsproblem'].includes(out.sub.status) || (out.change === 'neu' && out.sub.billing_interval !== interval)) {
+        out.sub = (await T(tenantId, (c) => c.query('UPDATE subscriptions SET billing_interval = $1 WHERE id = $2 RETURNING *', [interval, out.sub.id]))).rows[0];   // Intervallwechsel nur vor der Zahlung; bei aktivem Abo gilt das bestehende Intervall bis zur Verlängerung
+      }
       if (out.change !== 'unveraendert') {
         await audit.log({ tenantId, actor: `user:${userId}`, action: `abo.${out.change}`, detail: { plan: plan.id, simulated: out.sub.simulated } });
         await notify.send({ template: 'subscription_changed', to: email, userId, tenantId, data: { simulated: out.sub.simulated, title: out.sub.status === 'aktiv' ? 'Ihr Tarif' : 'Ihre Tarifwahl', text: out.sub.status === 'aktiv' ? `Ihr Tarif „${plan.name}“ ist ${out.sub.simulated ? '(im Testmodus) ' : ''}aktiv.` : `Wir haben Ihre Tarifwahl „${plan.name}“ vorgemerkt. Es wurde keine Zahlung ausgelöst und noch kein Vertrag geschlossen; Telvo meldet sich zur Bestätigung.` } });
@@ -53,7 +58,7 @@ export function createBilling({ db, config, notify, audit, payment }) {
       if (config.paymentDriver === 'checkout' && out.sub.status === 'ausgewaehlt') {   // Zahlung beim Anbieter; der Abschluss kommt als signierter Webhook zurück
         const ref = `tv_${out.sub.id}`;   // Referenz zuerst speichern: ein früher Webhook wird sonst nicht zugeordnet
         await T(tenantId, (c) => c.query('UPDATE subscriptions SET provider_ref = $1 WHERE id = $2', [ref, out.sub.id]));
-        const co = await payment.createCheckout({ reference: ref, plan, email });
+        const co = await payment.createCheckout({ reference: ref, plan, email, interval: out.sub.billing_interval, amountCents: out.sub.billing_interval === 'yearly' ? yearly(plan).totalCents : plan.monthly_cents });
         checkoutUrl = co.url;
       }
       return { subscription: subView(out.sub), change: out.change, driver: config.paymentDriver, ...(checkoutUrl ? { checkoutUrl } : {}) };
@@ -64,6 +69,16 @@ export function createBilling({ db, config, notify, audit, payment }) {
         Idempotent über die Ereignis-ID; ungültige Übergänge werden ignoriert und protokolliert statt den Zustand zu verfälschen (Out-of-Order-Zustellung). */
     /** Webhook-Auflösung: Anbieter-Referenz → Mandant (nur die ID, über SECURITY-DEFINER-Funktion). */
     async tenantByRef(ref) { return db.system(async (c) => (await c.query('SELECT resolve_subscription_tenant($1) AS t', [ref])).rows[0].t); },
+    /** Nutzung im aktuellen Abrechnungszeitraum (Gesprächsminuten gegen Kontingent). */
+    async usage(tenantId) {
+      return T(tenantId, async (c) => {
+        const s = (await c.query('SELECT s.period_start, s.plan_id, p.included_minutes FROM subscriptions s JOIN plans p ON p.id = s.plan_id')).rows[0];
+        const from = s?.period_start || (await c.query("SELECT date_trunc('month', now()) AS d")).rows[0].d;
+        const secs = Number((await c.query("SELECT coalesce(sum(quantity), 0) AS q FROM usage_events WHERE kind = 'live_seconds' AND created_at >= $1", [from])).rows[0].q);
+        const used = Math.ceil(secs / 60), inc = s?.included_minutes ?? null;
+        return { periodStart: from, usedMinutes: used, includedMinutes: inc, remainingMinutes: inc == null ? null : Math.max(0, inc - used), overQuota: inc != null && used > inc, planId: s?.plan_id || null };
+      });
+    },
     async invoices(tenantId) { return T(tenantId, async (c) => (await c.query('SELECT number, amount_cents, currency, status, issued_at, url FROM invoices ORDER BY issued_at DESC LIMIT 100')).rows.map((r) => ({ number: r.number, amountCents: r.amount_cents, currency: r.currency, status: r.status, issuedAt: r.issued_at, url: r.url }))); },
     async applyEvent(tenantId, { id, type, invoice }) {
       if (typeof id !== 'string' || !id || id.length > 200) throw new ApiError(422, 'validierung', 'Ereignis-ID fehlt.');

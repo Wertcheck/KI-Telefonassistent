@@ -14,8 +14,14 @@ export function createOperator({ db }) {
   const run = async (sql, params) => { try { return (await db.system((c) => c.query(sql, params))).rows; } catch (e) { throw map(e); } };
   return {
     async confirmSubscription(tenantId, actor) { need(tenantId); const r = (await run('SELECT * FROM operator_confirm_subscription($1,$2)', [tenantId, actor]))[0]; return { subscription: { planId: r.plan_id, status: r.status, provider: 'manuell', simulated: false } }; },
-    async activate(tenantId, assistantId, actor) { need(tenantId, assistantId); return { status: (await run('SELECT operator_activate_assistant($1,$2,$3) AS s', [tenantId, assistantId, actor]))[0].s }; },
-    async reject(tenantId, assistantId, note, actor) { need(tenantId, assistantId); return { status: (await run('SELECT operator_reject_activation($1,$2,$3,$4) AS s', [tenantId, assistantId, note || '', actor]))[0].s }; },
+    /** Einzige Aktivierungsstelle: die Datenbank prüft Freigabe, Test, reservierte Rufnummer und aktiven, nicht simulierten Vertrag selbst. */
+    async activateJob(jobId, actor) { need(jobId); return { status: (await run('SELECT operator_activate_job($1,$2) AS s', [jobId, actor]))[0].s }; },
+    jobs: () => run('SELECT * FROM operator_jobs()'),
+    jobEvents: (jobId) => { need(jobId); return run('SELECT * FROM operator_job_events($1)', [jobId]); },
+    async retryJob(jobId, actor) { need(jobId); await run('SELECT operator_job_retry($1,$2)', [jobId, actor]); return { ok: true }; },
+    async cancelJob(jobId, note, actor) { need(jobId); await run('SELECT operator_job_cancel($1,$2,$3)', [jobId, note || 'Vom Betreiber abgebrochen.', actor]); return { ok: true }; },
+    async poolAdd(did, provider, actor) { if (!/^\+[1-9][0-9]{6,14}$/.test(String(did))) throw new ApiError(422, 'validierung', 'Rufnummer im E.164-Format erwartet.'); await run('SELECT operator_pool_add($1,$2,$3)', [did, String(provider || 'unbekannt').slice(0, 60), actor]); return { ok: true }; },
+    poolList: () => run('SELECT * FROM operator_pool_list()'),
     openRequests: () => run('SELECT * FROM operator_open_requests()'),
     dueErasures: () => run('SELECT * FROM operator_due_erasures()'),
     async erase(tenantId, actor) { need(tenantId); await run('SELECT operator_erase_tenant($1,$2)', [tenantId, actor]); return { ok: true }; },

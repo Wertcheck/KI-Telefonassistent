@@ -11,6 +11,9 @@ import { createBilling } from './modules/billing.mjs';
 import { createTeam } from './modules/team.mjs';
 import { createOperator } from './modules/operator.mjs';
 import { createMailer } from './modules/mailer.mjs';
+import { createProvisioning } from './modules/provisioning.mjs';
+import { createDocuments } from './modules/documents.mjs';
+import { createTelephony } from './providers/telephony.mjs';
 import { createPayment } from './modules/payment.mjs';
 import { createBotcheck } from './core/botcheck.mjs';
 import { createApi } from './api.mjs';
@@ -31,6 +34,10 @@ export function createAccounts({ config, db, operatorDb = null, logger, limiter 
   const purger = setInterval(() => notify.purgeOutbox().catch((e) => logger?.error?.('outbox.purge', { message: e.message })), 60 * 60e3); purger.unref();   // N12: abgelaufene Links löschen
   const mailer = createMailer({ db, config, logger });
   if (mailer.ready()) { const t = setInterval(() => mailer.dispatch().catch((e) => logger?.error?.('mail.dispatch', { message: e.message })), 15e3); t.unref(); }   // nur mit smtp + verifizierter Domain
-  const handle = createApi({ config, identity, assistants, billing, payment, botcheck, team, operator, notify, audit, limiter, logger, openapi });
-  return { handle, botcheck, payment, mailer, identity, assistants, billing, team, operator, notify, audit, limiter };
+  const telephony = createTelephony({ config });
+  const provisioning = createProvisioning({ db, operatorDb, config, telephony, notify, audit, logger, assistants });
+  const documents = createDocuments({ db, audit });
+  if (config.provisioningWorker) { const t = setInterval(() => provisioning.tick().then(() => provisioning.activationTick()).catch((e) => logger?.error?.('provisioning.tick', { message: e.message })), 5e3); t.unref(); }
+  const handle = createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, logger, openapi });
+  return { handle, provisioning, documents, telephony, botcheck, payment, mailer, identity, assistants, billing, team, operator, notify, audit, limiter };
 }

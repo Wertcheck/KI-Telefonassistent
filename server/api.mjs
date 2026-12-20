@@ -2,7 +2,9 @@
    Authentifizierung: Cookie `telvo_session` (Web, HttpOnly, SameSite=Lax, CSRF-Schutz über Origin-Prüfung) oder `Authorization: Bearer` (App/Clients, kein CSRF).
    Der Mandant wird NIE aus dem Body bestimmt, sondern aus den Mitgliedschaften der Sitzung (optional Header X-Tenant-Id, der gegen die Mitgliedschaften geprüft wird). */
 import { ApiError } from './modules/identity.mjs';
-import { normEmail, isEmail, BusyError } from './core/security.mjs';
+import { randomBytes } from 'node:crypto';
+import { normEmail, isEmail, sha256, BusyError } from './core/security.mjs';
+import { normalizeModel } from './core/model.mjs';
 
 const COOKIE = 'telvo_session';
 const ROLES = {
@@ -14,7 +16,7 @@ const ROLES = {
 };
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})';
 
-export function createApi({ config, identity, assistants, billing, payment, botcheck, team, operator, notify, audit, limiter, logger, openapi }) {
+export function createApi({ config, identity, assistants, billing, payment, botcheck, provisioning, documents, team, operator, notify, audit, limiter, logger, openapi }) {
   const secureCookie = config.production || config.cookieSecure;
   const cookieHeader = (token, maxAgeSec) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
   const parseCookies = (h) => Object.fromEntries(String(h || '').split(';').map((s) => s.trim().split(/=(.*)/s).slice(0, 2)).filter((a) => a[0]));
@@ -41,6 +43,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
   const readRaw = (req, max) => new Promise((resolve, reject) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > max) { reject(new ApiError(413, 'zu_gross', 'Anfrage zu groß.')); req.resume(); } else ch.push(c); }); req.on('end', () => resolve(Buffer.concat(ch).toString('utf8'))); req.on('error', reject); });
   /** Bot-Schutz: Honeypot → stille Scheinantwort (der Bot erfährt nichts); fehlendes/ungültiges Token → 400. */
   const bot = async (b, ip) => { const v = await botcheck.check({ hp: b.website, bt: b.bt, captcha: b.captcha, ip }); if (v === 'invalid') throw new ApiError(400, 'botcheck', 'Bitte laden Sie das Formular neu und versuchen Sie es erneut.'); return v === 'honeypot'; };
+  const readBuf = (req, max) => new Promise((resolve, reject) => { const ch = []; let n = 0, dead = false; req.on('data', (c) => { n += c.length; if (n > max) { if (!dead) { dead = true; reject(new ApiError(413, 'zu_gross', 'Die Datei ist zu groß.')); } req.resume(); } else if (!dead) ch.push(c); }); req.on('end', () => { if (!dead) resolve(Buffer.concat(ch)); }); req.on('error', reject); });
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
   async function authenticate(req) {
@@ -81,11 +84,21 @@ export function createApi({ config, identity, assistants, billing, payment, botc
       // Nur lokale Entwicklung (TELVO_DEV_OUTBOX=1, env local/test): Mail-Ausgang einsehen, da kein Mailversand angebunden ist. In Produktion nicht verfügbar.
       if (r === '/dev/outbox' && method === 'GET' && config.devOutbox) { const to = url.searchParams.get('to'); send(req, res, 200, { mails: await notify.outbox({ to: to || undefined, limit: 20, reveal: true }) }); return true; }
       if (r === '/botcheck' && method === 'GET') { rate('bc:' + ip, 60, 60e3); send(req, res, 200, botcheck.issue()); return true; }
+      if (r === '/onboarding/handover' && method === 'POST') {   // Website-Assistent → Portal: Angaben kurz zwischenspeichern (anonym, einmalig einlösbar, 2 h)
+        rate('ho:' + ip, 10, 3600e3); const b = await readJson(req, 200000);
+        if (await bot(b, ip)) { send(req, res, 202, { token: randomBytes(24).toString('base64url'), expiresInSec: 7200 }); return true; }
+        if (!b.model || typeof b.model !== 'object' || Array.isArray(b.model)) throw new ApiError(422, 'validierung', 'Angaben fehlen.');
+        const model = normalizeModel(b.model);
+        const token = randomBytes(24).toString('base64url');
+        const ok = await identity.createHandover(sha256(token), model);
+        if (!ok) throw new ApiError(503, 'ausgelastet', 'Die Übergabe ist gerade nicht möglich. Bitte versuchen Sie es später erneut.');
+        send(req, res, 201, { token, expiresInSec: 7200 }); return true;
+      }
       if (r === '/auth/register' && method === 'POST') {
         rate('reg:' + ip, 5, 3600e3); const b = await readJson(req);
         if (await bot(b, ip)) { send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true; }
         rate('regmail:' + normEmail(b.email), 3, 3600e3);
-        await identity.register({ email: str(b.email, 254), password: str(b.password, 300), name: str(b.name, 200), company: str(b.company, 200), acceptTerms: b.acceptTerms, marketingConsent: b.marketingConsent === true, draft: b.draft && typeof b.draft === 'object' ? b.draft : null, ip, ua: req.headers['user-agent'] });
+        await identity.register({ email: str(b.email, 254), password: str(b.password, 300), name: str(b.name, 200), company: str(b.company, 200), acceptTerms: b.acceptTerms, marketingConsent: b.marketingConsent === true, handover: typeof b.handover === 'string' ? b.handover.slice(0, 200) : null, draft: b.draft && typeof b.draft === 'object' ? b.draft : null, ip, ua: req.headers['user-agent'] });
         send(req, res, 202, { ok: true, message: 'Wir haben Ihnen eine E-Mail zur Bestätigung gesendet, sofern die Adresse noch nicht registriert ist.' }); return true;
       }
       if (r === '/auth/login' && method === 'POST') {
@@ -121,6 +134,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         const out = await billing.applyEvent(tenantId, { id: String(ev.id || '').slice(0, 200), type: String(ev.type || ''), invoice: ev.invoice });
         send(req, res, 200, { ok: true, applied: Boolean(out.applied), duplicate: Boolean(out.duplicate) }); return true;
       }
+      if (r === '/billing/usage' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, await billing.usage(t.tenantId)); return true; }
       if (r === '/billing/invoices' && method === 'GET') { /* nach Authentifizierung unten */ }
       // ── angemeldet ──
       const s = await authenticate(req);
@@ -165,14 +179,50 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         if (sub === '/rollback' && method === 'POST') { const b = await readJson(req); const v = Number(b.version); if (!Number.isInteger(v) || v < 1 || v > 2147483647) throw new ApiError(422, 'validierung', 'Version fehlt.'); send(req, res, 200, await assistants.rollback(t(ROLES.manage), id, s.user.id, v)); return true; }
         if ((sub === '/pause' || sub === '/resume') && method === 'POST') { send(req, res, 200, await assistants.setPaused(t(ROLES.manage), id, s.user.id, sub === '/pause')); return true; }
         if (sub === '/readiness' && method === 'GET') { send(req, res, 200, await assistants.readiness(t(ROLES.read), id, { emailVerified: s.user.emailVerified })); return true; }
-        if (sub === '/activation' && method === 'POST') {
-          const out = await assistants.requestActivation(t(ROLES.manage), id, s.user.id, { emailVerified: s.user.emailVerified });
+        if (sub === '/activation' && method === 'POST') {   // Altpfad: entspricht „Einrichtung starten“
+          const out = await provisioning.submit(t(ROLES.manage), id, s.user.id, { emailVerified: s.user.emailVerified });
+          if (out.existing) throw new ApiError(409, 'bereits', 'Die Einrichtung wurde bereits gestartet.');
           await notify.send({ template: 'activation_requested', to: s.user.email, userId: s.user.id, tenantId: t(ROLES.read), data: { assistant: out.assistantName } });
-          send(req, res, 202, { status: out.status }); return true;
+          send(req, res, 202, { status: 'aktivierung_angefragt', job: out.job }); return true;
         }
       }
+      // Einrichtung (Onboarding): Status, Einreichen, Testgespräch, Freigabe, Wiederholen, Abbrechen; Dokumente
+      m = r.match(new RegExp(`^/assistants/${ID}/onboarding(?:/(submit|test|approve|retry|cancel))?$`));
+      if (m) {
+        const id = m[1], act = m[2] || '';
+        if (!act && method === 'GET') { const t = tenantOf(req, s, ROLES.read); send(req, res, 200, await provisioning.status(t.tenantId, id, { emailVerified: s.user.emailVerified })); return true; }
+        if (act && method === 'POST') {
+          if (act === 'submit') {
+            const t = tenantOf(req, s, ROLES.manage); rate('submit:' + t.tenantId, 20, 3600e3);
+            const out = await provisioning.submit(t.tenantId, id, s.user.id, { emailVerified: s.user.emailVerified });
+            if (!out.existing) await notify.send({ template: 'activation_requested', to: s.user.email, userId: s.user.id, tenantId: t.tenantId, data: { assistant: out.assistantName } });
+            send(req, res, out.existing ? 200 : 202, { job: out.job, existing: out.existing }); return true;
+          }
+          if (act === 'test') { const t = tenantOf(req, s, ROLES.edit); rate('otest:' + t.tenantId, 30, 3600e3); send(req, res, 200, await provisioning.simulatedTest(t.tenantId, id)); return true; }
+          if (act === 'approve') {   // ausdrückliche Freigabe: Passwort-Bestätigung und Zustimmung zum Wortlaut
+            const t = tenantOf(req, s, ROLES.manage); rate('approve:' + s.user.id, 10, 3600e3); const b = await readJson(req);
+            if (b.confirm !== true) throw new ApiError(422, 'validierung', 'Bitte bestätigen Sie die Freigabe ausdrücklich.', { fields: { confirm: 'erforderlich' } });
+            await identity.confirmPassword(s.user.id, str(b.password, 300));
+            send(req, res, 200, await provisioning.approve(t.tenantId, id, s.user.id)); return true;
+          }
+          if (act === 'retry') { const t = tenantOf(req, s, ROLES.manage); rate('retry:' + t.tenantId, 20, 3600e3); send(req, res, 200, await provisioning.retry(t.tenantId, id, s.user.id)); return true; }
+          if (act === 'cancel') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, await provisioning.cancel(t.tenantId, id, s.user.id)); return true; }
+        }
+      }
+      m = r.match(new RegExp(`^/assistants/${ID}/documents(?:/${ID})?$`));
+      if (m) {
+        const id = m[1], docId = m[2];
+        if (!docId && method === 'GET') { const t = tenantOf(req, s, ROLES.read); send(req, res, 200, { documents: await documents.list(t.tenantId, id), limits: documents.limits }); return true; }
+        if (!docId && method === 'POST') {
+          const t = tenantOf(req, s, ROLES.edit); rate('doc:' + t.tenantId, 60, 3600e3);
+          const name = new URL(req.url, 'http://x').searchParams.get('name') || '';
+          const buffer = await readBuf(req, documents.limits.maxFileBytes);
+          send(req, res, 201, await documents.add(t.tenantId, id, s.user.id, { filename: name, buffer })); return true;
+        }
+        if (docId && method === 'DELETE') { const t = tenantOf(req, s, ROLES.edit); send(req, res, 200, await documents.remove(t.tenantId, id, s.user.id, docId)); return true; }
+      }
       if (r === '/billing/subscription' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { subscription: await billing.current(t.tenantId), payment: billing.capabilities() }); return true; }
-      if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email)); return true; }
+      if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email, b.interval === undefined ? 'monthly' : str(b.interval, 10))); return true; }
       if (r === '/billing/invoices' && method === 'GET') { const t = tenantOf(req, s, ROLES.billingRead); send(req, res, 200, { invoices: await billing.invoices(t.tenantId) }); return true; }
       if (r === '/billing/subscription/cancel' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); send(req, res, 200, await billing.cancel(t.tenantId, s.user.id, s.user.email)); return true; }
       // Team (Mitglieder, Einladungen)
@@ -194,8 +244,7 @@ export function createApi({ config, identity, assistants, billing, payment, botc
         const t = tenantOf(req, s, ROLES.manage);
         if (!operator) throw new ApiError(503, 'betreiber', 'Betreiberverbindung (TELVO_OPERATOR_DATABASE_URL) nicht konfiguriert.');
         if (r === '/dev/operator/confirm-subscription' && method === 'POST') { send(req, res, 200, await operator.confirmSubscription(t.tenantId, 'dev-operator')); return true; }
-        m = r.match(new RegExp(`^/dev/operator/(activate|reject)/${ID}$`));
-        if (m && method === 'POST') { send(req, res, 200, m[1] === 'activate' ? await operator.activate(t.tenantId, m[2], 'dev-operator') : await operator.reject(t.tenantId, m[2], 'dev', 'dev-operator')); return true; }
+        if (r === '/dev/operator/pool-add' && method === 'POST') { const b = await readJson(req); send(req, res, 200, await operator.poolAdd(str(b.did, 20), str(b.provider, 60), 'dev-operator')); return true; }
       }
       if (r === '/audit' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { entries: await audit.list(t.tenantId, Math.min(200, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 50))) }); return true; }
       throw new ApiError(404, 'nicht_gefunden', 'Nicht gefunden.');

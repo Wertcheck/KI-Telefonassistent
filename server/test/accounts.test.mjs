@@ -238,7 +238,7 @@ test('Aktivierung: Gate-Prüfung (E-Mail, Konfiguration, Rufnummer, Tarif); simu
   assert.equal((await c.post(`/assistants/${id}/activation`, {})).status, 409);
   await c.put(`/assistants/${id}/draft`, { model: validModel() }, { 'if-match': '"1"' }); await c.post(`/assistants/${id}/publish`, {});
   await c.post('/billing/subscription', { planId: 'starter' });
-  r = await c.get(`/assistants/${id}/readiness`); assert.deepEqual(r.body.gates.map((g) => [g.id, g.ok]), [['email', true], ['konfiguration', true], ['rufnummer', true], ['tarif', false]], 'Tarif nur vorgemerkt ≠ aktiv');
+  r = await c.get(`/assistants/${id}/readiness`); assert.deepEqual(r.body.gates.map((g) => [g.id, g.ok]), [['email', true], ['konfiguration', true], ['rufnummer', true], ['tarif', true]], 'Tarifwahl genügt zum Einreichen (Zahlung erst für Live)');
   assert.equal((await c.post(`/assistants/${id}/pause`, {})).status, 409);
 });
 

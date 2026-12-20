@@ -131,6 +131,14 @@ export function loadConfig(env = process.env) {
     const bad = sameSiteProblems(cfg.apiPublicUrl, [cfg.portalBase, ...origins]);
     if (bad.length) throw new Error('Portal/API nicht same-site oder ohne HTTPS: ' + bad.join(', '));
   }
+  // Telefonie (Einrichtung): none | sandbox | sipgate (vorbereitet) | test-live (nur Test)
+  const telDriver = env.TELVO_TELEPHONY_DRIVER || 'none';
+  if (!['none', 'sandbox', 'sipgate', 'test-live'].includes(telDriver)) throw new Error('TELVO_TELEPHONY_DRIVER muss none, sandbox oder sipgate sein.');
+  if (production && telDriver === 'test-live') throw new Error('Der Telefonie-Testtreiber ist in Produktion nicht erlaubt.');
+  if (production && telDriver === 'sipgate' && env.TELVO_TELEPHONY_LIVE_APPROVED !== '1') throw new Error('Echter Telefonieanbieter in Produktion nur mit TELVO_TELEPHONY_LIVE_APPROVED=1 (ausdrückliche Freigabe).');
+  cfg.telephony = { driver: telDriver, routingConfirmed: env.TELVO_TELEPHONY_ROUTING_CONFIRMED === '1' };
+  // Hintergrund-Worker für Provisionierung (Kunden-Schritte) – in Produktion standardmäßig an, sonst nur mit TELVO_PROVISIONING_WORKER=1
+  cfg.provisioningWorker = env.TELVO_PROVISIONING_WORKER === '1' || (production && env.TELVO_PROVISIONING_WORKER !== '0');
   cfg.botcheck = { mode: env.TELVO_BOTCHECK || '', secret: env.TELVO_TURNSTILE_SECRET || '', siteKey: env.TELVO_TURNSTILE_SITEKEY || '', verifyUrl: env.TELVO_TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify' };
   if (cfg.botcheck.mode && !['basic', 'turnstile'].includes(cfg.botcheck.mode)) throw new Error('TELVO_BOTCHECK muss „basic“ oder „turnstile“ sein.');
   if (cfg.botcheck.mode === 'turnstile' && (!cfg.botcheck.secret || !cfg.botcheck.siteKey)) throw new Error('TELVO_BOTCHECK=turnstile verlangt TELVO_TURNSTILE_SECRET und TELVO_TURNSTILE_SITEKEY.');

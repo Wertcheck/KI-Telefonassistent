@@ -24,10 +24,10 @@ export function createPayment({ config, fetchImpl = fetch }) {
   return {
     driver: config.paymentDriver,
     /** Legt beim Anbieter eine Checkout-Sitzung an und gibt NUR die https-URL zurück (Weiterleitung des Kunden). */
-    async createCheckout({ reference, plan, email }) {
+    async createCheckout({ reference, plan, email, interval = 'monthly', amountCents = plan.monthly_cents }) {
       if (config.paymentDriver !== 'checkout') return null;
       const r = await fetchImpl(p.checkoutUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${p.apiKey}` }, signal: AbortSignal.timeout(8000),
-        body: JSON.stringify({ reference, plan: { id: plan.id, name: plan.name, monthlyCents: plan.monthly_cents, setupCents: plan.setup_cents }, customerEmail: email, successUrl: p.returnBase + '#/plan?checkout=ok', cancelUrl: p.returnBase + '#/plan?checkout=abgebrochen' }) });
+        body: JSON.stringify({ reference, interval, amountCents, plan: { id: plan.id, name: plan.name, monthlyCents: plan.monthly_cents, setupCents: plan.setup_cents }, customerEmail: email, successUrl: p.returnBase + '#/plan?checkout=ok', cancelUrl: p.returnBase + '#/plan?checkout=abgebrochen' }) });
       if (!r.ok) throw new Error(`Checkout ${r.status}`);
       const j = await r.json(); if (typeof j?.url !== 'string' || !/^https:\/\//.test(j.url)) throw new Error('Checkout ohne https-URL');
       return { url: j.url };

@@ -90,7 +90,11 @@ export function createAssistants({ db, audit }) {
         await c.query(`UPDATE assistant_configs SET state = 'abgeloest' WHERE assistant_id = $1 AND state = 'veroeffentlicht'`, [id]);
         await c.query(`UPDATE assistant_configs SET state = 'veroeffentlicht', model = $3, published_at = now(), note = $4, rev = rev + 1, updated_at = now() WHERE assistant_id = $1 AND version = $2`,
           [id, d.version, JSON.stringify(v.model), note ? String(note).slice(0, 300) : null]);
-        const status = a.status === 'entwurf' ? 'bereit' : a.status;
+        let status = a.status === 'entwurf' ? 'bereit' : a.status;
+        if (a.status === 'aktivierung_angefragt') {   // laufende Einrichtung gehört zur alten Version → abbrechen, Kunde reicht neu ein
+          await c.query(`SELECT cancel_provisioning(app_tenant(), id, $2, 'Konfiguration geändert – bitte Einrichtung erneut starten.') FROM provisioning_jobs WHERE assistant_id = $1 AND stage NOT IN ('active','sandbox_complete','canceled')`, [id, `user:${userId}`]);
+          status = 'bereit';
+        }
         await c.query('UPDATE assistants SET active_version = $2, status = $3, updated_at = now() WHERE id = $1', [id, d.version, status]);
         // Brücke zur Voice-Schicht (liest tenant_config): NUR für bereits aktivierte Assistenten. Vor der Aktivierung hat eine Veröffentlichung keine Wirkung auf Anrufe.
         if (a.status === 'aktiv' || a.status === 'pausiert') await syncVoice(c, v.model);
@@ -154,28 +158,15 @@ export function createAssistants({ db, audit }) {
       return T(tenantId, async (c) => {
         const a = await mustGet(c, id);
         const active = a.active_version ? (await c.query('SELECT model FROM assistant_configs WHERE assistant_id = $1 AND version = $2', [id, a.active_version])).rows[0] : null;
-        const sub = (await c.query('SELECT status, simulated FROM subscriptions')).rows[0];
+        const sub = (await c.query('SELECT status, simulated, plan_id FROM subscriptions')).rows[0];
         const nr = active?.model?.rufnummer;
         const gates = [
           { id: 'email', label: 'E-Mail-Adresse bestätigt', ok: Boolean(ctx.emailVerified), hint: 'Bestätigen Sie den Link in der Registrierungs-E-Mail.' },
           { id: 'konfiguration', label: 'Konfiguration veröffentlicht', ok: Boolean(active), hint: 'Prüfen und veröffentlichen Sie Ihre Einstellungen.' },
           { id: 'rufnummer', label: 'Rufnummer-Angaben vollständig', ok: Boolean(nr && (nr.variante !== 'weiterleitung' || String(nr.bestehendeNummer || '').trim())), hint: 'Geben Sie Ihre bestehende Nummer an oder wählen Sie „Neue Nummer“.' },
-          { id: 'tarif', label: 'Tarif aktiv', ok: Boolean(sub && sub.status === 'aktiv' && !sub.simulated) , hint: sub ? (sub.simulated ? 'Der Tarif wurde nur im Testmodus gebucht (keine echte Zahlung).' : 'Der Tarif ist noch nicht aktiv.') : 'Wählen Sie einen Tarif.' },
+          { id: 'tarif', label: 'Tarif gewählt', ok: Boolean(sub && sub.status !== 'beendet'), hint: 'Wählen Sie einen Tarif. Die Zahlung ist erst für die Live-Schaltung erforderlich.' },
         ];
-        return { ready: gates.every((g) => g.ok), gates, info: ['Ein echter Testanruf ist noch nicht verfügbar; die Textvorschau zeigt ein Beispielgespräch.', 'Telvo richtet Rufnummer und Weiterleitung nach Ihrer Anfrage ein.'], status: a.status };
-      });
-    },
-
-    async requestActivation(tenantId, id, userId, ctx) {
-      const r = await this.readiness(tenantId, id, ctx);
-      if (!r.ready) throw new ApiError(409, 'nicht_bereit', 'Die Aktivierung ist noch nicht möglich.', { gates: r.gates });
-      return T(tenantId, async (c) => {
-        const a = await mustGet(c, id, true);
-        if (a.status === 'aktiv' || a.status === 'aktivierung_angefragt') throw new ApiError(409, 'bereits', 'Die Aktivierung wurde bereits angefragt oder ist abgeschlossen.');
-        await c.query(`INSERT INTO activation_requests (tenant_id, assistant_id, config_version, requested_by) VALUES (app_tenant(), $1, $2, $3)`, [id, a.active_version, userId]);
-        await c.query(`UPDATE assistants SET status = 'aktivierung_angefragt', updated_at = now() WHERE id = $1`, [id]);
-        await c.query(`INSERT INTO audit_log (tenant_id, actor, action, detail) VALUES (app_tenant(), $1, 'aktivierung.angefragt', $2)`, [`user:${userId}`, JSON.stringify({ assistant: id, version: a.active_version })]);
-        return { status: 'aktivierung_angefragt', assistantName: a.name };
+        return { ready: gates.every((g) => g.ok), gates, info: ['Die Einrichtung läuft automatisch: Prüfung, Provisionierung, Test, Ihre Freigabe, Aktivierung.', 'Ein echter Testanruf ist nicht freigegeben; es gibt einen automatischen Selbsttest und ein simuliertes Testgespräch.'], status: a.status };
       });
     },
   };

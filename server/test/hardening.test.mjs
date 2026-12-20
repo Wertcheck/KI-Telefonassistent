@@ -13,10 +13,10 @@ import { TelvoModel } from '../core/model.mjs';
 const ORIGIN = 'http://portal.test';
 const T = await testDb();
 const skip = T ? false : 'TELVO_TEST_PG_HOST nicht gesetzt';
-const silent = { info() {}, warn() {}, error() {} };
+const silent = process.env.TELVO_TEST_LOG ? { info() {}, warn() {}, error: (...a) => console.error('LOG', JSON.stringify(a)) } : { info() {}, warn() {}, error() {} };
 let app, acc, base;
 if (T) {
-  const config = loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '1000', TELVO_ACCOUNT_MIN_MS: '0', TELVO_DEV_OPERATOR: '1' });
+  const config = loadConfig({ TELVO_ALLOWED_ORIGINS: ORIGIN, TELVO_ACCOUNT_LIMIT_SCALE: '1000', TELVO_ACCOUNT_MIN_MS: '0', TELVO_DEV_OPERATOR: '1', TELVO_TELEPHONY_DRIVER: 'test-live' });
   acc = createAccounts({ config, db: T.db4, operatorDb: T.dbOp, logger: silent });
   app = createApp({ config, provider: createMockProvider(), logger: silent, api: acc.handle });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
@@ -51,6 +51,16 @@ const owner = async () => { const c = await T.owner(); return c; };
 const asApp = (tenantId, sql, params) => T.db4.withTenant(tenantId, (c) => c.query(sql, params));
 const tstatus = async (t) => (await asApp(t, 'SELECT status FROM tenants')).rows[0].status;
 const ncfg = async (t) => (await asApp(t, 'SELECT count(*) AS n FROM tenant_config')).rows[0].n;
+let poolN = 0;
+/** Führt einen eingereichten Assistenten durch Prüfung/Provisionierung/Test bis zur Freigabe und aktiviert ihn über den Betreiber-Worker (Testtreiber „test-live“). */
+async function goLive(u, id) {
+  await u.c.post('/dev/operator/pool-add', { did: `+4930${String(200000 + ++poolN)}`, provider: 'test' });
+  await acc.provisioning.tick();
+  const st = (await u.c.get(`/assistants/${id}/onboarding`)).body; assert.equal(st.job.stage, 'awaiting_approval', JSON.stringify(st.job));
+  assert.equal((await u.c.post(`/assistants/${id}/onboarding/approve`, { confirm: true, password: PW })).status, 200);
+  await acc.provisioning.activationTick();
+  return st.job.id;
+}
 
 // ── N12 ─────────────────────────────────────────────────────────────
 test('N12: Token-Links liegen nur verschlüsselt und befristet in der Outbox; Bereinigung löscht sie', { skip }, async () => {
@@ -156,7 +166,7 @@ test('H6: Laufzeitrolle hat keine Löschrechte auf Mandanten/Verträge und nur S
   await denied('UPDATE memberships SET user_id = gen_random_uuid()'); await denied("UPDATE audit_log SET action = 'x'"); await denied('DELETE FROM audit_log');
   await denied("UPDATE plans SET monthly_cents = 1"); await denied("UPDATE subscriptions SET tenant_id = gen_random_uuid()");
   // Mandant löschen nur zweistufig über die Funktion
-  await denied('SELECT operator_erase_tenant(gen_random_uuid(), $1)', ['x']); await denied('SELECT operator_confirm_subscription(gen_random_uuid(), $1)', ['x']); await denied('SELECT operator_activate_assistant(gen_random_uuid(), gen_random_uuid(), $1)', ['x']); await denied('SELECT * FROM operator_open_requests()');
+  await denied('SELECT operator_erase_tenant(gen_random_uuid(), $1)', ['x']); await denied('SELECT operator_confirm_subscription(gen_random_uuid(), $1)', ['x']); await denied('SELECT operator_activate_job(gen_random_uuid(), $1)', ['x']); await denied('SELECT * FROM operator_pool_list()'); await denied('SELECT * FROM claim_activation_job()'); await denied('SELECT * FROM operator_open_requests()');
   await denied('SELECT * FROM operator_log');
   // Veröffentlichte Versionen sind unveränderlich
   const a = (await u.c.get('/assistants')).body.assistants[0];
@@ -230,7 +240,7 @@ test('Aktivierung und Pause/Fortsetzen: Voraussetzungen, Betreiberschritt, dauer
   assert.equal((await c.post(`/assistants/${id}/publish`, {})).body.status, 'bereit');
   assert.equal((await c.post(`/assistants/${id}/activation`)).status, 409);
   await c.post('/billing/subscription', { planId: 'starter' });
-  r = (await c.get(`/assistants/${id}/readiness`)).body; assert.deepEqual(r.gates.filter((g) => !g.ok).map((g) => g.id), ['tarif'], 'vorgemerkt ≠ aktiv');
+  r = (await c.get(`/assistants/${id}/readiness`)).body; assert.deepEqual(r.gates.filter((g) => !g.ok).map((g) => g.id), [], 'Tarifwahl genügt zum Einreichen; Zahlung erst für Live');
   await c.post('/dev/operator/confirm-subscription');
   assert.equal((await c.get(`/assistants/${id}/readiness`)).body.ready, true);
   const o = await owner();
@@ -241,10 +251,10 @@ test('Aktivierung und Pause/Fortsetzen: Voraussetzungen, Betreiberschritt, dauer
   assert.ok((await acc.notify.outbox({ to: 'akt@example.test' })).some((m) => m.template === 'activation_requested'));
   assert.equal((await tstatus(t)), 'entwurf', 'Voice bleibt aus');
   // Betreiber lehnt ab → zurück auf bereit, erneut anfragen möglich
-  assert.equal((await c.post(`/dev/operator/reject/${id}`)).status, 200); assert.equal(await st(), 'bereit');
+  assert.equal((await c.post(`/assistants/${id}/onboarding/cancel`)).status, 200); assert.equal(await st(), 'bereit');
   assert.equal((await c.post(`/assistants/${id}/activation`)).status, 202);
-  assert.equal((await c.post(`/dev/operator/activate/${id}`)).status, 200); assert.equal(await st(), 'aktiv');
-  assert.equal((await c.post(`/dev/operator/activate/${id}`)).status, 409, 'nur aus „angefragt“');
+  const jobId = await goLive(u, id); assert.equal(await st(), 'aktiv');
+  await assert.rejects(acc.operator.activateJob(jobId, 'x'), (e) => e.status === 409, 'nur einmal');
   assert.equal((await tstatus(t)), 'aktiv', 'Voice-Schicht sieht aktiven Mandanten');
   assert.equal((await ncfg(t)), '1', 'aktive Konfiguration übernommen');
   assert.equal((await c.post(`/assistants/${id}/activation`)).status, 409);
@@ -262,7 +272,7 @@ test('Aktivierung und Pause/Fortsetzen: Voraussetzungen, Betreiberschritt, dauer
   // Datenbank erzwingt Übergänge auch ohne API
   await assert.rejects(asApp(t, "UPDATE assistants SET status = 'entwurf'"), (e) => e.code === 'TV001');
   const au = (await c.get('/audit')).body.entries.map((e) => e.action);
-  for (const x of ['aktivierung.angefragt', 'assistent.aktiviert', 'assistent.pausiert', 'assistent.fortgesetzt', 'aktivierung.abgelehnt']) assert.ok(au.includes(x), x);
+  for (const x of ['einrichtung.eingereicht', 'einrichtung.freigegeben', 'assistent.aktiviert', 'assistent.pausiert', 'assistent.fortgesetzt', 'einrichtung.abgebrochen']) assert.ok(au.includes(x), x);
   await o.end();
 });
 
@@ -417,10 +427,12 @@ test('Betreibertrennung: Kunden-Rolle kann weder Vertrag bestätigen noch Assist
   // Betreiberfunktionen: fremde/falsche IDs und Zustände
   assert.equal((await c.post('/dev/operator/confirm-subscription')).status, 200);
   assert.equal((await c.post('/dev/operator/confirm-subscription')).status, 409);
-  assert.equal((await c.post(`/dev/operator/activate/${a}`)).status, 200, 'Betreiber schaltet frei (Anfrage lag vor)');
-  assert.equal((await c.post(`/dev/operator/activate/${a}`)).status, 409, 'nur einmal');
+  { const oo = await owner(); await oo.query("UPDATE assistants SET status = 'bereit' WHERE id = $1", [a]); await oo.end(); }   // Zustand nach dem Manipulationsversuch zurücksetzen (nur Eigentümerrolle)
+  assert.equal((await c.post(`/assistants/${a}/activation`)).status, 202);
+  const jid = await goLive(u, a); assert.equal((await c.get(`/assistants/${a}`)).body.status, 'aktiv', 'Betreiber-Worker schaltet nach Freigabe frei');
+  await assert.rejects(acc.operator.activateJob(jid, 'x'), (e) => e.status === 409, 'nur einmal');
   const other = await user('opsep2@example.test'); const oa = (await other.c.get('/assistants')).body.assistants[0].id;
-  assert.ok([404, 409].includes((await c.post(`/dev/operator/activate/${oa}`)).status), 'fremder Assistent nicht aktivierbar');
+  await assert.rejects(acc.operator.activateJob(oa, 'x'), (e) => [404, 409].includes(e.status), 'fremde ID ist kein Auftrag');
   const open = await acc.operator.openRequests(); assert.ok(Array.isArray(open));
 });
 

@@ -60,8 +60,9 @@ export function createIdentity({ db, config, notify, audit, logger }) {
 
   const api = {
     userView, memberships, mfaRequired,
+    async createHandover(hash, model) { return db.system(async (c) => (await c.query('SELECT create_handover($1, $2) AS ok', [hash, JSON.stringify(model)])).rows[0].ok); },
 
-    async register({ email, password, name = '', company = '', acceptTerms, marketingConsent = false, draft = null, ip, ua }) {
+    async register({ email, password, name = '', company = '', acceptTerms, marketingConsent = false, draft = null, handover = null, ip, ua }) {
       email = normEmail(email);
       if (!isEmail(email)) throw new ApiError(422, 'validierung', 'Bitte geben Sie eine gültige E-Mail-Adresse an.', { fields: { email: 'ungueltig' } });
       const pw = passwordProblems(password, email);
@@ -69,6 +70,10 @@ export function createIdentity({ db, config, notify, audit, logger }) {
       if (acceptTerms !== true) throw new ApiError(422, 'validierung', 'Bitte stimmen Sie den AGB und der Datenschutzerklärung zu.', { fields: { acceptTerms: 'erforderlich' } });
       const existing = await db.system(async (c) => (await c.query('SELECT id FROM users WHERE email = $1', [email])).rows[0]);
       if (existing) { await dummyVerify(password); await notify.send({ template: 'already_registered', to: email, userId: existing.id }); return { ok: true }; }   // gleiche Antwort: keine Konto-Erkennung
+      if (handover && typeof handover === 'string' && handover.length <= 200) {   // Einrichtungsangaben aus dem Website-Assistenten (einmalig einlösbar)
+        const m = await db.system(async (c) => (await c.query('SELECT consume_handover($1) AS m', [sha256(handover)])).rows[0].m);
+        if (m && typeof m === 'object') draft = m;
+      }
       const pwHash = await hashPassword(password);
       let user;
       try {
