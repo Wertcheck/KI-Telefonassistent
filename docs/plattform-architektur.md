@@ -170,7 +170,7 @@ CREATE POLICY tenant_isolation ON knowledge_items
 
 | Regel | Begründung |
 |---|---|
-| Jeder Mandantenzugriff läuft in einer **eigenen Transaktion**: `BEGIN; SELECT set_config('app.tenant_id', $1, true); …; COMMIT;` | der dritte Parameter `true` macht die Einstellung transaktionslokal; sie verfällt bei `COMMIT`/`ROLLBACK` und kann nicht in die nächste Nutzung der Pool-Verbindung durchsickern **[Annahme]** |
+| Jeder Mandantenzugriff läuft in einer **eigenen Transaktion**: `BEGIN; SELECT set_config('app.tenant_id', $1, true) (+ `app.tenant_exp`/`app.tenant_sig`, HMAC – seit Migration 0011, siehe docs/sicherheit-pentest-und-oidc.md); …; COMMIT;` | der dritte Parameter `true` macht die Einstellung transaktionslokal; sie verfällt bei `COMMIT`/`ROLLBACK` und kann nicht in die nächste Nutzung der Pool-Verbindung durchsickern **[Annahme]** |
 | **Nie** `SET app.tenant_id` ohne `LOCAL` und nie auf einer Pool-Verbindung dauerhaft | sonst erbt der nächste Aufrufer den Kontext |
 | Einzige Zugriffsfunktion: `withTenant(tenantId, async (client) => …)`; direkter `pool.query` ist für Mandantendaten verboten (Lint-/Test-Regel) | ein einziger Durchgang statt vieler Wege |
 | Mandant stammt nie aus Anfrage-Body, Query oder Modellausgabe, sondern aus Sitzung/Auth oder aus `resolve_route(did)` eines verifizierten Webhooks | Prompt-Injection und Manipulationsschutz |

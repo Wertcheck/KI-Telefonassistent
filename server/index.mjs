@@ -17,11 +17,12 @@ let voice = null, db = null, api = null;
 if (config.db.configured) {
   const { createDb } = await import('./db/index.mjs');
   const { platformRepo } = await import('./db/repos.mjs');
-  db = createDb({ connectionString: config.db.url, max: config.db.poolMax, statementTimeoutMs: config.db.statementTimeoutMs });
+  db = createDb({ tenantCtxKey: config.tenantCtxKey, connectionString: config.db.url, max: config.db.poolMax, statementTimeoutMs: config.db.statementTimeoutMs });
   const { createAccounts } = await import('./accounts.mjs');
-  const operatorDb = config.devOperator && config.db.operatorUrl ? createDb({ connectionString: config.db.operatorUrl, max: 2 }) : null;   // Betreiberverbindung nur lokal/Test für die Dev-Endpunkte
-  const provisionerDb = config.provisioningWorker && config.db.provisionerUrl ? createDb({ connectionString: config.db.provisionerUrl, max: 3, statementTimeoutMs: config.db.statementTimeoutMs }) : null;   // eigene Worker-Rolle (telvo_provisioner)
+  const operatorDb = config.devOperator && config.db.operatorUrl ? createDb({ tenantCtxKey: config.tenantCtxKey, connectionString: config.db.operatorUrl, max: 2 }) : null;   // Betreiberverbindung nur lokal/Test für die Dev-Endpunkte
+  const provisionerDb = config.provisioningWorker && config.db.provisionerUrl ? createDb({ tenantCtxKey: config.tenantCtxKey, connectionString: config.db.provisionerUrl, max: 3, statementTimeoutMs: config.db.statementTimeoutMs }) : null;   // eigene Worker-Rolle (telvo_provisioner)
   api = createAccounts({ config, db, operatorDb, provisionerDb, logger }).handle;
+  if (!(await db.contextKeyOk())) logger.error('db.mandantenkontext_schluessel', { hinweis: 'TELVO_TENANT_CTX_KEY passt nicht zur Datenbank (node scripts/tenant-ctx-key.mjs install) oder Migration 0011 fehlt: Mandantenzugriffe bleiben leer (fail-closed).' });
   logger.info('konto_api.bereit', { zahlung: config.paymentDriver, mail: config.mailDriver });
 } else logger.info('konto_api.nicht_konfiguriert', { fehlt: 'TELVO_DATABASE_URL' });
 if (config.voice.configured) {

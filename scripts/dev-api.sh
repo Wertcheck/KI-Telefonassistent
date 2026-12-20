@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 H=${TELVO_TEST_PG_HOST:-/tmp/telvo-pgtest}; P=${TELVO_TEST_PG_PORT:-5499}; DB=${TELVO_DEV_DB:-telvo_dev}   # eigene Datenbank + PORT je Nutzer möglich (parallele Läufe)
+# Schlüssel des signierten Mandantenkontexts (Migration 0011): nur lokaler Entwicklungswert; Produktion verlangt TELVO_TENANT_CTX_KEY aus dem Secret-Store
+export TELVO_TENANT_CTX_KEY=${TELVO_TENANT_CTX_KEY:-telvo-dev-only-tenant-context-key-do-not-use-in-production-0001}
 psql -h "$H" -p "$P" -U postgres -d postgres -q -v ON_ERROR_STOP=1 -f db/setup-roles.sql
 psql -h "$H" -p "$P" -U postgres -d postgres -q -c "DROP DATABASE IF EXISTS ${DB} WITH (FORCE)" -c "CREATE DATABASE ${DB} OWNER telvo_owner"
 node -e "import('./server/db/migrate.mjs').then(m=>m.migrate({host:'$H',port:$P,database:'${DB}',user:'telvo_owner'},{log:console.log}))"

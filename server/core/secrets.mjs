@@ -20,6 +20,7 @@ export function validateSecrets(cfg, env) {
   const issues = [];
   const check = (name, value, opt) => { if (!value) return; const p = secretProblem(value, opt); if (p) issues.push(`${name}: ${p}`); };
   if (cfg.accounts?.enabled && !env.TELVO_HASH_SECRET) issues.push('TELVO_HASH_SECRET: fehlt');
+  if (!env.TELVO_TENANT_CTX_KEY) issues.push('TELVO_TENANT_CTX_KEY: fehlt'); check('TELVO_TENANT_CTX_KEY', env.TELVO_TENANT_CTX_KEY);
   check('TELVO_HASH_SECRET', env.TELVO_HASH_SECRET); check('TELVO_WEBHOOK_SECRET', env.TELVO_WEBHOOK_SECRET);
   check('TELVO_PAYMENT_WEBHOOK_SECRET', env.TELVO_PAYMENT_WEBHOOK_SECRET); check('TELVO_PAYMENT_EVENT_KEY', env.TELVO_PAYMENT_EVENT_KEY);
   check('TELVO_TELEPHONY_WEBHOOK_SECRET', env.TELVO_TELEPHONY_WEBHOOK_SECRET); check('TELVO_MAIL_WEBHOOK_SECRET', env.TELVO_MAIL_WEBHOOK_SECRET); check('TELVO_PAYMENT_API_KEY', env.TELVO_PAYMENT_API_KEY, { min: 16 });
@@ -27,7 +28,7 @@ export function validateSecrets(cfg, env) {
   if (cfg.mailDriver === 'smtp') check('TELVO_SMTP_PASS', env.TELVO_SMTP_PASS, { min: 8 });
   const dk = cfg.dataKey; if (dk && (new Set(dk).size < 8)) issues.push('TELVO_DATA_KEY: erkennbar schwach (zu wenig Vielfalt)');
   const seen = new Map();   // Geheimnisse dürfen nicht für mehrere Zwecke wiederverwendet werden
-  for (const k of ['TELVO_HASH_SECRET', 'TELVO_WEBHOOK_SECRET', 'TELVO_PAYMENT_WEBHOOK_SECRET', 'TELVO_PAYMENT_EVENT_KEY', 'TELVO_TELEPHONY_WEBHOOK_SECRET', 'TELVO_MAIL_WEBHOOK_SECRET', 'TELVO_TURNSTILE_SECRET', 'OPENAI_WEBHOOK_SECRET']) { const v = env[k]; if (!v) continue; if (seen.has(v)) issues.push(`${k}: gleicher Wert wie ${seen.get(v)}`); else seen.set(v, k); }
+  for (const k of ['TELVO_HASH_SECRET', 'TELVO_WEBHOOK_SECRET', 'TELVO_PAYMENT_WEBHOOK_SECRET', 'TELVO_PAYMENT_EVENT_KEY', 'TELVO_TELEPHONY_WEBHOOK_SECRET', 'TELVO_MAIL_WEBHOOK_SECRET', 'TELVO_TURNSTILE_SECRET', 'OPENAI_WEBHOOK_SECRET', 'TELVO_TENANT_CTX_KEY']) { const v = env[k]; if (!v) continue; if (seen.has(v)) issues.push(`${k}: gleicher Wert wie ${seen.get(v)}`); else seen.set(v, k); }
   if (env.TELVO_DATA_KEY && [...seen.keys()].includes(env.TELVO_DATA_KEY)) issues.push('TELVO_DATA_KEY: gleicher Wert wie ein anderes Geheimnis');
   const users = new Map();   // getrennte Datenbankrollen (Rechtetrennung)
   for (const k of ['TELVO_DATABASE_URL', 'TELVO_OPERATOR_DATABASE_URL', 'TELVO_PROVISIONER_DATABASE_URL']) {

@@ -2,6 +2,7 @@
 import { randomBytes, createHmac } from 'node:crypto';
 import { dataKey, dataKeys } from './core/security.mjs';
 import { validateSecrets } from './core/secrets.mjs';
+import { resolveTenantCtxKey } from './core/tenantctx.mjs';
 
 const int = (v, d, min = 0, max = Infinity) => {
   if (v === undefined || v === '') return d;
@@ -133,6 +134,7 @@ export function loadConfig(env = process.env) {
   if (cfg.operator.legalForm && !['einzelunternehmen', 'ug'].includes(cfg.operator.legalForm)) throw new Error('TELVO_OPERATOR_FORM muss „einzelunternehmen“ oder „ug“ sein.');
   cfg.portalBase = env.TELVO_PORTAL_BASE_URL || 'http://localhost:4173/portal/';
   cfg.cookieSecure = env.TELVO_COOKIE_SECURE === '1';
+  cfg.tenantCtxKey = resolveTenantCtxKey(env);   // Pflicht in Produktion (wirft ohne Wert); sonst Entwicklungsschlüssel (Migration 0011)
   cfg.dataKey = dataKey(env);          // aktueller Schlüssel (Verschlüsselung)
   cfg.dataKeys = dataKeys(env);        // aktuell + vorherige (Entschlüsselung während einer Rotation)
   cfg.hashSecretPrev = (env.TELVO_HASH_SECRET_PREV || '').split(',').map((s) => s.trim()).filter((s) => s.length >= 32);   // frühere Geheimnisse: alte Abmeldelinks bleiben gültig

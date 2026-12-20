@@ -379,7 +379,7 @@ test('Audit-Lücken: Anmeldefehler/MFA-Fehler/Sperre werden protokolliert; Betre
 });
 
 // ───────────────────────── 6) Geheimnisse / Konfiguration ─────────────────────────
-const PROD = { NODE_ENV: 'production', TELVO_PROVIDER: 'sipgate', SIPGATE_API_BASE: 'https://api.example', SIPGATE_FLOW_ID: 'f', SIPGATE_TOKEN: 't', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.example',
+const PROD = { NODE_ENV: 'production', TELVO_TENANT_CTX_KEY: 'Zq8vK2mXr7TnB4wYc9LpD3sHj6FgA5eU1o', TELVO_PROVIDER: 'sipgate', SIPGATE_API_BASE: 'https://api.example', SIPGATE_FLOW_ID: 'f', SIPGATE_TOKEN: 't', TELVO_ALLOWED_ORIGINS: 'https://portal.telvo.example',
   TELVO_HASH_SECRET: 'Kq7!mZ2#vP9xR4$wL8nB5&tY3@cF6^hJ1', TELVO_WEBHOOK_SECRET: 'Hd4*sV8%gT2(nM7)xQ1_bW5+eZ9-rK3=p', TELVO_DATA_KEY: Buffer.from('0123456789abcdef0123456789ABCDEF').toString('base64') };
 test('Konfiguration: Produktion verweigert schwache/fehlende/wiederverwendete Geheimnisse – Meldungen enthalten nie den Wert', () => {
   loadConfig(PROD);   // gültig

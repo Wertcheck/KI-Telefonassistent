@@ -49,7 +49,9 @@ if (cmd === 'mail-preview') {   // ohne Datenbank
 }
 const url = process.env.TELVO_OPERATOR_DATABASE_URL;
 if (!url) { console.error('TELVO_OPERATOR_DATABASE_URL fehlt (Verbindung mit der Rolle telvo_operator).'); process.exit(2); }
-const db = createDb({ connectionString: url, max: 1 });
+const { DEV_TENANT_CTX_KEY } = await import('../server/core/tenantctx.mjs');
+// Die Betreiberrolle braucht den Mandantenkontext-Schlüssel nicht (nur operator_*-Funktionen, die intern selbst signieren); ohne Wert gilt ein wirkungsloser Entwicklungsschlüssel.
+const db = createDb({ connectionString: url, max: 1, tenantCtxKey: process.env.TELVO_TENANT_CTX_KEY || DEV_TENANT_CTX_KEY });
 const op = createOperator({ db, eventKey: process.env.TELVO_PAYMENT_EVENT_KEY || '' });
 const who = `operator:${process.env.USERNAME || process.env.USER || 'unbekannt'}`;
 try {

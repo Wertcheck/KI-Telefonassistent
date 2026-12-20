@@ -22,7 +22,7 @@ export function createTeam({ db, notify, audit }) {
   return {
     async members(tenantId) {
       return T(tenantId, async (c) => (await c.query(
-        `SELECT m.user_id, m.role, m.created_at, u.email, u.display_name FROM memberships m JOIN users u ON u.id = m.user_id ORDER BY m.created_at`)).rows
+        `SELECT user_id, role, created_at, email, display_name FROM tenant_members()`)).rows
         .map((r) => ({ userId: r.user_id, role: r.role, email: r.email, name: r.display_name, since: r.created_at })));
     },
     async invitations(tenantId) {
@@ -41,7 +41,7 @@ export function createTeam({ db, notify, audit }) {
       const info = await T(tenantId, async (c) => {
         const n = Number((await c.query('SELECT (SELECT count(*) FROM memberships) + (SELECT count(*) FROM invitations WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()) AS n')).rows[0].n);
         if (n >= MAX_MEMBERS) throw new ApiError(409, 'limit', `Es sind höchstens ${MAX_MEMBERS} Teammitglieder und offene Einladungen möglich.`);
-        const dup = (await c.query('SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1', [email])).rowCount;
+        const dup = (await c.query('SELECT tenant_has_member_email($1) AS d', [email])).rows[0].d;
         if (dup) throw new ApiError(409, 'bereits_mitglied', 'Diese Person gehört bereits zum Team.');
         const old = (await c.query(`SELECT role FROM invitations WHERE email = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()`, [email])).rows;
         if (old.some((o) => !mayGrant(actor.role, o.role))) throw new ApiError(409, 'einladung_offen', 'Für diese Adresse besteht bereits eine Einladung, die Sie nicht ersetzen dürfen.');
