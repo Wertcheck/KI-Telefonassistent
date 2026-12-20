@@ -53,3 +53,30 @@ Ausführliche Begründung, Quellen und Kosten: `docs/plattform-architektur.md` (
 
 ## D. Offen
 Siehe `OPEN_QUESTIONS.md` (u. a. Hosting-Anbieter, Telefonieanbieter, Modellwahl, Delegationsmodus, SIP-Absicherung, Rechtsprüfung).
+
+## C. SaaS-Plattform (Teil B von `docs/plattform-architektur.md`, Stand 2026-12-20, Planung, nichts implementiert)
+
+| Nr. | Thema | Empfehlung | Status |
+|---|---|---|---|
+| C1 | Zuschnitt | Modularer Monolith, drei Prozessarten (`api`, `voice`, `worker`), eine PostgreSQL-DB; keine Microservices im MVP | vorläufig |
+| C2 | Konfigurationsmodell | `TelvoModel` (v3 → v4, additiv) ist die einzige Quelle für Wizard, Portal, App und Voice; Entwurf → Validierung → Veröffentlichung → Rollback; Anrufe an Versions-Schnappschuss gebunden | vorläufig |
+| C3 | Journey | Wizard ohne Konto (lokaler Entwurf) → Sofortvorschau → Konto → Rückruf-Testanruf (begrenzt) → Tarif/Zahlung → Rufnummer → Aktivierung | vorläufig (D-3) |
+| C4 | Trennung | Telvo-Abonnement (`billing`) und Buchungen des Assistenten (`bookings`) getrennt; transaktionale und Marketing-E-Mails getrennt | vorläufig |
+| C5 | API | REST/OpenAPI 3.1, `/api/v1`, additive Änderungen, Idempotenz, ETag; Web (Cookie) und App (Bearer + Gerätesitzung) auf derselben API | vorläufig (D-13) |
+| C6 | Mobile | App erst nach Marktreife und stabilem Betrieb (Phase G); Mobile-Readiness-Pflichten ab Phase A; Technologie per Prototyp in Phase G (D-7) | vorläufig |
+| C7 | Offene Anbieterfragen | Portal-Framework, IdP, Zahlung, E-Mail, Hosting: Kriterien dokumentiert, keine Anbieterempfehlung | offen (D-1, D-2, D-4, D-5, D-8) |
+
+## D. Umsetzungsentscheidungen im 48-Stunden-Auftrag (2026-12-20)
+Details: `docs/plattform-architektur.md`, Abschnitt 33.
+
+| Nr. | Thema | Entscheidung | Status |
+|-----|-------|--------------|--------|
+| D1 | Portal-Frontend (D-1) | vanilla ES-Module, Hash-Router, Tokens und `TelvoModel` der Website wiederverwendet; Spike bestanden | vorläufig |
+| D2 | Identität (D-2) | Kein IdP angebunden → dokumentierte Alternative: gekapseltes `identity`-Modul (scrypt, TOTP, Sitzungstoken als Hash). OIDC-Ablösung vor Marktreife empfohlen | vorläufig, Ablösung offen |
+| D3 | Domains (D-6) | `telvo.de`, `portal.telvo.de`, `api.telvo.de`, `voice.telvo.de` als Zielstruktur; keine DNS-Änderung | festgelegt, nicht eingerichtet |
+| D4 | Hosting (D-8) | EU/EWR, PostgreSQL, Objektspeicher, Backups, Monitoring als Anforderung; Anbieter ungewählt | offen (freigabepflichtig) |
+| D5 | API (D-13) | REST + OpenAPI 3.1 (`docs/openapi.json`) | umgesetzt |
+| D6 | Assistenten (D-14) | mehrere Assistenten je Mandant im Datenmodell, UI vereinfacht | umgesetzt |
+| D7 | MFA (D-15) | verpflichtend für owner/admin/billing; eingeschränkte Sitzung bis zur Einrichtung | umgesetzt, getestet |
+| D8 | Zahlung | Treiber `none`/`mock`; kein echter Anbieter; kein Kartendatenkontakt | Anbieter offen (freigabepflichtig) |
+| D9 | E-Mail | Treiber `outbox` (kein Versand); transaktional/Marketing getrennt, Double-Opt-In | Anbieter offen (freigabepflichtig) |

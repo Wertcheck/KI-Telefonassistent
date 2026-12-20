@@ -36,3 +36,19 @@ Stand 2026-12-19. Nummern E-x entsprechen `docs/plattform-architektur.md`, Absch
 | Mehrsprachigkeit, `gpt-live-1`-Abschaltung 2027-06-01 (frühere Prüfung, Sekundärquelle) | Beispiele mancher Anbieter nennen noch `gpt-live-1` |
 | Screenreader-/axe-/Lighthouse-Prüfung, Tests auf echten Geräten | offen |
 | Weitere Bildmotive für Wizard und Website | offen |
+
+## SaaS-Plattform (Teil B, Entscheidungsliste D-1 bis D-15)
+Siehe `docs/plattform-architektur.md`, Abschnitt 32.1. Kritisch vor Phase A: D-1 Portal-Frontend (Spike), D-2 Identity (Eigenbau/IdP), D-6 Domainstruktur, D-8 Hosting/Objektspeicher, D-13 API-Stil, D-14 Mehrere Assistenten je Mandant, D-15 MFA-Pflicht. Vor Phase D: D-3 Testphase, D-4 Zahlungsanbieter, D-9 Preismodell, Rechtsprüfung (DSGVO/AVV, Berufsgeheimnis, Art. 50 KI-VO, UWG/TDDDG, Steuer/E-Rechnung). Vor Phase G: D-7 App-Technologie.
+
+## Offen nach dem 48-Stunden-Auftrag (Stand 2026-12-20)
+Freigaben/Entscheidungen, die nur der Inhaber treffen kann (Details und Rechtsliste: `docs/arbeitsplan-48h.md`, `docs/rechtliche-pruefpunkte.md`):
+| Thema | Frage |
+|-------|-------|
+| Firmendaten | Impressum-Angaben (`site.config.mjs` `company.*`) sind leer; ohne sie darf die Website nicht veröffentlicht werden (Release-Check scheitert absichtlich). |
+| Rechtsprüfung | Impressum, Datenschutzerklärung, AGB, AVV, Aufzeichnung/KI-Hinweis, Cookie/Tracking sind ungeprüfte Entwürfe. |
+| Zahlungsanbieter | Auswahl, Vertrag, Webhook-Anbindung; bis dahin nur Vormerkung der Tarifwahl. |
+| E-Mail-Dienst | Auswahl, Domain-Authentifizierung (SPF/DKIM/DMARC), AVV; bis dahin kein Versand. |
+| Hosting/DNS | EU-Anbieter, Domains/Subdomains, TLS, Backups, Monitoring. |
+| IdP | OIDC-Anbieter ja/nein (Ersatz für das eigene `identity`-Modul). |
+| Preise | Preise in `site.config.mjs` sind Konfiguration des Inhabers und noch nicht bestätigt. |
+| Telefonanbieter | Rufnummern, Weiterleitung und Testanruf-Anbindung für Kunden (aktuell manuell/Simulation). |

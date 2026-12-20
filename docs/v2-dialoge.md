@@ -91,3 +91,24 @@ Kostenvorschau ohne Netz (`node scripts/audio-build.mjs --scripts v2`): ≈ 0,78
 - `SHA256SUMS.txt` sichert die **Bytes** der Originale (`.gitattributes`: `audio/scripts-v2/** -text`, damit Git die Zeilenenden nicht verändert).
 - `manifest.gespraeche.<id>.skript.sha256` und die Prüfung in `site.config.mjs`/`audio-build.mjs` verwenden den Hash des **kanonisierten JSON** (zeilenenden- und einrückungsunabhängig).
 - Merge-Regel: Ein V2-Lauf übernimmt aus einem vorhandenen Ausgabe-Manifest nur V2-Einträge (und umgekehrt) – V1/V2 werden nie in einem Manifest gemischt.
+
+## 9. Produktionsplan und Kostenschätzung (Stand 2026-12-19, nichts ausgeführt)
+
+**Trockenlauf/Schätzung (ohne Netz):** `node scripts/audio-build.mjs --scripts v2 --takes 1 --max-takes N`
+
+| Szenario | Live-Sitzungen | Geschätzte Kosten (Obergrenze nach Preisseite) |
+|---|---|---|
+| 1 Take je Branche, alle gültig | 5 | 0,78 USD |
+| bis zu 2 Takes je Branche | 5–10 | 1,51 USD |
+| bis zu 3 Takes je Branche | 5–15 | 2,23 USD |
+
+Grundlage: GPT-Live 0,05 USD/Min. aktiv, Anruferzeilen per TTS (1.614 neue Zeichen, 45 Zeilen insgesamt, Rest aus dem Cache; TTS-Anteil unter 0,10 USD). Zum Vergleich: V1 kostete real ca. 1,9 USD inklusive eines Handwerk-Retakes und der Smoke-Tests. Verbindlich ist die OpenAI-Abrechnung. Das bestehende Limit von 5 USD bleibt als harte Grenze im Build (`--max-usd`).
+
+**Pipeline-Probelauf ohne Kosten:** V2 mit Testadaptern (`--scripts v2 --fake`, in WSL wegen ffmpeg, ohne Schlüssel und Netz) lief für alle fünf Gespräche durch: Zeitmarken, Wellenform, Lautheit (≈ −16,4 LUFS) und Prüfung funktionieren, Manifest mit `skript.version: v2`; Ausgabe nur in `audio/.cache/v2-out` (nicht im Repo). Die Testtöne sind keine Aufnahme und dürfen nie ausgeliefert werden. Erwartete Dauer der echten Gespräche: etwa 2–3 Minuten je Branche.
+
+**Vorschlag für die Produktion (nach Freigabe):**
+1. `TELVO_ALLOW_REAL_AUDIO=1 node scripts/audio-build.mjs --scripts v2 --real --takes 1 --max-takes 2 --max-usd 2` (alle fünf, höchstens ein Zusatz-Take bei Prüfungsfehlern; Obergrenze 1,51 USD).
+2. Ergebnis in `audio/.cache/v2-out` hören und prüfen; Takes verwerfen oder einzeln nachproduzieren (`--only`).
+3. Erst nach Hörprüfung MP3 und Manifest gemeinsam nach `public/audio` übernehmen (`TELVO_PUBLISH_V2=1`), Tests und Browser-QA, danach Commit/Deployment mit eigener Freigabe.
+
+**Zu entscheiden vor dem Start:** Budget (Empfehlung: 2 USD), Takes je Branche, ob die vier Prüfregel-Lücken (Abschnitt 3) vorher angepasst werden, ob die V1-Aufnahmen bis zur Freigabe online bleiben (Standard: ja).

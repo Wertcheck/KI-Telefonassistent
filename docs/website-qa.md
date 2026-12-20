@@ -1,0 +1,45 @@
+# Website-QA (öffentliche Seite)
+
+Stand: Priorität-1-Durchgang (verkaufsorientierte, ehrliche, mobile Website). Nur Website-Dateien geändert (`src/components`, `src/styles`, `site.config.mjs`, `scripts/build.mjs`, `scripts/release-check.mjs`). Backend, `public/audio/**`, Hero-Smartphone und Beispielgespräch-Player wurden funktional nicht angefasst.
+
+## Was geändert wurde
+
+**Hero** – neue Kernaussage „Ihr Telefon ist besetzt. Telvo geht ran.“, Erklärsatz (was ist Telvo, welches Problem), drei konkrete Nutzenpunkte, Primär-CTA, Preiszeile („Pakete ab 99 € / Monat (netto) zzgl. einmaliger Einrichtung“, Wert aus `config.pricing`, nie hartcodiert) und Startablauf in einem Satz. Zweiter CTA: „Jetzt Anruf erhalten“ nur, wenn `callback.endpoint` gesetzt ist; sonst „Beispielgespräch anhören“ (springt zu `#demo`) statt eines toten Buttons.
+
+**Neue Sektion „Klare Regeln am Telefon“** (Vertrauen, ohne erfundene Belege): KI erkennbar (so in den Beispielgesprächen), keine Aufzeichnung als Standard, Rückruf statt Raten, Kontrolle beim Kunden. Keine Kundenzahlen, Logos, Bewertungen, Zertifikate.
+
+**Branchen** – Kartentexte beschreiben Problem und Nutzen (inkl. „keine Rechtsberatung“/„keine medizinische Beratung“).
+
+**„So starten Sie“** – fünf Schritte mit ehrlicher Statusmarke: Wizard (Verfügbar), Einrichtungspaket senden (Verfügbar, derzeit Download + E-Mail-Vorlage), Kundenkonto & Portal („In Vorbereitung“, solange `portalUrl` null), Testen und Aktivierung („Auf Anfrage“).
+
+**Tarife** – Preise unverändert aus der Konfiguration; neuer Block „Was Sie zahlen – und was nicht enthalten ist“ (Paketpreis, Einrichtung, Zusatzkosten, Steuern). Laufzeit/Kündigung erscheint **nur**, wenn `pricing.contractNote` gesetzt ist (aktuell `null`).
+
+**FAQ** – neu: KI-Kennzeichnung, Aufzeichnung (standardmäßig aus), Rufnummern-Weiterleitung, „Wie starte ich?“, „Was kostet Telvo?“; Kündigungsfrage nur bei gesetztem `contractNote`.
+
+**CTA-Logik** – neu in `site.config.mjs`: `portalUrl` (Standard `null`, lokal per `TELVO_PORTAL_URL` testbar), `signupPath` (`/registrieren`), `loginPath` (`/anmelden`). Mit `portalUrl`: Header/Hero/Final-CTA „Konto erstellen“, „Anmelden“ (Header, Mobilmenü, Footer), Paket-Buttons „<Paket> starten“ → `portalUrl + signupPath?plan=…` (Enterprise bleibt Anfrage). Ohne `portalUrl`: Einstieg ist der Wizard `einrichtung.html`; keine Konto-/Login-Links. Neu außerdem: `legal.reviewed` (false), `pricing.contractNote` (null), `siteUrl` per `TELVO_SITE_URL` testbar.
+
+**SEO/Technik** (`scripts/build.mjs`) – neuer Title/Description (mit Preisangabe aus Config), Canonical, `og:url`, `og:image` (+Größe/Alt) und Twitter-Card-Felder **nur bei gesetzter `siteUrl`** (relative OG-Bild-URLs sind ungültig); JSON-LD: `FAQPage` immer (Inhalte sind sichtbar auf der Seite), `Organization` nur mit `siteUrl` + `company.legalName`, `Product`/`Offer` nur mit `siteUrl`; `sitemap.xml` nur mit `siteUrl`; `robots.txt` verweist dann darauf. Rechtsseiten bleiben `noindex`.
+
+**Barrierefreiheit/Mobil** – Tap-Ziele ≥ 44 px (≤ 900 px: Logo, Footer-Links, Branchen-Tabs, Hero-Szenario-Chips, Branchenleiste); Kontrast der Ergebnis-Beschriftung (`.result__l dt`) von 4,1:1 auf AA angehoben. Bereits vorhanden und geprüft: Skip-Link, Landmarks (`header`/`nav`/`main`/`footer`), eine `h1`, Fokusindikatoren, `prefers-reduced-motion`, Bilder mit `width`/`height`/`loading=lazy`.
+
+**Release-Check** – `node scripts/release-check.mjs` (nach Build). Listet Blocker/Warnungen, Exit-Code 1 bei offenen Blockern. Siehe unten.
+
+## Messwerte
+
+Seitengröße (Build ohne Audio): `index.html` 147,7 kB (gzip 26,4 kB; enthält die Hero-Transkripte als JSON), `styles.css` 52,9 kB (gzip 13,3 kB), JS gesamt Startseite ≈ 50 kB roh / ≈ 22 kB gzip (main, motion, telvo-phone, callback, hero-demo). Hero-Bild Mobil 46,5 kB (WebP, 480 w: 25,5 kB), Desktop 106,9 kB (800 w: 38,4 kB), Schrift Manrope 24,8 kB (+15,1 kB Latin-Ext nur bei Bedarf). Audio wird erst beim Abspielen geladen.
+
+Viewport-Test (eigenes CDP-Skript, Chrome headless, Start- und Wizard-Seite): 360, 390, 412, 768, 1280 px — kein horizontales Scrollen (scrollWidth = Viewport-Breite bei allen 10 Läufen), genau eine `h1`, alle Bilder mit Alt-Text, keine Konsolenfehler. Kontrast (gleiche Logik wie `scripts/contrast.mjs`: alle sichtbaren Textknoten gegen nächsten deckenden Hintergrund): 0 Textknoten unter AA auf beiden Seiten bei allen fünf Breiten. Tap-Ziele < 44 px verbleibend: nur die Regler (Range-Inputs) im Hero-Smartphone sowie Textlinks mit < 44 px **Breite** bei 44 px Höhe in der Footer-Liste (WCAG 2.5.8 AA = 24 px erfüllt).
+
+Hinweis: `scripts/contrast.mjs` benötigt das npm-Paket `playwright`, das im Projekt nicht installiert ist (keine neuen Abhängigkeiten erlaubt); die Messung lief deshalb über dieselbe Auswertungslogik per Chrome-DevTools-Protokoll.
+
+## Release-Blocker (Stand dieses Durchgangs, `release-check` = Exit 1)
+
+11 Blocker: `company.legalName`, `company.address`, `company.email` (null – bewusst nicht erfunden); `siteUrl` null; `portalUrl` null; Kontaktformular ohne Ziel (weder `formEndpoint` noch E-Mail); `legal.reviewed` false; Impressum, Datenschutz und AGB nur Platzhalterseiten; Impressum mit „[… fehlt]“. Warnungen u. a.: keine Telefonnummer, kein dediziertes Social-Bild (1200×630 JPG/PNG), fehlende Branchenbilder (5 von 6 Platzhalter), `onboarding.endpoint`/`callback.endpoint` nicht gesetzt, keine verifizierte Integration, `contractNote` leer, Beispielaufnahmen nur technisch geprüft (keine Hörprüfung durch Menschen).
+
+## Offene Punkte / nicht geprüft
+
+- Rechtstexte (Impressum, Datenschutz, AGB) sind Entwürfe bzw. Platzhalter und **nicht rechtlich geprüft**. Aussagen wie „keine Aufzeichnung standardmäßig“, KI-Kennzeichnung und Rufumleitung beschreiben die beabsichtigte Produktlogik und müssen vor Livegang gegen die tatsächliche Telefonie-/Backend-Implementierung und die Datenschutzerklärung abgeglichen werden.
+- Das Kundenportal ist nicht angebunden; Konto-/Login-Pfade wurden nur durch Build mit `TELVO_PORTAL_URL` geprüft, nicht gegen ein echtes Portal.
+- Nicht geprüft: echte Geräte (nur Chrome-Emulation), Safari/Firefox, Screenreader-Test, Lighthouse/Core-Web-Vitals im Feld, Rendern der Social-Vorschau in Netzwerken, strukturierte Daten im Google-Test (offline nicht möglich).
+- Branchenbilder für 5 von 6 Branchen fehlen (Platzhalter); dediziertes Social-Vorschaubild fehlt.
+- Der Hinweis „In Entwicklung“ (Nachbearbeitung per WhatsApp/E-Mail) und die Integrationsdarstellung („mögliche Ziele“, keine verifizierten Integrationen) bleiben bewusst ehrlich markiert.

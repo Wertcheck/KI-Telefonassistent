@@ -1,4 +1,6 @@
-# Telvo-Plattform – Architekturplan (Revision 2, nach CTO-Entscheidungen)
+# Telvo-Plattform – Architekturplan (Revision 3: Teil A Telefonie/Voice/Mandanten, Teil B SaaS-Plattform)
+
+> **Aufbau:** **Teil A** (Abschnitte 1–13, Revision 2) beschreibt Voice-Schicht, Telefonie, Mandanten-RLS, Datenschutz, Audio-Pipeline und Kosten. **Teil B** (Abschnitte 14–32, Revision 3, Stand 2026-12-20) beschreibt die Produktplattform: Registrierung, Wizard, Kundenportal, API-first-Architektur, Abrechnung, E-Mail, Sicherheit/Datenschutz, spätere Android-/iOS-App, Roadmap und Entscheidungen. Der Einstieg für Umsetzungsaufträge ist Abschnitt 29–32.
 
 Prüfdatum aller Quellen: **2026-12-19**. Status: Entwurf zur Freigabe durch den CTO.
 **Dieses Dokument ist die einzige Änderung dieser Phase.** Es wurden kein Anwendungscode geändert, keine Commits oder Pushes erzeugt, keine API-Aufrufe an OpenAI, Twilio, Telnyx oder sipgate ausgeführt, keine Telefonate geführt, nichts gebucht, installiert oder deployt. Lexono und Jimmobilien wurden nur lesend angesehen, nichts daran verändert.
@@ -538,3 +540,759 @@ Aufgabentrennung: Implementierung und Eigentests durch mich; unabhängige Prüfu
 - Der Rückruf-Dienst `server/` ist noch RAM-basiert und nicht gegen reale Anbieter getestet.
 - Rechtsprüfung (DSGVO, UWG, KI-VO, TKG) steht aus.
 - Umgebungshinweis: Für diese Prüfung wurden die Hosts `developers.openai.com`, `www.twilio.com`, `developers.telnyx.com`, `telnyx.com`, `www.sipgate.de` und `developer.sipgate.io` in der Netzwerkfreigabe der Cloud-Umgebung (nur lesend genutzt) ergänzt. Diese Freigabe besteht weiter und kann in den Umgebungseinstellungen entfernt werden.
+
+
+---
+---
+
+# TEIL B – SaaS-Zielarchitektur: Registrierung, Wizard, Kundenportal, Abrechnung, Marketing und spätere Mobile Apps (Revision 3)
+
+Stand: 2026-12-20. Status: **Planung, nichts implementiert.** Teil A (Abschnitte 1–13) bleibt gültig und ist die Grundlage für Telefonie, Voice-Schicht, Mandanten-RLS und Datenschutz. Teil B erweitert ihn um die Produktplattform. Wo Teil B einer Aussage in Teil A widerspricht, ist das ausdrücklich vermerkt (Abschnitt 28).
+
+Dieser Teil entstand ohne Code-Änderung, ohne Abhängigkeit, ohne API-Aufruf, ohne Anbieterkontakt. Aussagen über Anbieter, Preise und Rechtslage sind **nicht** recherchiert und tragen die Marke **[Annahme]** oder **[offen]**.
+
+Zusätzliche Kennzeichnung in Teil B:
+
+| Marke | Bedeutung |
+|---|---|
+| **[Bestand]** | im Repository vorhanden und gelesen (Datei genannt) |
+| **[Entscheidung]** | bereits entschieden (CTO-Entscheidungen Teil A) oder in diesem Teil als verbindliche Architekturregel gesetzt |
+| **[Empfehlung]** | begründeter Vorschlag, braucht Freigabe |
+| **[Annahme]** / **[offen]** | wie in Teil A |
+| **[Recht]** | benötigt gesonderte rechtliche/steuerliche Prüfung; keine Freigabe unterstellt |
+
+## 14. Bestandsanalyse (Stand HEAD `4e8d766`)
+
+### 14.1 Was es gibt
+
+| Bereich | Bestand | Bewertung für die Plattform |
+|---|---|---|
+| Website | statisch, ohne Laufzeit-Abhängigkeiten; `scripts/build.mjs` rendert `src/components/*.mjs` + `site.config.mjs` nach `dist/`; GitHub Pages; sieben Stylesheets mit Design-Tokens (`src/styles/tokens.css`) **[Bestand]** | bleibt das Marketing-Frontend. Tokens sind wiederverwendbar (Abschnitt 22.4). Kein Backend-Zugriff, kein Login. |
+| Einrichtungs-Wizard | `src/js/onboarding.js` (360 Zeilen), `src/components/onboarding.mjs`; sechs Schritte, Entwurf in `localStorage`, Abschluss als Download/E-Mail; Direktversand an `endpoint` ist vorbereitet, aber **kein Empfänger existiert** (`site.config.mjs`: `endpoint: null`); Weg „selbst“ oder „Telvo betreut“ **[Bestand]** | Fachlogik brauchbar, Ziel (Datei/Mail) muss durch Server-Entwurf ersetzt werden. |
+| Konfigurationsmodell | `src/js/telvo-model.js` (257 Zeilen), **Schema v3**, UMD (Browser und Node), reine Funktionen: `create`, `normalize`, `migrate`, `validate(Schritt)`, `previewScript`, `wissensbasis`, `reviewPatch/applyPatch` mit `critical`-Pfaden **[Bestand]** | **Kernstück.** Wird zum gemeinsamen Modell für Wizard, Portal und App (Abschnitt 18). |
+| Backend | `server/` (gut 1.000 Zeilen ohne Tests): `app.mjs` (HTTP, `/healthz`, `/api/v1/callback-requests`, `/api/v1/voice/webhooks/openai`, `/api/v1/webhooks/:provider`), Rückruf-Zustandsautomat im **Arbeitsspeicher** (`store.mjs`, `ratelimit.mjs`), Provider-Adapter `mock`/`sipgate`, Voice-Schicht (`contract`, `signature`, `live-session`, `service`, `tools`, `instructions`) mit Fake-Server-Tests, PostgreSQL-Zugriff (`db/index.mjs`, `migrate.mjs`, `repos.mjs`) **[Bestand]** | Tragfähiges Fundament für Telefonie. **Es fehlen:** Benutzer, Anmeldung, Sitzungen, Konto-/Mandanten-API, Abrechnung, E-Mail, Dateien, Portal-API. |
+| Datenbank | `migrations/0001_core.sql` (153 Zeilen): `tenants`, `tenant_config`, `knowledge_items`, `phone_routes`, `calls`, `call_events`, `usage_events`, `consents`, `audit_log`, `webhook_deliveries`; RLS + `FORCE`, `app_tenant()`, Rollen in `db/setup-roles.sql`; 23 DB-Tests (laufen mit `scripts/test-pg.sh`) **[Bestand]** | Mandantentrennung ist früh und richtig angelegt. `tenants.status` kennt nur `entwurf/aktiv/pausiert`. Kein `users`, `memberships`, `sessions`, `devices`, `plans`, `subscriptions`, `invoices`, `drafts`. |
+| Audio/Beispiele | fünf V1-Aufnahmen live, V2-Skripte vorbereitet (`audio/scripts-v2`), Pipeline mit Kostenbremse | **nicht Teil dieser Planung**; nur als Quelle für Branchenvorlagen (Abschnitt 17.3). |
+| Tests/CI | `node --test` (beim letzten Lauf 96 Tests, davon 23 DB-Tests ohne PostgreSQL übersprungen; Zählung je nach Lauf), Browser-QA-Skripte (nicht im Repo), `scripts/qa*.mjs`; `pages.yml` deployt nur die Website **[Bestand]** | Es gibt noch keine CI für das Backend. |
+| Doku | `docs/plattform-architektur.md` (Teil A), `telefonie-architektur.md`, `workflow-engine.md`, `integration-whatsapp-email.md`, `assistant-handoff/*` **[Bestand]** | Teil B erweitert; widersprüchliche Altaussagen siehe Abschnitt 28. |
+| Agenten/Skills im Repo | **keine** eigenen (`.claude/` enthält nur eine Lock-Datei) **[Bestand]**; Teil A, Abschnitt 10: „Keine eigenen Agenten oder Skills im Repository“ | Für die Arbeitsteilung werden die eingebauten Rollen (Analyse, Implementierung, `code-review`, unabhängige Prüfagenten) verwendet. |
+
+### 14.2 Folgerungen
+
+1. Das Konfigurationsmodell, die Mandanten-RLS und die Voice-Schicht sind der wertvollste Bestand; die Plattform wird **darum herum** gebaut, nicht daneben.
+2. Der Rückruf-Dienst ist ein Prototyp mit RAM-Zustand und muss vor produktivem Einsatz auf PostgreSQL umgestellt werden (Teil A, Abschnitt 13).
+3. Das Repository ist Ein-Paket, ohne Build-Werkzeug und ohne Framework. Für ein Kundenportal ist das eine **Architekturentscheidung**, keine Selbstverständlichkeit (Abschnitt 19.2).
+4. `betreuung: 'telvo'` (Telvo richtet ein) existiert bereits als Wizard-Weg und muss im Datenmodell als Konto-/Auftragszustand abgebildet werden (Abschnitt 17.5).
+
+## 15. Architekturprinzipien (verbindlich für alle weiteren Phasen)
+
+| Nr. | Prinzip | Folge |
+|---|---|---|
+| P1 | **Eine Plattform, viele Clients.** Website, Portal, spätere App sprechen dieselbe versionierte HTTP-API. | Keine Geschäftslogik im Client außer Anzeige und Vorab-Validierung. |
+| P2 | **Das Konfigurationsmodell hat genau eine Quelle der Wahrheit** (`TelvoModel`, Schema in einer Datei, Server validiert verbindlich). | Wizard, Portal, App, Berater-Patches und Voice-Runtime lesen/schreiben dasselbe Modell. |
+| P3 | **Modularer Monolith**, drei Prozessarten (`api`, `voice`, `worker`), eine Datenbank. | Keine Microservices im MVP (Abschnitt 19). |
+| P4 | **Mandant kommt nie aus der Anfrage**, sondern aus Sitzung/Token, Mitgliedschaft oder verifizierter Rufnummernauflösung; RLS bleibt Pflicht. | Teil A, Abschnitt 3. |
+| P5 | **Jede Änderung ist eine Version.** Laufende Anrufe sind an die Version gebunden, mit der sie begonnen haben. | Abschnitt 18. |
+| P6 | **Abonnement ≠ Buchung.** Das Telvo-Vertragsverhältnis (Billing) und die vom Assistenten gebuchten Termine (Bookings) sind getrennte Module mit getrennten Tabellen. | Abschnitt 25. |
+| P7 | **Transaktional ≠ Marketing** bei Absender, Anbieterstrom, Vorlagen, Einwilligung und Abmeldung. | Abschnitt 26. |
+| P8 | **Mobile-ready von Anfang an:** API-Vertrag, Geräte-Sitzungen, Push-Abstraktion, Mindestversion, kein cookie-exklusiver Auth-Weg. | Die App-Phase darf kein Backend-Umbau sein (Abschnitt 22). |
+| P9 | **Sparsame Abhängigkeiten.** Jede neue Abhängigkeit ist eine eigene Entscheidung mit Begründung (Bestandsregel aus Teil A, 2.2). | Framework-Wahl für das Portal ist offen (19.2). |
+| P10 | **Ehrlich bleiben:** Funktionen werden nur als verfügbar beworben, wenn sie laufen (Bestandsregel der Website, `workflow-engine.md`). | Roadmap-Funktionen erscheinen als „In Entwicklung“. |
+
+## 16. Customer Journey und Platzierung von Registrierung, Tarif und Zahlung
+
+### 16.1 Empfohlene Reihenfolge (angepasst gegenüber der Vorlage)
+
+| Nr. | Station | Konto nötig? | Kosten für Telvo? | Anmerkung |
+|---|---|---|---|---|
+| 1 | Website, Beispielgespräche hören | nein | statisch | unverändert |
+| 2 | Wizard starten: Branche und Unternehmen, Aufgaben, Auftreten, Öffnungszeiten, Rufnummernwunsch | **nein** | keine | Entwurf lokal (`localStorage`), **kein Server-Aufruf** |
+| 3 | **Sofortvorschau** (ohne Konto): deterministisch aus dem Modell erzeugte Begrüßung und Beispielgespräch als **Text** (`previewScript`, **[Bestand]**), gegebenenfalls Vorlagen-Audio der Branche | nein | keine | liefert „so klingt mein Assistent“ ohne Sprach-KI-Kosten |
+| 4 | **Konto anlegen** (E-Mail, Passwort, Verifikation, AV-/AGB-Zustimmung) | ja | gering (E-Mail) | Lokaler Entwurf wird beim Anlegen **übernommen** (Server-Entwurf → Mandant im Status `entwurf`) |
+| 5 | **Tarifübersicht** (Information, nicht bindend) | ja | keine | Preise sind schon vor Schritt 4 auf der Website sichtbar |
+| 6 | **Testanruf** mit Entwurfskonfiguration, begrenzt (z. B. 3 Tests, je höchstens 3 Minuten) | ja, E-Mail **und Telefonnummer** verifiziert | echt (GPT-Live + Telefonie) | Schutz vor Missbrauch durch Verifikation und Limits (16.3) |
+| 7 | **Tarif wählen und bezahlen** | ja | – | **erst hier**, weil ab jetzt dauerhafte Kosten entstehen (Rufnummer, Minuten) |
+| 8 | Provisionierung: Rufnummer, Weiterleitungsanleitung | ja | echt | Teil A, 3.8 |
+| 9 | **Aktivierung** (Prüfliste, Abschnitt 18.5) | ja | – | Mandant `aktiv` |
+| 10 | Portal: Betrieb, Optimierung | ja | – | Abschnitt 21 |
+
+**Begründung:**
+- Zwischen Wizard und Konto steht **kein** Server-Zustand. So entstehen weder Konten noch ungesicherte Konfigurationen bei Interessenten, die nur probieren.
+- Der Testanruf ist der teuerste Schritt *vor* der Zahlung. Er liegt hinter Konto und Verifikation, mit hartem Testkontingent. Ob er vor oder nach der Tarifwahl liegt, ist eine **Geschäftsentscheidung** (D-3): *Test vor Zahlung* senkt die Hürde, kostet bei Nichtkonvertierung; *Zahlung vor Test* spart Kosten, senkt die Konvertierung.
+- **Vorläufige Annahme der Roadmap (Abschnitt 29):** Phase B und der Wizard setzen die Variante „Test vor Zahlung“ voraus. Fällt D-3 anders aus, rücken Wizard-Schritt 9 (Tarif/Zahlung) vor Schritt 8 (Test) und ein Zahlungs-Teilumfang (Abo anlegen, Zahlungsmittel) wird aus Phase D in Phase B vorgezogen; die übrige Roadmap bleibt unverändert. Die Zahlung wird an den Punkt gelegt, an dem Telvo **laufende Kosten** übernimmt (Rufnummer, Minuten). Das ist eine **[Empfehlung]**, keine Entscheidung.
+- Ein Probe-Zeitraum ohne Zahlungsmittel ist möglich, birgt aber Missbrauchsrisiko und muss gegen Betrug (Mehrfachkonten) geschützt werden (D-3).
+
+### 16.2 Der „Entwurf ohne Konto“ im Detail
+
+| Option | Beschreibung | Bewertung |
+|---|---|---|
+| **A (empfohlen)** | Entwurf bleibt im Browser (`localStorage`) bis zur Kontoerstellung; dann einmaliger Upload in den Mandanten | keine Daten auf dem Server ohne Konto, einfachster Datenschutz |
+| B | anonymer Server-Entwurf mit Token (Link „Entwurf später fortsetzen“) | bequemer über Geräte hinweg, aber personenbezogene Daten ohne Konto, Löschfristen und Missbrauchsschutz nötig |
+| C | Konto zuerst | höchste Hürde, schlechteste Konvertierung |
+
+Wenn Option B später gewünscht ist: eigene Tabelle `onboarding_drafts` ohne `tenant_id`, kurze Frist (z. B. 14 Tage), kein Gesprächsinhalt, keine Dokumente, strenge Rate-Limits, Wiederherstellung per Link-Token mit Hash in der DB.
+
+### 16.3 Missbrauchsschutz für den Testanruf
+
+Verifizierte E-Mail, verifizierte Telefonnummer (nur eigene Nummer, kein Prefix-Anruf an Premium-Nummern; Länderliste), Limit je Konto/Nummer/IP/Tag, globales Tagesbudget, Dauergrenze je Test, Blockliste, Alarm bei Muster. Kosten- und Betrugsgrenzen sind **[offen]** (D-3, D-12).
+
+## 17. Onboarding-Wizard (Zielbild)
+
+### 17.1 Grundsätze
+- **Ziel:** in wenigen Minuten zu einer testbaren Erstkonfiguration; alles Übrige im Portal (progressive disclosure).
+- **Ein Modell:** Der Wizard schreibt dasselbe `TelvoModel` wie später das Portal. Wizard-Schritte sind nur eine **Ansicht** auf Modellausschnitte, keine eigene Datenhaltung.
+- **Nie blockieren, wo ein Standard reicht:** Standardwerte aus der Branchenvorlage (17.3).
+- **Mobil zuerst bedienbar:** eine Frage pro Bildschirm, große Ziele, Tastatur-Typen passend, Fortschritt sichtbar, Entwurf wird laufend gesichert.
+
+### 17.2 Schritte, Pflichtfelder und Zuordnung
+
+Die bestehenden sechs Schritte **[Bestand]** werden beibehalten und um Konto, Test und Aktivierung ergänzt. Spalte „Stufe“: **P** = Pflicht für ersten Test, **O** = optional im Wizard, **E** = erweitert (nur im Portal).
+
+| Nr. | Schritt | Felder (Modellpfad) | Stufe | Bemerkung |
+|---|---|---|---|---|
+| 1 | Unternehmen | `unternehmen.name` P, `unternehmen.branche` P, `unternehmen.ansprechpartner` P, `unternehmen.email` P, `unternehmen.telefon` O, `unternehmen.website` O, `unternehmen.adresse` O, `unternehmen.einzugsgebiet` O | P/O | Branche wählt Vorlage |
+| 2 | Leistungen und Zeiten | `leistungen` P (kurzer Freitext), `oeffnungszeiten[]` P (Standard Mo–Fr 09–17), `faqs[]` O | P/O | Vorbelegung je Branche |
+| 3 | Auftreten | `verhalten.begruessung` P (Vorschlag), `verhalten.ton` O, `verhalten.anrede` O, **neu:** `assistent.name` O, `assistent.stimme` O, `assistent.sprache` O | P/O | Stimme: kleine Auswahl, Hörprobe |
+| 4 | Aufgaben | `verhalten.aufgaben[]` P (mind. eine), `verhalten.eskalation` P (Rückruf als Standard) | P | Termin-Aufgabe nur anwählbar, wenn Kalender/Buchungsregel möglich (sonst „Terminwunsch aufnehmen“) |
+| 5 | Rufnummer | `rufnummer.variante` P (weiterleitung/neu/unklar), `rufnummer.bestehendeNummer` P bei Weiterleitung | P | Vorläufig, Provisionierung erst nach Zahlung |
+| 6 | Zusammenfassung | Vorschau (Text und Beispielgespräch), „Ändern“-Sprünge | – | **Bestand** |
+| 7 | **Konto** | E-Mail, Passwort, Zustimmung AGB/AV (Versionen protokolliert) | P | neu, Abschnitt 20 |
+| 8 | **Test** | verifizierte Telefonnummer, Testanruf, Ergebnis-Rückmeldung („passt“/„ändern“) | P | neu |
+| 9 | **Tarif und Zahlung** | Tarif, Zahlungsmittel, Rechnungsadresse | P | neu, Abschnitt 25 |
+| 10 | **Aktivierung** | Prüfliste, Weiterleitungsanleitung, „Aktivieren“ | P | neu, 18.5 |
+
+**Erweiterte Einstellungen (nur Portal):** Wissensbasis über FAQ hinaus, Dokumente, Workflows/Nachbereitung, Integrationen, Weiterleitungsregeln im Detail, Feiertage/Sonderzeiten, Aufzeichnung/Transkript (opt-in), Benutzer und Rollen.
+
+### 17.3 Branchenvorlagen
+- Quelle: `BRANCHEN` in `telvo-model.js` **[Bestand]** (acht Branchen, davon fünf mit Demo) plus `workflow-engine.md` (Vorlagen als **Daten, kein Code**).
+- Die **fünf Beispielgespräche bleiben unverändert** (Skripte, Aufnahmen, Manifest). Sie sind Ausgangspunkt für **Vorlageninhalte** (Begrüßung, Aufgabenmix, typische Rückfragen, Pflichthinweise), nicht Datenquelle der Produktion. Eine Vorlage ist ein JSON-Patch auf `TelvoModel.create()`; Vorlagen sind versioniert (`vorlage: { id, version }` wird im Modell vermerkt).
+- Branchenspezifische Pflichthinweise (z. B. Praxis: kein medizinischer Rat, Notruf-Hinweis; Kanzlei: keine Rechtsberatung) sind **harte Regeln im Server** (nicht vom Kunden abschaltbar) – **[Recht]** zu bestätigen.
+
+### 17.4 Technische Umsetzung des Wizards
+- Wizard bleibt auf der statischen Website (öffentlich, ohne Login) bis Schritt 6; ab Schritt 7 wechselt er in die Anwendung (gleiche Domain oder Unterdomain; Entscheidung D-6) und überträgt den Entwurf einmalig an `POST /api/v1/onboarding/claim` nach der Registrierung.
+- `validate(m, schritt)` läuft **im Client zur Hilfe** und **serverseitig verbindlich** (derselbe Code, Node-importiert).
+- Idempotenz: Konto-Anlage und Entwurf-Übernahme mit `Idempotency-Key`; Wiederholen erzeugt keinen zweiten Mandanten.
+
+### 17.5 „Telvo richtet ein“ (`betreuung: telvo`)
+Zustand des Mandanten: `entwurf` → `einrichtung_durch_telvo` → `abnahme_kunde` → `aktiv`. Support-Rolle `telvo_support` mit eng begrenztem, protokolliertem Zugriff auf die Konfiguration (kein Gesprächsinhalt); jeder Zugriff Audit-pflichtig, Zugriff nur nach Freigabe durch den Kunden (Zeitfenster). **[Recht]**: Auftragsverarbeitung, Fernzugriff.
+
+## 18. Gemeinsames Konfigurationsmodell, Versionierung und Aktivierung
+
+### 18.1 Ein Modell, drei Hüllen
+`TelvoModel` (Schema v3 **[Bestand]**) wird zu **Schema v4** weiterentwickelt (additiv, `migrate()` bleibt der einzige Versionsweg):
+
+| Bereich | Inhalt | Status |
+|---|---|---|
+| `unternehmen`, `leistungen`, `oeffnungszeiten`, `faqs` | wie v3 | Bestand |
+| `verhalten` | Begrüßung, Ton, Anrede, Aufgaben, Eskalation, Aufzeichnung | Bestand |
+| `assistent` | `name`, `stimme`, `sprache` | neu (v4) |
+| `rufnummer` | Variante, Bestandsnummer; **Zuordnung zur Telvo-Zielnummer liegt nicht im Modell**, sondern in `phone_routes` (Betriebsdaten) | Bestand/Abgrenzung |
+| `wissen`, `ablauf`, `workflows[]`, `integrationen[]` | laut `workflow-engine.md`, Teil A Phase 3–4 | geplant |
+| `buchung` | Regeln für Termine/Rückrufe des Assistenten (Abschnitt 25.4) | neu, später |
+| `vorlage` | `{ id, version }` der verwendeten Branchenvorlage | neu |
+
+**Trennung (wichtig):** Das Modell enthält **nur, was der Kunde über seinen Assistenten bestimmt** (Konfiguration). Es enthält **nicht**: Zugangsdaten (liegen verschlüsselt in `integration_credentials`), Rufnummernbetrieb (`phone_routes`), Abrechnung, Benutzer, Gesprächsdaten. Dadurch kann die App das Modell vollständig lesen/ändern, ohne Geheimnisse zu sehen.
+
+**Eine Validierung:** Das Schema liegt als eine Quelle vor (`telvo-model.js` plus ein daraus erzeugtes JSON-Schema im OpenAPI-Vertrag, siehe 22.1). Server validiert verbindlich; Web nutzt denselben Code für sofortige Rückmeldung; die App nutzt das JSON-Schema oder `POST …/validate` und besitzt **keine eigenen Regeln** (P1/P2).
+
+### 18.2 Versionierung (auf `tenant_config` aufbauend **[Bestand: `PRIMARY KEY (tenant_id, version)`]**)
+
+```
+assistants(id, tenant_id, name_intern, active_version int NULL, draft_version int NULL, status)
+tenant_config -> assistant_configs(assistant_id, version, model jsonb, state, created_by, created_at,
+                                   validated_at, published_at, publish_note, parent_version)
+   state: draft | validiert | veroeffentlicht | abgeloest | verworfen
+```
+
+- **Ein Entwurf je Assistent** (Mehrfach-Entwürfe später). Der Entwurf wird laufend gespeichert (Auto-Save mit optimistischem Sperren: `If-Match`/ETag auf `version`+`updated_at`).
+- **Veröffentlichung** = unveränderliche Kopie des validierten Entwurfs als neue Version; `active_version` zeigt darauf. Versionen werden **nie überschrieben**.
+- **Rollback** = erneut veröffentlichen einer älteren Version als **neue** Versionsnummer (Verlauf bleibt linear und auditierbar).
+- Jede Veröffentlichung erzeugt einen `audit_log`-Eintrag (Wer, Wann, Diff-Zusammenfassung ohne Gesprächsinhalt).
+
+### 18.3 Schutz laufender Gespräche
+1. Beim Annehmen eines Anrufs liest die Voice-Schicht die **aktive Version genau einmal**, speichert `config_version` in `calls` und verwendet **diesen Schnappschuss** bis zum Gesprächsende (Instruktionen und Tool-Allowlist werden aus dem Schnappschuss gebaut; Teil A, 4.2).
+2. Eine Veröffentlichung wirkt **nur auf neue Anrufe**. Es gibt kein „Hot-Reload“ im laufenden Gespräch.
+3. Anrufe, die in diesem Moment klingeln (Webhook empfangen, noch nicht angenommen), werden mit der Version bedient, die beim Annehmen gilt; der Zeitpunkt wird protokolliert. Das ist eine bewusste, dokumentierte Unschärfe von Sekunden.
+4. **Hartes Umschalten** (Notabschaltung, „Assistent deaktivieren“) wirkt auf **neue** Anrufe sofort; laufende Gespräche enden regulär (Option „sofort beenden“ nur für Betreiber/Notfall, mit Audit).
+5. Die `voice`-Prozessart wird **nicht** durch API-Deployments neu gestartet (19.1); Voice-Deployments warten auf Gesprächsende (Draining).
+
+### 18.4 Validierung in Stufen
+1. **Syntax/Schema** (Typen, Längen, Aufzählungen).
+2. **Fachlich** (z. B. Öffnungszeiten konsistent, Eskalationsziel vorhanden, Pflichtfelder je Aufgabe, Vorlagen-Pflichthinweise nicht entfernt).
+3. **Sicherheit/Compliance** (`critical`-Pfade aus `PATCH_PATHS` **[Bestand]** verlangen ausdrückliche Bestätigung; Aufzeichnung/Transkript nur mit Einwilligungsstand; KI-Hinweis in der Begrüßung bleibt erhalten).
+4. **Betriebsbereitschaft** (nur für Aktivierung, 18.5).
+
+### 18.5 Aktivierungsprüfliste (Gate)
+Aktivierung ist nur möglich, wenn **alle** Punkte erfüllt sind: Konto verifiziert · Entwurf validiert · mindestens ein erfolgreicher Testanruf auf dieser (oder der unmittelbar vorherigen, äquivalenten) Version · Tarif aktiv und Zahlungsmittel gültig · Rufnummer provisioniert und Weiterleitung bestätigt (Test-Anruf von außen oder Selbstbestätigung des Kunden, **[offen]** wie prüfbar) · AV-Vertrag und Pflichtzustimmungen in aktueller Version · Notfall-/Eskalationsziel erreichbar. Fehlt etwas, zeigt das Portal die Liste **mit Handlungsangebot** je Punkt.
+
+### 18.6 Berater-Patches
+`reviewPatch/applyPatch` **[Bestand]** bleibt das einzige Eintrittstor für automatische Änderungsvorschläge (KI-Berater, spätere Hilfen): Vorschlag → Prüfung → Anzeige als Diff → Bestätigung des Kunden → neuer Entwurf. Kein KI-Vorschlag veröffentlicht selbst.
+
+## 19. Backend-Zielarchitektur
+
+### 19.1 Modularer Monolith mit drei Prozessarten
+
+```
+                       ┌──────────────────────── eine PostgreSQL-Datenbank (EU), RLS ───────────────────────┐
+ Browser / Portal ──▶  │ api      HTTP/JSON, Auth, Portal-/Wizard-/Billing-/Admin-API   (zustandslos, skalierbar)│
+ Mobile App (später) ─▶│                                                                                      │
+ Zahlungsanbieter ───▶ │          Webhook-Eingänge: Zahlung, E-Mail-Ereignisse, Telefonie-Anbieter           │
+                       │ voice    OpenAI-Webhook, Sideband-WebSockets, Tool-Runner  (langlebige Verbindungen) │
+ OpenAI ───────────────▶│                                                                                      │
+                       │ worker   Outbox/Jobs: E-Mails, Rechnungen, Löschläufe, Nutzungsabgleich,            │
+                       │          Integrations-Synchronisation, Erinnerungen   (SKIP LOCKED-Warteschlange)   │
+                       └──────────────────────────────────────────────────────────────────────────────────────┘
+        Ein Repository, ein Codebestand, drei Startpunkte. Kein Dienst spricht einen anderen per Netz an; Module rufen sich per Funktion auf.
+```
+
+**Warum `voice` getrennt, obwohl Monolith:** Gespräche dauern Minuten; ein API-Deployment darf sie nicht abbrechen (18.3). Getrennte Prozessarten sind billiger als spätere Dienstaufteilung und lösen das Problem ohne Netzwerkgrenzen. **[Empfehlung]**
+**Warum kein Microservice-Schnitt im MVP:** ein Team, ein Datenmodell mit starken Transaktionsbeziehungen (Konto ↔ Abo ↔ Konfiguration ↔ Rufnummer), keine unabhängige Skalierungsnotwendigkeit außer `voice`. Schnittstellen zwischen Modulen werden als **interne Verträge** (Funktionssignaturen, Ereignisse) geführt, sodass `voice` oder `billing` später ausgelagert werden könnten.
+
+### 19.2 Module und Verantwortung
+
+| Modul | Verantwortung | Besitzt Tabellen (Beispiele) | Hängt ab von |
+|---|---|---|---|
+| `identity` | Registrierung, Login, Sitzungen, MFA, Geräte, Passwort-Reset, Einladungen | `users`, `credentials`, `sessions`, `devices`, `mfa_factors`, `invitations`, `login_attempts` | `notify` |
+| `tenancy` | Mandanten, Mitgliedschaften, Rollen, Mandantenstatus, `withTenant()` | `tenants`, `memberships` | `identity` |
+| `config` | Assistenten, Versionen, Validierung, Veröffentlichung, Vorlagen | `assistants`, `assistant_configs`, `templates` | `tenancy` |
+| `knowledge` | Wissensbasis, Dokumente, Dateimetadaten | `knowledge_items`, `documents` | `config`, `storage` |
+| `telephony` | Rufnummern, Routen, Anbieter-Adapter, Weiterleitungsstatus, Testanrufe | `phone_numbers`, `phone_routes`, `test_calls` | `tenancy`, `billing` (Berechtigung) |
+| `voice` (Conversation Runtime) | Webhook, Sideband, Tool-Runner, Gesprächsschnappschuss, Nutzungserfassung | `calls`, `call_events`, `usage_events` | `config`, `telephony`, `bookings`, `integrations` |
+| `bookings` | Terminvereinbarung/Rückrufwünsche **für Anrufer** (nicht Abo!) | `booking_resources`, `availability_rules`, `appointments`, `callback_requests` | `integrations`, `config` |
+| `integrations` | Konnektoren (Kalender, CRM, Webhooks), Zugangsdaten, Synchronisation | `integrations`, `integration_credentials`, `webhook_endpoints`, `outbound_deliveries` | `tenancy`, `storage` |
+| `billing` | Tarife, Abonnements, Zahlungen, Rechnungen, Nutzungsabrechnung (**Telvo-Vertrag**) | `plans`, `subscriptions`, `invoices`, `usage_rollups`, `payment_customers` | `tenancy`, `voice` (Nutzung) |
+| `notify` | transaktionale E-Mails, In-App-/Push-Benachrichtigungen, Einstellungen | `notifications`, `notification_prefs`, `push_tokens`, `email_log` | `identity`, `tenancy` |
+| `marketing` | Einwilligungen, Kontaktlisten, Segmente, Kampagnen-Auslöser (**eigener Strom**) | `marketing_contacts`, `consents` (Zweck), `suppressions`, `campaign_events` | `notify` (nur Versandadapter), `tenancy` |
+| `admin` | interne Betreiberfunktionen, Support, Rollen `platform_admin`/`telvo_support` | – (nutzt Plattformrolle `telvo_platform`) | alle (lesend, eng) |
+| `audit` | unveränderliches Protokoll, Ereignisbus | `audit_log` | – |
+| `storage` | Objektspeicher-Abstraktion (Uploads, Downloads, signierte URLs) | `files` | – |
+
+Abhängigkeitsregel: **keine Zyklen**; `voice` und `billing` kennen sich nur über **Ereignisse** (`usage.recorded`) und eine schmale Leseschnittstelle (`canPlaceCall(tenant)`); `bookings` und `billing` teilen **keine** Tabellen oder Begriffe (25.1).
+
+### 19.3 Technologierahmen (Empfehlung, mit Alternativen)
+
+| Entscheidung | Empfehlung | Alternativen | Begründung/Risiko |
+|---|---|---|---|
+| Sprache/Laufzeit Backend | Node.js 22 (Bestand), ES-Module | TypeScript-Übersetzung, andere Laufzeit | Bestand vermeidet Neuaufbau. **TypeScript-Einführung** ist eine eigene Entscheidung (D-1): Vorteil: Typen für API-Vertrag und App-Modelle; Kosten: Build-Schritt und Abhängigkeit. |
+| HTTP-Schicht | Standardbibliothek + dünner eigener Router (Bestand) bis zu ca. 40 Endpunkten; danach prüfen, ob ein Framework den Wartungsaufwand senkt | Fastify, Hono, Express | Jede Abhängigkeit braucht Freigabe (P9). |
+| Datenbank | PostgreSQL + `pg` **[Entscheidung]** | – | – |
+| Migrationen | nummerierte SQL + eigener Runner **[Bestand]** | – | – |
+| Warteschlange | PostgreSQL (`SELECT … FOR UPDATE SKIP LOCKED`, Outbox) | Redis/Broker | eine Technik weniger; ausreichend für MVP-Last **[Annahme]** |
+| Rate-Limits/Sperren | PostgreSQL oder gemeinsamer Speicher, **nicht** RAM einer Instanz (Teil A, 5.1 Nr. 5) | Redis | Bestand `ratelimit.mjs` ist RAM-basiert → Ablösung nötig |
+| Objektspeicher | S3-kompatibel, EU, serverseitige Verschlüsselung | Datenbank-BLOB (nur kleine Dateien) | Anbieter offen (D-8) |
+| Portal-Frontend | **offen (D-1):** (a) Server-gerenderte Seiten + kleine Skripte (passt zur Bestandskultur, schwach für komplexe Editoren und App-Wiederverwendung), (b) TypeScript-SPA mit Framework (stark für Editoren, Vorschau, Wiederverwendung mit React Native) | Web Components, HTMX-artig | siehe Entscheidungsregel unten |
+
+**Entscheidungsregel Portal-Frontend (D-1):** Das Portal enthält Editoren mit Live-Vorschau, Versionsvergleich, Dokumentenverwaltung und Echtzeitstatus. Das spricht für eine komponentenbasierte SPA (b). Das widerspricht der bisherigen Abhängigkeitsarmut. **Empfohlenes Verfahren:** ein zeitlich begrenzter Spike (Phase A) mit zwei Varianten an einem realen Fall (Assistenten-Editor mit Vorschau), Bewertung nach Aufwand, Barrierefreiheit, Testbarkeit, Abhängigkeitsfläche und App-Anschluss. Ergebnis als Entscheidungsdokument; bis dahin **keine** Framework-Festlegung.
+
+### 19.4 Betrieb (Anforderungen, Anbieterwahl offen, vgl. Teil A 5.1)
+Getrennte Umgebungen `local/test/staging/production` **[Bestand: Profile]**; Infrastruktur als Code; Deployments rückrollbar; Datenbank-Backups mit Wiederherstellungstest; Beobachtbarkeit: strukturierte Logs ohne personenbezogene Inhalte, Metriken (Anrufe, Fehler, Latenz, Kosten), Alarmierung; Status-/Healthchecks je Prozessart; Secret-Store (Teil A, 5.2).
+
+### 19.5 Datenmodell-Übersicht (konzeptionell, Beziehungen)
+
+```
+users 1─n memberships n─1 tenants 1─n assistants 1─n assistant_configs (Versionen; active_version/draft_version)
+users 1─n sessions (kind web|device) 1─0..1 devices 1─n push_tokens
+tenants 1─n phone_numbers 1─n phone_routes ──▶ (resolve_route) ──▶ tenants
+tenants 1─n calls 1─n call_events │ calls n─1 assistant_configs(version)  [Schnappschuss je Anruf]
+calls 1─n usage_events ──▶ usage_rollups (billing)
+tenants 1─1 subscriptions n─1 plans(version) │ subscriptions 1─n invoices │ tenants 1─1 payment_customers
+tenants 1─n integrations 1─1 integration_credentials(verschlüsselt) │ tenants 1─n webhook_endpoints
+tenants 1─n knowledge_items / documents(files) │ tenants 1─n callback_requests / appointments(booking_resources)
+tenants 1─n consents / audit_log / notifications │ marketing_contacts (ohne Mandant, getrennt)
+```
+**Schlüsselregeln:** Primärschlüssel UUID; jede mandantenbezogene Tabelle mit `tenant_id` + RLS (24.2); Zeitstempel in UTC; Lösch-Kaskade nur über das dokumentierte Löschkonzept (24.5); Versionen (`assistant_configs`) und Audit sind append-only; Rechnungen sind unveränderlich (Korrektur durch Gutschrift).
+
+## 20. Identität, Mandanten und Benutzerverwaltung
+
+### 20.1 Modell
+- `users` sind **global** (eine Person, eine E-Mail), **nicht** mandantengebunden; `memberships(tenant_id, user_id, role)` verbindet sie. Eine Person kann mehrere Mandanten verwalten (z. B. Berater, Inhaber mehrerer Standorte). Mandantenwechsel im Portal/in der App ist explizit.
+- **Rollen im Mandanten:** `owner` (Vertrag, Abrechnung, Löschung, Benutzer), `admin` (Konfiguration, Integrationen, Benutzer ohne Vertrag), `editor` (Assistent bearbeiten, Wissen), `viewer` (Anrufe/Auswertungen lesen), optional `billing` (nur Abrechnung). Rechte werden **serverseitig je Aktion** geprüft (Rechtematrix als Daten + Tests), nie nur durch ausgeblendete Buttons.
+- **Plattformrollen:** `platform_admin` und `telvo_support` sind **keine** Mandantenmitgliedschaften; sie nutzen die getrennte DB-Rolle `telvo_platform` **[Empfehlung: in Teil A 3.1 geplant, im Code/`setup-roles.sql` noch nicht angelegt; dort existieren nur `telvo_owner` und `telvo_app`]** mit Policies, die Gesprächs-/Wissensinhalt ausschließen. Supportzugriff auf Mandantenkonfiguration nur über zeitlich begrenzte, vom Kunden erteilte und protokollierte Freigabe („Impersonation“ nur lesend, sichtbar für den Kunden).
+- **Vorregistrierung:** Zwischen Registrierung und erstem Mandanten existiert nur ein `user`. Der Mandant wird im Schritt „Entwurf übernehmen“ in **einer Transaktion** angelegt (`tenants` + `memberships(owner)` + `assistants` + erster Entwurf); `SECURITY DEFINER`-Funktion wie bei `resolve_route` **[Bestand-Muster]**.
+
+### 20.2 Anmeldung
+| Thema | Vorgabe |
+|---|---|
+| Passwort | `scrypt` aus `node:crypto` mit Parametern in der DB je Hash (Neuberechnung bei Parameteränderung), Mindestlänge, Prüfung gegen häufige Passwörter **[Annahme: Liste offline vorhanden]** |
+| MFA | TOTP im MVP **optional für alle, ab Aktivierung/Abrechnung Pflicht für `owner`** (und `admin` bei Löschrechten) **[Empfehlung, D-15]**; Wiederherstellungscodes; **Passkeys/WebAuthn** als Ausbaustufe (auch gut für Apps) |
+| Verifikation | E-Mail-Bestätigung vor Testanruf; Telefonnummer-Verifikation (Einmalcode per Anruf/SMS, Kosten und Anbieter offen) |
+| Passwort-Reset | einmaliger, kurzlebiger Token (Hash in DB), keine Offenlegung, ob die E-Mail existiert |
+| Sperren | gestaffelte Verzögerung/Sperre nach Fehlversuchen je Konto **und** IP; Warn-E-Mail bei Anmeldung von neuem Gerät |
+| Identity-Provider | **offen (D-2):** selbst bauen (`identity`-Modul, wie in Teil A skizziert) vs. verwalteter/open-source IdP. Kriterien: EU-Betrieb, AVV, MFA/Passkeys, Mandantenmodell, Export/Exit, Kosten, Wartungsaufwand. **Keine Empfehlung ohne Prüfung**; Vorgabe: Schnittstelle `identity` so kapseln, dass ein Wechsel möglich bleibt. |
+
+### 20.3 Sitzungen und Token (gemeinsam für Web und App, Details 22.2)
+- **Web:** serverseitige Sitzung, undurchsichtiger Token im `HttpOnly; Secure; SameSite=Lax`-Cookie, CSRF-Schutz (Double-Submit oder Header + Origin-Prüfung), Absolute- und Inaktivitäts-Timeout, Widerruf in der DB.
+- **App (später):** kurzlebiges Zugriffstoken + rotierendes Refresh-Token je **Gerät**, Wiederverwendungserkennung (Diebstahl → gesamte Gerätefamilie sperren). Dieselbe Tabelle `sessions` mit `kind = web|device`.
+- Benutzer sieht und widerruft **Geräte und Sitzungen** im Portal (Konto → Sicherheit).
+
+## 21. Kundenportal: Informationsarchitektur und MVP-Abgrenzung
+
+Legende: **M1** = MVP (erster marktreifer Release) · **M2** = Ausbau nach dem ersten zahlenden Release (Phase D–E; M1-Funktionen entstehen in B–D) · **S** = später (Phase F) · Spalte „Mobil“: **N** = vollständig nativ in der App (Phase G), **Q** = Schnellzugriff/Kurzfassung in der App, **W** = bleibt zunächst im Web.
+
+| Bereich | Funktion | Stufe | Mobil | Anmerkung |
+|---|---|---|---|---|
+| **Übersicht** | Status des Assistenten (aktiv/pausiert/Problem), Erreichbarkeit der Nummer, Kennzahlen (Anrufe heute/Woche, Dauer, Ergebnisse), letzte Anrufe, offene Aufgaben, Konfigurationshinweise | M1 (Basis), M2 (Kennzahlen) | N | Startscreen der App |
+| **Mein Telefonassistent** | Name, Stimme, Sprache, Begrüßung, Ton, Aufgaben, Regeln, Öffnungszeiten, Eskalation/Weiterleitung; **Entwurf, Vorschau, Test, Veröffentlichen, Verlauf, Rollback** | M1 (Kern), M2 (Verlauf/Rollback-UI) | N (Kernfelder), W (Regel-Editor groß) | Aktivieren/Pausieren immer mobil |
+| **Wissen und Inhalte** | FAQ, individuelle Anweisungen, Dokumente/Dateien, Wissensbasis, eigene Gesprächsskripte | FAQ M1; Anweisungen M2; Dokumente/Wissensbasis/Skripte S | Q (FAQ/Anweisung bearbeiten, Dokument hochladen), W (Skript-Editor) | Dokumente verlangen Dateipipeline (22.3) |
+| **Integrationen** | Kalender, CRM, Webhooks/API, weitere Dienste; Zugangsdaten, Status, Testen | S (Webhook/E-Mail-Weiterleitung der Anrufzusammenfassung ggf. M2) | Q (Status, Aktivieren/Deaktivieren), W (Verbinden/OAuth-Einrichtung, bis App das trägt) | Nicht im MVP versprechen |
+| **Telefonie** | Nummern, Weiterleitungsanleitung, Status/Verbindungstest, Anbieter, Rufweiterleitungen im Assistenten | Nummer + Status M1, Weiterleitungsregeln M2 | Q | Nummernportierung S |
+| **Termine und Buchungen** | Terminvergabe durch den Assistenten, Verfügbarkeit, Buchungsregeln, **Rückrufwünsche** | Rückrufwünsche M1, Termine S | N (Rückrufe, Termine ansehen/bestätigen) | **Nicht** Abonnement (25) |
+| **Anrufverlauf und Auswertungen** | Liste, Dauer, Ergebnis, Anrufer (maskiert), Notizen/Zusammenfassung, Transkript **nur bei aktiver Option**, Statistiken | Liste/Ergebnis M1, Auswertungen M2, Transkript S | N | Datenschutz-Option 24.5 |
+| **Tarif und Abrechnung** | Abo, Wechsel, Zahlungsmittel, Rechnungen, Verbrauch, Zusatzkosten, Kündigung/Status | M1 (Abo, Zahlungsmittel, Rechnungen, Kündigung), M2 (Verbrauch, Wechsel) | Q (Verbrauch, Rechnungs-PDF), W (Zahlungsmittel/Kündigung zunächst) | Rolle `owner`/`billing` |
+| **Konto und Einstellungen** | Profil, weitere Benutzer, Rollen, Sicherheit (Passwort, MFA, Geräte), Datenschutz (Export, Löschung), Benachrichtigungen | Profil/Sicherheit M1; Benutzer/Rollen M2; Datenschutz M1 (Mindestumfang) | N (Sicherheit, Benachrichtigungen), W (Benutzerverwaltung zunächst) | Löschung nur `owner`, mit Wartefrist |
+
+**MVP-Prinzip:** Der Kunde soll nach der Aktivierung (a) **sehen**, ob sein Assistent läuft, (b) **Anrufe und Ergebnisse** lesen, (c) **Kernfelder ändern** und **sicher veröffentlichen**, (d) **Rechnung und Zahlungsmittel** verwalten und (e) **kündigen** können. Alles Weitere ist M2/S.
+
+## 22. API-first-Architektur und spätere Mobile Apps
+
+### 22.1 API-Stil und Vertrag
+| Thema | Empfehlung | Alternativen / Begründung |
+|---|---|---|
+| Stil | **REST/JSON über HTTPS**, ressourcenorientiert (`/api/v1/assistants/{id}/versions`) **[Empfehlung]** | GraphQL: flexibel, aber Berechtigungs- und Kostenkontrolle komplexer, kein Gewinn bei dieser überschaubaren Ressourcenzahl. gRPC: nicht browser-/mobil-freundlich genug. **Entscheidung D-13** (Empfehlung REST). |
+| Vertrag | **OpenAPI 3.1, vertragsgetrieben**: Der Vertrag liegt im Repository; Server-Validierung, Client-Typen (TypeScript/Swift/Kotlin) und Mock-Server werden daraus erzeugt. JSON-Schema des `TelvoModel` ist Teil des Vertrags. | verhindert „Web-Dialekt“ und „App-Dialekt“ |
+| Versionierung | Hauptversion im Pfad (`/api/v1`), **nur additive Änderungen innerhalb einer Version** (neue optionale Felder/Endpunkte); unbekannte Felder müssen Clients ignorieren; Entfernen/Umdeuten nur in `v2`; `Deprecation`/`Sunset`-Header; Parallelbetrieb zweier Hauptversionen mindestens während der Mindestunterstützungsdauer der Apps (Vorschlag: 12 Monate, **[offen]**) | Abschnitt 22.3 |
+| Fehler | einheitliches Format (Problem-Details-Stil): `type`, `title`, `status`, `code` (stabil, maschinenlesbar), `detail`, `fields[]`, `requestId`; keine Stacktraces | App zeigt Fehler anhand `code`, nicht Text |
+| Idempotenz | `Idempotency-Key` für alle erzeugenden/zahlungsnahen POSTs | wichtig bei mobilen Wiederholungen |
+| Parallelität | optimistisches Sperren (`ETag`/`If-Match`) für Konfiguration, Wissen, Einstellungen | Konflikte (412) mit Merge-Hinweis |
+| Pagination/Filter | Cursor-Pagination; Filter explizit; Obergrenzen | Anrufverlauf, Rechnungen |
+| Echtzeit | MVP: Polling mit `If-None-Match`; später **Server-Sent Events** für Status/Anrufe; App: Push als Weckruf, dann Abruf | WebSockets nicht nötig (Teil A: kein WS-Server) |
+| Ratelimits | je Token, je Mandant, je IP; Antwort `429` + `Retry-After` | Teil A 5.3 |
+| Authentifizierung | Cookie-Sitzung (Web) **oder** Bearer-Token (App/Integrationen), gleiche Autorisierungsschicht | 20.3, 22.2 |
+| Öffentliche vs. interne API | **eine** API, Berechtigung per Rolle/Scope; Betreiber-Endpunkte unter `/api/v1/admin` mit eigener Plattformrolle; später optional Kunden-API-Schlüssel (nur lesend, eng gescopt) | keine Parallel-API für die App |
+
+**Endpunktgruppen (Auszug, konzeptionell):** `auth/*`, `me`, `tenants/{id}` + `memberships`, `assistants`, `assistants/{id}/draft|versions|publish|rollback|validate|preview`, `knowledge`, `files`, `integrations`, `telephony/numbers|test-calls`, `calls`, `callback-requests`, `bookings`, `billing/subscription|plans|invoices|usage|payment-methods`, `notifications`, `devices`, `client-config`, `onboarding/claim`, `consents`, `exports`/`deletion-requests`.
+
+### 22.2 Mobile Authentifizierung und Sitzungen
+| Thema | Vorgabe |
+|---|---|
+| Anmeldung | Login-Endpunkt mit Geräteregistrierung (`deviceId`, Plattform, App-Version, Name); Ergebnis: **Zugriffstoken (10–15 Min.)** + **Refresh-Token (rotierend, einmal verwendbar, Gerätebindung)** **[Empfehlung]** |
+| Diebstahlschutz | Wiederverwendung eines alten Refresh-Tokens → gesamte Gerätefamilie widerrufen, Warnung per E-Mail/Push |
+| Speicherung | iOS Keychain (nur Gerät, `AfterFirstUnlockThisDeviceOnly` o. ä.), Android Keystore/EncryptedSharedPreferences; **niemals** in unverschlüsselten Einstellungen oder Logs |
+| Biometrie | lokale Entsperrung der App (Face/Touch/Fingerprint) schützt den Zugriff auf gespeicherte Tokens; **ersetzt nicht** die serverseitige Authentifizierung |
+| Sensitive Aktionen | Zahlungsmittel ändern, Kündigung, Löschung, Benutzer/Rollen → erneute Authentifizierung (frisches MFA/Passwort) |
+| Geräteverlust | im Portal: Gerät sperren/Sitzung beenden; Remote-Abmeldung; Push-Token entfernen |
+| Gerätewechsel | neu anmelden (kein Token-Transfer); Einstellungen liegen serverseitig |
+| Attestation | App-Integritätsprüfung (Play Integrity/App Attest) als **optionale** spätere Härtung **[offen]** |
+| Zertifikats-Pinning | nicht als Pflicht im MVP der App; Bewertung später (Wartungsaufwand/Ausfallrisiko) |
+
+### 22.3 Push, Dateien, Offline, Kompatibilität
+- **Push:** Abstraktion `notify` mit Kanälen `email`, `inapp`, `push`. Push-Anbieter der Plattformen (Google/Apple-Dienste) sind Teil der Verarbeitungskette **[Annahme; Rolle und Drittlandbezug → Recht]**. **Inhalte:** nur Ereignistyp und opake ID („Neuer Anruf“, „Rückruf gewünscht“), **kein** Name, keine Nummer, kein Gesprächsinhalt; Details werden nach Authentifizierung von der API geladen. Benutzer steuert je Ereignis Kanal und Ruhezeiten. Push-Tokens werden pro Gerät gespeichert und bei Abmeldung gelöscht.
+- **Dateien:** Upload über **kurzlebige, vorsignierte URLs** direkt in den Objektspeicher (Typ-/Größenlimit im Vertrag, serverseitige Prüfung inkl. Schadcode-Scan, Mandantenpräfix, kein öffentlicher Zugriff); Download über kurzlebige signierte URL; Fortsetzbare Uploads für Mobilfunk (später). Ansichten auf dem Gerät nur im geschützten App-Speicher, nicht in die Galerie.
+- **Offline:** MVP-App: Lesen des zuletzt bekannten Zustands (Status, letzte Anrufe) mit Zeitstempel „Stand“; **keine** Schreibvorgänge offline außer lokalen Entwürfen; Schalter (Aktivieren/Pausieren) nur online mit klarer Rückmeldung; Konflikte über `If-Match`. Lokale Daten verschlüsselt, bei Abmeldung gelöscht.
+- **Kompatibilität alter Apps:** (a) additive API-Änderungen, (b) Endpunkt `GET /api/v1/client-config` liefert `minAppVersion`, `recommendedVersion`, Wartungsmeldung, Feature-Flags; (c) Server toleriert unbekannte Felder aus alten Apps und liefert nur dokumentierte Felder; (d) erzwungenes Update nur bei Sicherheitsproblem oder Vertragsbruch; (e) Vertragstests: aktuelle API gegen die Client-Vertragsstände der unterstützten App-Versionen.
+
+### 22.4 Wiederverwendung zwischen Web und App
+| Element | Teilen? | Weg |
+|---|---|---|
+| Fachliche Validierung | **ja, aber serverseitig als Quelle** | Server prüft immer; JSON-Schema + `…/validate`; clientseitig nur Komfort |
+| API-Client und Typen | ja, **generiert** aus OpenAPI | je Plattform ein Generat, nicht von Hand |
+| Design-Tokens (Farben, Abstände, Typografie) | ja | `tokens.css` **[Bestand]** → neutrales Token-Format (JSON) → Plattformausgaben (CSS, Swift, Kotlin/Compose bzw. RN-Theme) |
+| Texte/Hilfetexte/Fehlermeldungen | ja | zentrale Textkataloge (Schlüssel + Deutsch; Mehrsprachigkeit vorbereitet) |
+| Branchenvorlagen | ja | Daten über API (`GET /templates`), nicht fest im Client |
+| UI-Komponenten | **bewusst nur bei gemeinsamer Technologie** (D-7) | sonst plattformspezifisch umsetzen; Erwartungen der Plattform (Navigation, Gesten, Eingabe) vor Code-Wiederverwendung |
+| Geschäftslogik (Berechtigung, Tarif, Konfig-Regeln) | **nein im Client** | immer Server |
+
+### 22.5 Bewertung der App-Technologien (ohne Vorfestlegung)
+
+Bewertung entlang der tatsächlichen Randbedingungen (**[Bestand]**: JavaScript-Codebasis, `TelvoModel` bereits als JS-Modul; **[Annahme]**: kleines Team, Backend und Portal in JS/TS, überwiegend formularlastige Verwaltungsoberflächen, wenig Hardware-/Grafikbedarf, Push und biometrische Entsperrung nötig, Anrufinhalte nicht als Audio im Gerät). Skala: ++ stark, + gut, o neutral, − schwach. Alle Werte sind **Einschätzungen, nicht gemessen**.
+
+| Kriterium | React Native (ggf. mit Expo) | Flutter | Native (Swift + Kotlin) | Kapsel-Web (Capacitor-artig) / PWA |
+|---|---|---|---|---|
+| Wiederverwendung vorhandener Web-/JS-Kenntnis und `TelvoModel` | ++ (JS/TS, Modell/Validierung direkt importierbar) | − (Dart, Neuimplementierung oder Schnittstelle) | − (zweimal) | ++ |
+| Gemeinsame Codebasis iOS/Android | ++ | ++ | − (zwei Codebasen) | ++ |
+| Native Bedienbarkeit/Look | + | + (eigenes Rendering, eigene Widgets) | ++ | o |
+| Performance für formularlastige Verwaltungs-App | + | ++ | ++ | o |
+| Gerätefunktionen (Push, Biometrie, Keychain/Keystore, Kamera/Dateien) | + (über Module; Qualität je Modul prüfen) | + | ++ | o (über Plugins, PWA-Push auf iOS eingeschränkt **[Annahme, vor Entscheidung prüfen]**) |
+| Sicherheit (sichere Speicherung, Härtung) | + | + | ++ | o |
+| Wartbarkeit/Upgrade-Aufwand | o (Ökosystem bewegt sich schnell; Upgrades planen) | + | o (zwei Teams/Codebasen) | + |
+| Entwicklungsaufwand (initial) | + | + | − | ++ |
+| Teamanforderung | JS/TS-Team genügt | Dart-Kenntnis | Swift- **und** Kotlin-Kenntnis | Web-Team |
+| Langfristige Skalierbarkeit/Unabhängigkeit | + | + | ++ | − |
+
+**Ableitung (bedingt, nicht endgültig):**
+- **Wenn** das Portal als TypeScript-Anwendung entsteht (D-1 Variante b) und das Team JS/TS-lastig bleibt, ist **React Native** die naheliegendste Wahl, weil Typen, API-Client, Validierung und Tokens fast ohne Reibung geteilt werden.
+- **Wenn** das Portal bewusst abhängigkeitsarm/serverseitig gerendert bleibt (Variante a), entfällt der Wiederverwendungsvorteil; dann stehen **Flutter** (eine Codebasis, starke UI) und **React Native** gleichauf, Entscheidung nach Teamkompetenz.
+- **Native** lohnt sich, wenn tiefe Systemintegration (z. B. Anruferkennung, Telefon-/CallKit-Funktionen) Kern der App würde – das ist laut Planung **nicht** der Fall, kann sich aber ändern (S).
+- **PWA/Kapsel** ist als Brücke denkbar (Webportal mobil-tauglich = **PWA-Verhalten** ohnehin Ziel), erfüllt aber den Anspruch „vollwertige mobile App“ mit verlässlichem Push und Keychain schwächer.
+- **Entscheidung (D-7)** fällt zu Beginn von Phase G auf Basis eines kurzen, zeitlich begrenzten Prototyps (Login, Status, Schalter, Push), **nicht** früher. Bis dahin gilt: kein Backend-Zugeständnis an eine App-Technologie.
+
+### 22.6 Mobile Informationsarchitektur (erster Entwurf)
+
+Grundsatz: **nicht** das Desktop-Portal verkleinern, sondern Aufgaben nach Häufigkeit und Dringlichkeit ordnen.
+
+```
+Tab-Leiste (unten):  Heute │ Anrufe │ Assistent │ Mehr
+```
+| Tab | Inhalt | Schnellaktionen |
+|---|---|---|
+| **Heute** (Start) | großer Status („Assistent aktiv · Nummer erreichbar“), **Ein/Aus-Schalter** mit Bestätigung und optionalem Zeitraum („bis 08:00 pausieren“), Hinweiskarten (Handlungsbedarf, Rückrufwünsche), Kennzahlen des Tages, Verbrauch/Abo-Fortschritt | Pausieren, Rückruf ansehen, Testanruf |
+| **Anrufe** | Liste mit Filtern (neu, Rückruf nötig, Notfall), Detail: Ergebnis, Zusammenfassung, Rückruf-Button (Telefon-App öffnen), Notiz, als erledigt markieren | Rückrufwunsch bearbeiten |
+| **Assistent** | Kernfelder (Begrüßung, Name, Stimme/Sprache, Öffnungszeiten, Eskalation, Aufgaben) als kurze Formulare mit Vorschau; **Entwurf → Prüfen → Veröffentlichen** | „Sonderzeit/Urlaub“ in zwei Taps, Begrüßung kurzfristig ändern, Weiterleitung ändern |
+| **Mehr** | Wissen (FAQ/Dokumente hochladen), Integrationen (Status), Tarif & Verbrauch, Rechnungen, Konto & Sicherheit (Geräte, MFA, Benachrichtigungen), Hilfe/Support | – |
+
+**Bleibt zunächst im Web (W):** komplexe Regel-/Workflow-Editoren, Skript-Editor, Benutzer-/Rollenverwaltung im Detail, OAuth-Einrichtung neuer Integrationen, Vertragsänderungen (Zahlungsmittel, Kündigung, Löschung) – bis die App sichere Wege dafür bietet.
+
+**Mobile Leitlinien:** Daumenzonen und große Ziele; jede Änderung zeigt, **ab wann** sie gilt („gilt für neue Anrufe ab jetzt“); riskante Aktionen mit Bestätigung und Rückgängig-Möglichkeit (Rollback); klare Offline-/Ladezustände; Barrierefreiheit (Screenreader-Beschriftung, Dynamic Type, Kontrast); Benachrichtigungen standardmäßig nur für Wichtiges (Notfall, Rückruf, Störung, Zahlungsproblem).
+
+### 22.7 Reihenfolge und Abgrenzung zur Webplattform
+Die App entsteht **nach** Marktreife der Webplattform und stabilem Produktivbetrieb (Phase G). Damit sie **kein Backend-Umbau** wird, gelten **schon ab Phase A** diese Pflichten (Mobile-Readiness-Checkliste): OpenAPI-Vertrag · Bearer-Token- und Geräte-Sitzungen neben Cookies · `devices`/`push_tokens`-Tabellen · `client-config` mit Mindestversion · kein Cookie-exklusiver Endpunkt · idempotente Schreibvorgänge · ETag/`If-Match` · Fehlercodes stabil · Benachrichtigungsabstraktion · Dateipipeline per signierter URL · Datenschutz-Funktionen (Export/Löschung) als API. Das **Webportal** ist ab Phase C responsiv und **vollwertig mobil bedienbar**; es dient als erste mobile Nutzung, ersetzt aber die native App nicht.
+
+## 23. Telefonie, Integrationen und Dokumente
+
+### 23.1 Telefonie im Produktbetrieb (Ergänzung zu Teil A, Abschnitte 3.8, 4)
+| Thema | Konzept |
+|---|---|
+| Rufnummern-Lebenszyklus | `phone_numbers.status`: `angefragt → bereitgestellt → weiterleitung_offen → aktiv → pausiert → freigegeben`; Zuordnung zu einem Mandanten über `phone_routes` **[Bestand]**; Beschaffung erst nach Zahlungsfreigabe (16.1, Schritt 7→8) |
+| Anbieter-Adapter | Schnittstelle laut Teil A (B9); Anbieterwahl und deutsche Nummernpflichten **offen** (E-4); kein Anbieter-Lock-in im Datenmodell (`provider`, `provider_ref`) |
+| Weiterleitung beim Kunden | Anleitungen je Anbieter/Rufumleitungsart (E-11), Prüfung per Testanruf; Wizard erklärt „Weiterleitung sofort / bei Nichtannahme / besetzt“; Hinweis: Anrufernummer kann fehlen |
+| Testanruf **vor** der Rufnummer | **Rückruf-Testanruf** durch Telvo auf die verifizierte Nummer des Nutzers (nutzt den vorhandenen ausgehenden Weg, Teil A 4.4), mit **Entwurfs-Schnappschuss**. Vorteil: keine Nummer nötig, kontrollierte Kosten, Missbrauch durch Verifikation begrenzt. Nachteil: bildet die Weiterleitungsstrecke nicht ab → zweiter Test **nach** Provisionierung („Eingehend-Test“). |
+| Status/Gesundheit | Portal zeigt: Nummer bereit, Weiterleitung geprüft (Zeitpunkt), letzter erfolgreicher Anruf, laufende Störungen; Worker prüft periodisch **[offen: Prüfweg ohne Kosten]** |
+| Nutzung | `usage_events` je Anruf (Sekunden, Richtung); `billing` aggregiert (`usage_rollups`); Abgleich mit Anbieter- und OpenAI-Nutzung (Abweichungen alarmieren); **Dauer- und Parallelitätsgrenzen je Tarif** (Teil A 11.2) |
+
+### 23.2 Integrationen (Framework)
+| Thema | Vorgabe |
+|---|---|
+| Konnektor-Schnittstelle | je Typ ein Vertrag (z. B. Kalender: `freeBusy`, `createEvent`, `updateEvent`, `cancelEvent`; CRM: `findContact`, `createLead`, `addNote`); Adapter pro Dienst; Aufruf nur durch die Tool-Allowlist des Mandanten (Teil A 4, 5.3) |
+| Autorisierung beim Dienst | OAuth 2.0 mit PKCE, **minimale Scopes**, Token **verschlüsselt** (Umschlagverschlüsselung, Schlüssel im Secret-Store, Rotation), Widerruf im Portal; Zugangsdaten nie im `TelvoModel`, nie im Log, nie an Clients zurück |
+| Fehler | Wiederholung mit Backoff, Dead-Letter-Liste, sichtbarer Status („Verbindung abgelaufen“) und Benachrichtigung |
+| Ausgehende Webhooks | signiert (HMAC mit je Endpunkt eigenem Geheimnis), Zeitstempel, Wiederholungen, Deduplizierung; **SSRF-Schutz** (nur HTTPS, keine privaten/internen Adressen, DNS-Rebinding-Schutz, Zeitlimits, Größenlimit, keine Weiterleitungen in interne Netze) |
+| Eingehende API-Schlüssel | gehasht gespeichert, nur einmal angezeigt, Scopes, Ablaufdatum, Nutzungsprotokoll, **jederzeit widerrufbar und rotierbar**, Warnung bei Auffälligkeiten; Kunden-API erst Phase F |
+| Datenminimierung | Konnektoren erhalten nur Felder, die der Workflow benötigt; Gesprächsinhalt nicht standardmäßig |
+| Mandantengrenze | jede Integration gehört genau einem Mandanten; Aufruf-Kontext trägt `tenant_id` aus der Sitzung, nie aus Modellausgabe |
+
+MVP: **keine** externen Konnektoren versprechen; „Zusammenfassung per E-Mail/Webhook an den Betrieb“ ist die einzige Ausgangsintegration, die früh nützlich ist (M2). Kalender und CRM folgen in Phase F.
+
+### 23.3 Dokumente und Wissensbasis
+Dateien (PDF, Text, Office-Formate; Liste **[offen]**) gehen über die Dateipipeline (22.3): Typ-/Größen-/Anzahl-Limits je Tarif, Schadcode-Prüfung, Text-Extraktion im `worker`, **Chunking/Index** in der Datenbank (Suchverfahren und eventuelle Einbettungs-Dienste **[offen]**; jeder externe KI-Dienst für Einbettungen ist ein weiterer Auftragsverarbeiter → **[Recht]**), Löschung der Datei löscht alle abgeleiteten Daten. Der Assistent greift nur über das Tool `wissen_suchen` (Teil A) mit Mandant aus der Sitzung zu. Sensible Inhalte (Praxis, Kanzlei) benötigen eigene Schutzvorgaben (24.4).
+
+## 24. Sicherheit, Mandantenfähigkeit und Datenschutz
+
+### 24.1 Datenklassen und Trennung
+| Klasse | Beispiele | Schutz |
+|---|---|---|
+| **K1 Konto** | Benutzer, Anmeldedaten, Geräte, Sitzungen | getrennte Tabellen, Passwort-Hashes nie lesbar; Zugriff nur `identity` |
+| **K2 Konfiguration** | `TelvoModel`, Vorlagen, Versionen | RLS je Mandant; enthält keine Geheimnisse |
+| **K3 Betriebsdaten** | Rufnummern, Routen, Integrationsstatus | RLS; Anbieter-Zugangsdaten im Secret-Store |
+| **K4 Gesprächsmetadaten** | Anrufzeit, Dauer, Ergebnis, Anruferhash | RLS; kein Klartext der Nummer (HMAC) |
+| **K5 Gesprächsinhalt** (optional) | Transkript, Zusammenfassung mit Personenbezug, Dokumente, Notizen | **eigene Tabellen/Schema**, RLS, **zusätzliche Feld-/Dateiverschlüsselung** (Umschlag, mandantenbezogene Schlüssel), Zugriffsprotokoll je Lesevorgang, standardmäßig **aus** (Entscheidung 9) |
+| **K6 Abrechnung** | Rechnungen, Zahlungs-Kundennummern (keine Kartendaten) | getrenntes Schema und **eigene DB-Rolle**; Aufbewahrungspflichten (steuerrechtlich) kollidieren mit Löschpflichten → Konzept **[Recht]** |
+| **K7 Marketing** | Kontakte, Einwilligungen, Kampagnenereignisse | getrennt von K1–K6; Kontakte ohne Konto (Interessenten) separat |
+
+Getrennte Datenbankrollen je Modul-Gruppe (`telvo_app` mit eng begrenzten Rechten je Schema; `telvo_platform` ohne K5; Abrechnung mit eigener Rolle) erzwingen die Trennung auch bei Anwendungsfehlern.
+
+### 24.2 Mandantentrennung (Zusatz zu Teil A, Abschnitt 3)
+- RLS + `FORCE` + `app_tenant()` **[Bestand]** gelten für **alle** neuen mandantenbezogenen Tabellen; Test „jede Tabelle mit `tenant_id` hat Policy“ als Pflichttest (automatisch über den Katalog).
+- Nicht-mandantengebundene Tabellen (`users`, `plans`, `templates`) haben eigene, minimal nötige Rechte.
+- Objektspeicher: Schlüsselpräfix `tenants/{id}/…`; Zugriff nur über serverseitig erzeugte signierte URLs; Test auf fremde IDs.
+- **Fuzz-/Autorisierungstests** je Endpunkt (Teil A 3.6 Nr. 8) werden aus dem OpenAPI-Vertrag generiert: jede Route × jede Rolle × fremde IDs.
+
+### 24.3 Anwendungssicherheit
+Eingabevalidierung am Rand (Schema), Ausgabekodierung, Längen-/Größenlimits, CSRF-Schutz für Cookie-Sitzungen, strenge CORS-Liste, `Content-Security-Policy` und weitere Sicherheits-Header für Portal, `Secure`-Cookies, Rate-Limits (Login, Reset, Registrierung, Testanruf, Upload; **konkrete Werte [offen]**, in Phase A anhand der Last- und Missbrauchsannahmen festlegen), Bot-Schutz bei Registrierung **[offen: Verfahren, datenschutzfreundlich]**, Abhängigkeits- und Geheimnis-Scans in CI, Audit-Log (append-only: die Laufzeitrolle hat nur INSERT/SELECT **[Bestand: 0001_core.sql]**, Aufbewahrungsdauer **[offen, Recht]**) für sicherheitsrelevante Aktionen (Login, MFA, Rollenwechsel, Veröffentlichung, Exporte, Impersonation), Schlüssel-Rotation, Protokolle ohne Personenbezug (Teil A 5.3 Nr. 6).
+
+### 24.4 Besonders schutzbedürftige Branchen
+Praxen und Kanzleien verarbeiten potenziell **Gesundheitsdaten** (Art. 9 DSGVO) und **Berufsgeheimnisse**. Technisch erforderlich: standardmäßig **keine** Inhaltsspeicherung, strenge Zweckbindung, minimale Metadaten, Lösch-/Aufbewahrungsfristen je Mandant einstellbar, eindeutige Hinweise im Wizard, Möglichkeit „keine Anrufernummer speichern“, Verschlüsselung K5. **[Recht]** Rechtlich zu klären (nicht unterstellt): Auftragsverarbeitungsvertrag und Unterauftragsverarbeiter-Kette (OpenAI, Telefonieanbieter, Hosting, E-Mail, Zahlungsanbieter, Push), **Datenschutz-Folgenabschätzung** (Art. 35), besondere Anforderungen für Berufsgeheimnisträger (Verschwiegenheit, Einbindung von Dienstleistern, § 203 StGB), Art. 50 KI-VO (Transparenz), Aufzeichnungsrecht (§ 201 StGB), TKG/TDDDG, Drittlandübermittlung bei Anbietern. Telvo wäre für Gesprächsdaten **Auftragsverarbeiter**, für Konto-, Abrechnungs- und Marketingdaten **eigener Verantwortlicher** (Annahme, rechtlich zu bestätigen).
+
+### 24.5 Transkripte, Aufbewahrung, Löschung
+- Transkript/Notizen mit Gesprächsinhalt nur per **Mandantenoption** mit Einwilligungstext-Version, Zweck, Frist (Standard kurz, z. B. 30 Tage, **[offen]**), Löschjob und Löschnachweis; Hinweis an Anrufer im Gespräch, wo rechtlich nötig **[Recht]**.
+- **Löschkonzept:** Mandant löschen → Wartefrist (z. B. 30 Tage, widerrufbar) → harte Löschung K2–K5 inkl. Objektspeicher und abgeleiteter Indizes; K6 nach gesetzlicher Frist; Löschprotokoll; Datenexport (maschinenlesbar) als API.
+- Betroffenenrechte (Auskunft, Berichtigung, Löschung) als dokumentierte Abläufe mit Fristüberwachung; Rollen- und Mandantenabhängigkeit (Anrufer richten Anfragen an den **Kunden**, Telvo unterstützt) **[Recht]**.
+
+### 24.6 Mobile und lokale Daten
+Siehe 22.2/22.3: Keychain/Keystore, Verschlüsselung lokaler Caches, keine sensiblen Daten in Screenshots-Vorschau (App-Switcher) für Bereiche mit Anrufdaten (Option), kein Logging sensibler Daten, Abmeldung löscht lokale Daten, Push ohne Inhalt, Jailbreak-/Root-Hinweis nur als Warnung **[offen]**.
+
+### 24.7 Bedrohungsübersicht (Auszug) und Gegenmaßnahmen
+| Bedrohung | Gegenmaßnahme |
+|---|---|
+| Mandantenübergreifender Zugriff (IDOR/Fehlkonfiguration) | RLS + Tests aus OpenAPI + Mandant nur aus Sitzung |
+| Kontoübernahme | MFA, Gerätewarnung, Rate-Limits, Reauthentifizierung bei Risikoaktionen |
+| Testanruf-/Rufnummern-Missbrauch (Kosten, Betrug) | Verifikation, Limits, Länderliste, Tagesbudget, Alarm |
+| Prompt-Injection über Anrufer/Dokumente | Allowlist-Tools, Schema-geprüfte Argumente, Mandant nie aus Modelltext, keine Ausführung aus Dokumentinhalt |
+| Webhook-Fälschung (Zahlung, Telefonie, E-Mail-Ereignisse) | Signaturprüfung, Zeitfenster, Dedup, kleine Body-Grenze |
+| SSRF über Kunden-Webhook/URLs | 23.2 |
+| Diebstahl von Token (App) | rotierende Refresh-Token, Gerätebindung, Keychain |
+| Datenabfluss über Push/E-Mail | inhaltsarme Nachrichten, E-Mail nur an verifizierte Adresse |
+| Insider/Support-Missbrauch | Plattformrolle ohne K5, zeitlich begrenzte Freigaben, Audit |
+| Lieferkette | Abhängigkeits- und Anbieterprüfung, AVV, Exit-Plan |
+
+## 25. Abonnement, Abrechnung und Buchungen
+
+### 25.1 Zwei getrennte Geschäftsprozesse (P6)
+
+| | **Telvo-Abonnement (Billing)** | **Buchungen des Assistenten (Bookings)** |
+|---|---|---|
+| Wer ist wer | Kunde (Mandant) ↔ Telvo | Anrufer des Kunden ↔ Kunde, vermittelt durch den Assistenten |
+| Gegenstand | Tarif, Minuten, Zusatzleistungen, Rechnung, Zahlung | Termin, Rückruf, Reservierung beim Kunden |
+| Modul/Tabellen | `billing`: `plans`, `subscriptions`, `invoices`, `usage_rollups`, `payment_customers` | `bookings`: `booking_resources`, `availability_rules`, `appointments`, `callback_requests` |
+| Daten über | Mandant (Vertragsdaten) | Anrufer (Dritte, personenbezogen, evtl. Art. 9) |
+| Rechtsrolle (Annahme) | Telvo als Verantwortlicher | Telvo als Auftragsverarbeiter |
+| Aufbewahrung | steuerrechtlich | nach Konfiguration des Kunden, kurz |
+| Zahlungsfluss | Kunde bezahlt Telvo | **keiner** (Telvo wickelt keine Zahlungen der Anrufer ab; Zahlung für Termine wäre eigenes Produkt) |
+| Begriffe in UI/Code | „Tarif“, „Abo“, „Rechnung“ | „Termin“, „Rückruf“, „Buchung“ |
+
+Es gibt **keine gemeinsamen Tabellen, keine gemeinsamen Statusmodelle und keine gemeinsame „Buchung“-Entität** zwischen beiden. Auch in der API sind Pfade getrennt (`/billing/*`, `/bookings/*`).
+
+### 25.2 Abonnementmodell (Konzept)
+- **Tarife als Daten:** `plans(id, code, name, interval, price, included_minutes, max_concurrent_calls, max_numbers, features jsonb, version)`; Änderungen erzeugen neue Planversion, bestehende Abos behalten ihre Version (Preisschutz).
+- **Abonnement-Zustände:** `testphase → aktiv → zahlungsproblem(Karenz) → pausiert → gekündigt(zum Laufzeitende) → beendet`; jeder Übergang ist ein Ereignis (`audit`, `notify`).
+- **Wirkung auf den Betrieb:** `canPlaceCall(tenant)` prüft Zustand + Kontingent + Limits; bei `zahlungsproblem` Karenzfrist mit Hinweisen, danach Pausierung des **Assistenten** (Anrufer hören definierte Standardansage oder Weiterleitung – **[Recht/Produkt]** (D-9)).
+- **Nutzung und Zusatzkosten:** Basispreis + enthaltene Minuten + Überschreitung je Minute; Obergrenze/Alarme je Mandant; Anzeige „Verbrauch bisher“ nahe Echtzeit (Verzögerung kennzeichnen). Interne Kosten laut Teil A, 11 (GPT-Live ≈ 0,05 $/Min [geprüft am 2026-12-19, Preise können sich ändern] + Telefonie [Annahme]) bestimmen die Preisuntergrenze; **konkrete Preise sind offen** (D-9).
+- **Tarifwechsel:** Upgrade sofort mit anteiliger Abrechnung, Downgrade zum Periodenende **[Empfehlung]**; Regeln als Daten.
+- **Kündigung:** Selbstbedienung im Portal **[Recht]** (gesetzliche Kündigungsbutton-Pflichten für Verbraucher-/B2C-Fernabsatz sind für B2B nicht zwingend gleich → **[Recht]**), Bestätigungs-E-Mail, Datenexport- und Löschhinweis.
+
+### 25.3 Zahlungsabwicklung und Rechnungen
+| Thema | Konzept |
+|---|---|
+| Rolle von Telvo | Zahlungsanbieter hält Zahlungsmittel; Telvo speichert nur Referenzen (`payment_customers`, Token), **keine Karten-/Kontodaten** (PCI-Umfang minimal) |
+| Ereignisse | Webhooks des Zahlungsanbieters (signiert, idempotent) steuern Abo-Zustände; Abgleichsjob erkennt verpasste Ereignisse |
+| Zahlarten | im deutschen B2B sind SEPA-Lastschrift und Rechnung wichtig; Kartenzahlung zusätzlich **[Annahme]** → Anforderungen an den Anbieter |
+| Rechnungen | fortlaufende Nummern, Pflichtangaben, USt-Behandlung (Inland/EU/Drittland, Reverse Charge), PDF mit Aufbewahrung; **E-Rechnung** (Empfangs-/Ausstellpflichten im B2B stufenweise) und Aufbewahrungsanforderungen **[Recht/Steuer: nicht geprüft]** |
+| Mahnwesen | Wiederholungsversuche des Anbieters, Karenz, Benachrichtigungen; keine eigene Inkassologik |
+| Anbieterwahl | **offen (D-4)**. Bewertungskriterien: EU-Datenverarbeitung/AVV, Abonnement- und Nutzungsabrechnung (metered), SEPA, Steuer-/Rechnungsfunktionen (inkl. E-Rechnung), Webhook-Qualität, Kosten (Gebühren), Kündigungs-/Export-Möglichkeit, Betrugsschutz, Zahlungsanbieter vs. „Merchant of Record“-Modell (wer ist Verkäufer, wer führt Umsatzsteuer ab) |
+
+### 25.4 Buchungsmodell des Assistenten (spätere Phase)
+- **Rückrufwünsche (M1):** `callback_requests(tenant_id, call_id, wunschzeit, kontakt (verschlüsselt), grund, status offen|erledigt|verworfen)`; Benachrichtigung an den Betrieb (E-Mail/Push/Portal). Entspricht dem vorhandenen Konzept „Rückruf aufnehmen“.
+- **Termine (Phase F):** Ressourcen (Personen/Räume), Verfügbarkeitsregeln (Öffnungszeiten, Dauer, Puffer, Vorlaufzeit), Anbindung an externen Kalender (Konnektor 23.2) oder interner Mini-Kalender; Assistent bietet **nur freie Slots** an, bucht **atomar** (Konflikt → Alternative), bestätigt nur nach erfolgreicher Buchung und nennt Stornierung/Änderung; **keine Terminzusage ohne technische Bestätigung** (vgl. V2-Regeln: „Termin nur aufnehmen, Team bestätigt“ als Modus *Anfrage*).
+- Zwei Betriebsmodi je Mandant: **Anfrage** (nur aufnehmen, Betrieb bestätigt) und **Direktbuchung** (nur mit Kalender-Integration).
+- Anruferdaten sind K4/K5; Aufbewahrung kurz, Löschung bei Erledigung nach Frist.
+
+## 26. Transaktionale E-Mails, E-Mail-Marketing und Benachrichtigungen
+
+### 26.1 Strikte Trennung (P7)
+| Aspekt | Transaktional / Service | Marketing |
+|---|---|---|
+| Beispiele | E-Mail-Bestätigung, Passwort-Reset, Sicherheitswarnung, Zahlungsbestätigung, Rechnung, Statuswarnungen, Anrufzusammenfassung an den Betrieb | Onboarding-Sequenz mit Produkttipps, Produktneuigkeiten, Kampagnen, Newsletter, Reaktivierung |
+| Rechtsgrundlage (Annahme) | Vertragserfüllung/berechtigtes Interesse | Einwilligung bzw. gesetzliche Ausnahme bei Bestandskunden **[Recht: § 7 UWG, DSGVO, TDDDG]** |
+| Abmeldung | nicht abschaltbar (Pflichtmitteilungen); nur Komfortmeldungen wählbar | **immer** mit einfacher Abmeldung (Link + One-Click-Header **[Annahme: Standard prüfen]**) |
+| Absender/Domain | eigene Absenderadresse/Subdomain (z. B. `system@…`) | andere Subdomain/Absender (z. B. `news@…`), damit Reputationsprobleme nicht auf Systemmails durchschlagen |
+| Anbieterstrom | eigener Versandkanal mit höchster Priorität | eigener Kanal/Anbieter möglich |
+| Vorlagen/Inhalt | wenige, versionierte, getestete Vorlagen im Repository | im Marketing-Werkzeug oder Repository, Freigabeprozess |
+| Tracking | **keines** außer Zustellstatus | nur nach Einwilligung/gesetzlicher Zulässigkeit (Öffnungs-/Klick-Tracking **[Recht, D-10]**) |
+| Daten | `notify.email_log` (Inhalt nicht speichern, nur Metadaten) | `marketing_contacts`, `consents`, `suppressions` |
+
+### 26.2 Einwilligung und Abmeldung (Marketing)
+- **Double-Opt-In** für Interessenten (Newsletter, Wizard-Entwurf-Erinnerung): Bestätigungslink, Nachweis `consents(purpose, text_version, timestamp, ip_hash?, source)` [IP-Speicherung datensparsam, **[Recht]**].
+- **Zweckbindung:** getrennte Einwilligungen je Zweck (Produktinfo, Befragungen); Voreinstellung aus.
+- **Suppression-Liste** ist zentral und gilt für **alle** Versandwege (auch bei Anbieterwechsel).
+- **Abmeldung** wirkt sofort; Bounce-/Beschwerdebehandlung automatisch.
+- **Bestandskunden:** Onboarding-Hilfen, die direkt zur Vertragsnutzung gehören (z. B. „Ihre Einrichtung ist nicht abgeschlossen“) gelten als **Service-Nachricht**, ob und wie weit das trägt ist **[Recht]**; Werbeinhalte gehören ins Marketing. Der Plan behandelt „Onboarding-Sequenz“ deshalb als **zwei Ströme**: Service-Hinweise (transaktional, begrenzt) und Produktmarketing (einwilligungsbasiert).
+- Der **Wizard** enthält eine **ungebündelte** Marketing-Checkbox (nicht vorangekreuzt) und verweist auf die Datenschutzerklärung.
+
+### 26.3 Technik
+- `notify` bietet **einen** Sendeweg mit Adapter (`send(template, to, data, stream)`); `stream ∈ {transactional, marketing}`; Marketing-Streams sind **technisch nicht** ohne `consent`-Prüfung aufrufbar.
+- **Zustellbarkeit:** SPF, DKIM, DMARC je Absenderdomain, getrennte Subdomains, Reputationsüberwachung, Bounce-/Complaint-Webhooks (signiert, idempotent), Rate-Limits, Warm-up-Plan.
+- **Ereignisse als Auslöser:** Domänen-Ereignisse (`user.registered`, `onboarding.stalled`, `assistant.activated`, `subscription.payment_failed`) werden über die Outbox an `notify` (Service) und `marketing` (nur wenn Einwilligung) verteilt.
+- **Anbieter:** transaktionaler Versand und Marketing-Automation sind **zwei getrennte Entscheidungen (D-5)**. Kriterien: EU-Verarbeitung, AVV, Zustellbarkeit, API/Webhooks, Vorlagenverwaltung, Segmente/Automationen, Kosten, Export, Tracking abschaltbar. Keine Empfehlung ohne Prüfung. Alternative: eigener Versand über SMTP-Relay für Service-Mails (Reputations- und Wartungsrisiko).
+
+### 26.4 Benachrichtigungen an Kunden
+Ereignisse (Anruf, Rückrufwunsch, Notfallmarkierung, Störung, Zahlungsproblem, Limit erreicht) × Kanäle (E-Mail, In-App, später Push) × Einstellungen je Benutzer (`notification_prefs`); standardmäßig wenige, wichtige; Sammelzusammenfassung („Tagesbericht“) optional; Sicherheits- und Zahlungswarnungen nicht abschaltbar.
+
+## 27. UX-Konzept
+
+### 27.1 Leitlinien (für Wizard, Portal und App)
+1. **Progressive Offenlegung:** Standard sichtbar, Erweitertes hinter „Mehr Einstellungen“ (Bestandsmuster `details.more` im Wizard).
+2. **Sinnvolle Voreinstellungen** aus Branchenvorlage; jede Vorbelegung ist erkennbar und änderbar.
+3. **Immer eine Vorschau:** Begrüßung und Beispielgespräch als Text (sofort, kostenlos) und als Hörprobe/Testanruf (echt, begrenzt).
+4. **Änderungen sind nachvollziehbar:** „Was ändert sich?“ (Diff), „Ab wann gilt es?“ (neue Anrufe), „Rückgängig“ (Rollback).
+5. **Ehrliche Zustände:** Entwurf / geprüft / aktiv sind visuell klar getrennt; Ladezustände, Fehler und leere Zustände sind gestaltet.
+6. **Verständliche Hilfe:** kurze Hilfetexte am Feld, Beispiele, „Warum fragen wir das?“ bei sensiblen Feldern; geführte Dialoge nur dort, wo falsche Eingaben teuer sind (Rufnummer/Weiterleitung, Aktivierung, Zahlungsmittel, Löschung).
+7. **Barrierearm:** Tastaturbedienung, sichtbarer Fokus, Beschriftungen, Kontrast, Bewegungsreduktion (Bestandsstandards der Website: `prefers-reduced-motion`, `:focus-visible`), Fehlermeldungen am Feld und zusammengefasst, keine rein farbliche Information.
+8. **Mobil zuerst für Kernaufgaben** (Status, Pausieren, Anrufe, Kernfelder), Web-Portal von Anfang an responsiv (Phase C).
+
+### 27.2 Wo welche Hilfe passt
+| Funktion | Geeignete Form |
+|---|---|
+| Begrüßung, Ton, Name, Stimme | **Visuelle Vorschau** (Text live; Hörprobe auf Knopfdruck) |
+| Aufgaben und Eskalation | Auswahlkarten mit Kurzbeschreibung; Vorschau „So würde ein Anrufer das erleben“ als Beispiel-Dialog |
+| Öffnungszeiten/Sonderzeiten | Wochenraster, Kalenderansicht für Ausnahmen; Zusammenfassung in Klartext (`hoursText` **[Bestand]**) |
+| Wissen/FAQ | Liste mit Suche, Muster-Fragen je Branche, „Test: Frage stellen“ (Assistent antwortet textuell – späterer Ausbau) |
+| Rufnummer/Weiterleitung | **Geführter Dialog** mit anbieterspezifischer Anleitung, Prüfschritt, Statusanzeige |
+| Aktivierung | Prüfliste (18.5) mit Handlungsbuttons, abschließende Bestätigung mit Zusammenfassung |
+| Integrationen | Verbindungsassistent je Dienst (OAuth), Teststatus, verständliche Fehlertexte |
+| Abrechnung | Verbrauchsanzeige mit Prognose, klare Vorschau vor Tarifwechsel (Preis, Wirkung, Datum) |
+| Gefährliche Aktionen (Löschung, Kündigung, Rollen) | Bestätigung mit Folgenbeschreibung, Wiederholung der Authentifizierung, Wartefrist wo sinnvoll |
+
+### 27.3 Zustände und Fehler
+Einheitliche Komponenten für Laden, Leer, Fehler (mit `requestId` zum Support), Offline (App), Konflikt (`412`: „Jemand hat zwischenzeitlich geändert“ mit Diff), Teilerfolg (Entwurf gespeichert, Veröffentlichung fehlgeschlagen). Validierungsfehler stammen aus der **einen** Serverlogik und sind pro Feld und als Zusammenfassung sichtbar.
+
+### 27.4 Design-System
+Aus den vorhandenen Tokens und Komponenten der Website (`tokens.css`, `components.css`, `src/components/ui.mjs` **[Bestand]**) wird ein **gemeinsames Token-Set** abgeleitet. Marketing-Website und Portal teilen Markenelemente, aber das Portal erhält eine **eigene ruhigere Komponentenschicht** (Formulare, Tabellen, Diff, Status). Für die App werden Tokens exportiert; Komponenten werden **nicht** Pixel für Pixel nachgebaut, sondern plattformgerecht umgesetzt (22.4).
+
+## 28. Abweichungen und Ergänzungen gegenüber Teil A
+
+| Fundstelle Teil A | Aussage | Teil B |
+|---|---|---|
+| 10 (Phasenplan 0–11) | Fokus auf Voice/Telefonie, Wizard nur als „Onboarding-API“ (Phase 3) | Teil B legt den Produktplan (Abschnitt 29) darüber; die Telefonie-Phasen 5–10 werden Bestandteil der Phasen B und D |
+| 3.2 Schema | `users`, `memberships`, `tenant_config` skizziert; `tenant_config` existiert in `0001_core.sql` | **Namensgebung:** `tenant_config` wird in Migration 0002 zu `assistant_configs` (mit `assistant_id`); bis dahin gilt `tenant_config`. `calls` erhält `config_version` (fehlt in 0001, Voraussetzung für 18.3). Erweitert um `sessions`, `devices`, `assistants`, `assistant_configs`, Billing-/Notify-/Marketing-Tabellen (19.2); `tenant_config` wird zu `assistant_configs` (Migration, abwärtskompatibel möglich, da noch ohne Produktivdaten) |
+| 2.2 Abhängigkeiten | nur `pg` | Teil B nennt weitere **mögliche** Abhängigkeiten (Frontend-Framework, Test-/Build-Werkzeuge, SDKs). Jede wird einzeln entschieden (P9, D-1). |
+| 5.3 Rollen/Auth | Rollen `platform_admin/owner/admin/member`; `scrypt`, Cookie | **Mandantenrollen** werden zu `owner/admin/editor/viewer(/billing)` (20.1); `member` entfällt; `platform_admin` und `telvo_support` bleiben außerhalb der Mandanten. Zusätzlich zusätzlich Gerätesitzungen/Tokens für Apps, MFA, Passkeys; IdP-Entscheidung offen (D-2) |
+| `assistant-handoff/ARCHITECTURE_DECISIONS.md` | Entscheidungen A/B | ergänzt um Abschnitt C (SaaS, Teil B) |
+| `site.config.mjs` `onboarding.endpoint: null` | Wizard ohne Empfänger | wird durch die Portal-API (`onboarding/claim`) abgelöst; bis dahin bleibt Download/E-Mail |
+
+## 29. Entwicklungsroadmap (angepasst)
+
+### 29.1 Prüfung der vorgegebenen Reihenfolge
+Die Reihenfolge *Website → Backend → Registrierung → Portal → Tarife → Zahlung/Rechnungen → E-Mail-Marketing → stabiler Betrieb → Apps* ist **grundsätzlich sinnvoll**. Vier Anpassungen sind nötig, damit sie technisch trägt:
+
+1. **Transaktionale E-Mails gehören in Phase A/B**, nicht erst D: Registrierung (E-Mail-Bestätigung), Passwort-Reset und Sicherheitswarnungen sind für Konten Pflicht. **Marketing** bleibt in E.
+2. **Telefonie/Testanruf rückt nach B vor.** Ein „testbarer Assistent“ (Phase B) braucht den Rückruf-Testanruf und die Voice-Schicht (Teil A, Phasen 5–5b). Die **eigene Rufnummer** und **echte Aktivierung** bleiben in D (hängen an Zahlung und Anbieter).
+3. **Abrechnungs-Grundlagen früh vorbereiten** (Tarifdaten, `canPlaceCall`, Nutzungserfassung in `usage_events`), auch wenn Zahlung erst in D live geht – sonst fehlt Phase D das Messfundament.
+4. **Mobile-Readiness (22.7) ist Teil von Phase A**, damit Phase G kein Backend-Umbau ist. Die App-Entwicklung selbst bleibt strikt nach Marktreife (Phase G).
+
+Parallel läuft ein dauerhafter **Strang W (Website marktreif)**: Preis-/Tarifseite, Rechtstexte, Kontakt, Beispielgespräche (V2-Fortsetzung später), SEO/Performance, Cookie-/Tracking-Konzept.
+
+### 29.2 Phasen im Überblick
+Aufwandsangaben sind **keine Zusagen**; sie werden erst nach Abschluss von Phase A anhand tatsächlicher Geschwindigkeit geschätzt.
+
+| Phase | Titel | Ergebnis (Kurz) | nach |
+|---|---|---|---|
+| **0** | Produkt- und Rechtsklärung | Entscheidungen D-1…D-15 (Abschnitt 32), Rechtsprüfung beauftragt | – |
+| **A** | Architektur und technische Grundlagen | Konto/Mandant/Sitzung, API-Gerüst, Vertrag, Mobile-Readiness, Transaktions-E-Mail-Rahmen, CI | 0 |
+| **B** | Onboarding und MVP | Registrierung, Server-Wizard, Entwurf/Version, Vorschau, Rückruf-Testanruf, „bereit zur Aktivierung“ | A (+ Voice aus Teil A) |
+| **C** | Kundenportal | Dashboard, Assistent bearbeiten, Veröffentlichung/Rollback, Anrufverlauf, responsiv/mobil | B |
+| **D** | Betrieb und Abrechnung | Rufnummern, Telefonie-Testbetrieb und Aktivierung, Tarife, Zahlung, Rechnungen, Verbrauch, Transaktionsmails komplett | B, C (teilw.) |
+| **E** | Marktreife und Kundenbindung | E-Mail-Marketing, Onboarding-Kommunikation, Monitoring, Support, Stabilisierung, Betriebsprozesse | D |
+| **F** | Plattformerweiterungen | Dokumente/Wissensbasis, Kalender/CRM/Konnektoren, Termine, Auswertungen, Transkript-Option | E (einzelne Teile früher) |
+| **G** | Mobile Apps Android/iOS | Technologie, UX, Authentifizierung, Features, Veröffentlichung, Wartung | **E stabil**, F teilweise |
+
+### 29.3 Phase 0 – Produkt- und Rechtsklärung
+- **Ziel:** Entscheidungen, ohne die Phase A falsch gebaut würde.
+- **Komponenten:** Entscheidungsvorlagen D-1…D-15 (Richtungsentscheidung; D-1 und D-8 werden in Phase A per Spike/Auswahl endgültig); Rechtsmandat (DSGVO/AVV, Art. 50 KI-VO, UWG/TDDDG, Berufsgeheimnis, Steuern/E-Rechnung); Preismodell-Entwurf.
+- **Risiken:** späte Rechtsauskunft blockiert Phase D/E.
+- **Akzeptanz:** schriftliche Entscheidungen, Rechtsfragenliste beauftragt.
+
+### 29.4 Phase A – Architektur und technische Grundlagen
+- **Ziele:** belastbares Grundgerüst, das Web und spätere App tragen.
+- **Komponenten:** (1) Migration 0002: `users`, `credentials`, `sessions`, `devices`, `memberships`, `invitations`, `assistants`, `assistant_configs`, `onboarding`-Funktionen, `plans`/`subscriptions` (leer), `notifications`, `files`; (2) Module `identity`, `tenancy`, `config`, `audit`, `notify` (Transaktionsmail-Adapter + lokale Test-Senke); (3) API-Gerüst mit OpenAPI-Vertrag, Fehlerformat, Idempotenz, ETag, Rate-Limits (PostgreSQL-basiert); (4) `TelvoModel` v4-Schema + JSON-Schema-Export; (5) Mobile-Readiness-Checkliste umgesetzt; (6) CI (Tests, Lint, Migrationen gegen frische DB, Isolationstests); (7) Spike D-1 (Portal-Framework); (8) Sicherheitskonzept-Details (Schlüsselverwaltung, Logging-Regeln).
+- **Abhängigkeiten:** Phase 0 (D-1, D-2, D-8 Hosting).
+- **Risiken:** Überkonstruktion; falsche Framework-Entscheidung; IdP-Entscheidung spät.
+- **Akzeptanz:** Registrierung/Login/MFA(TOTP) per API funktionieren; zwei Mandanten sind in allen Tabellen strikt getrennt (automatische Katalogprüfung); OpenAPI-Vertrag erzeugt Typen und Mock; Konfiguration kann als Entwurf angelegt, validiert, veröffentlicht, zurückgerollt werden (per API, ohne UI); Gerätesitzung mit Refresh-Rotation und Wiederverwendungserkennung getestet.
+- **Tests:** Isolation (Teil A 3.6) + automatische Autorisierungsmatrix je Route/Rolle; Auth-Tests (Reset, Sperren, MFA); Konfigurationsversionen (Rennen, Rollback, `If-Match`); Vertragstests; Lasttest-Grundlage.
+
+### 29.5 Phase B – Onboarding und MVP
+- **Ziele:** Interessent wird zum Konto mit **testbarem** Assistenten.
+- **Komponenten:** Server-Wizard (Schritte 7–10 aus 17.2), Entwurf übernehmen (`onboarding/claim`), Branchenvorlagen als Daten, Sofortvorschau (Text), **Rückruf-Testanruf** mit Entwurfsschnappschuss und Limits, Verifikation (E-Mail, Telefonnummer), Zustand „bereit zur Aktivierung“, Voice-Schicht in Staging (Teil A Phasen 5–5b, freigabepflichtiger echter Smoke-Test), Hosting Staging (D-8).
+- **Abhängigkeiten:** A; Teil A Phase 5/5b; Hosting.
+- **Risiken:** Testanruf-Missbrauch/Kosten; Latenz/Qualität; Telefonnummern-Verifikation (Anbieter/Kosten).
+- **Akzeptanz:** Ein neuer Nutzer legt in unter ca. 10 Minuten (Messung im Usability-Test) einen Entwurf an, registriert sich, führt einen Testanruf durch und sieht „bereit zur Aktivierung“. Doppeltes Absenden erzeugt keinen zweiten Mandanten. Ohne Verifikation kein Testanruf. Testkontingent durchsetzbar.
+- **Tests:** E2E (Wizard→Konto→Test), Missbrauchsfälle (Limits, Mehrfachregistrierung), Barrierefreiheit (Tastatur/Screenreader), Mobil-Viewports, Fake-Voice-Tests, Kostenbremsen.
+
+### 29.6 Phase C – Kundenportal
+- **Ziele:** Kunde betreibt und optimiert seinen Assistenten selbst.
+- **Komponenten:** Navigation und Seiten laut 21 (M1/M2), Übersicht, Assistent-Editor mit Vorschau/Diff/Veröffentlichen/Rollback, Öffnungszeiten, Aufgaben/Regeln, Anrufverlauf (Metadaten), Konto/Sicherheit/Geräte, Rollen (einfach), responsives Layout, Benachrichtigungseinstellungen.
+- **Abhängigkeiten:** B; D-1 (Frontend).
+- **Risiken:** Editor-Komplexität; Scope-Wachstum; Barrierefreiheit der Editoren.
+- **Akzeptanz:** Alle M1-Funktionen aus 21 laufen auf Desktop und Smartphone-Browser; Veröffentlichung wirkt nur auf neue Anrufe (Test mit laufendem Fake-Gespräch); Rollback funktioniert; WCAG-Prüfung der Kernabläufe ohne kritische Fehler.
+- **Tests:** E2E, Visual-/Responsive-Tests, Rechte-Matrix (viewer/editor/admin/owner), Konfliktfälle (zwei Browser), Last auf Anrufliste.
+
+### 29.7 Phase D – Betrieb und Abrechnung
+- **Ziele:** Zahlende Kunden mit echter Rufnummer im Produktivbetrieb.
+- **Komponenten:** Rufnummernbeschaffung und Weiterleitungsanleitung (E-4, E-11), Telefonie-Testbetrieb (Teil A Phase 9, freigabepflichtig), Aktivierung (Gate 18.5), Tarife/Abos/Zustände, Zahlungsanbieter (D-4), Rechnungen (Steuer), Verbrauch/Alarme, `canPlaceCall`, Transaktionsmails komplett (Zahlung, Rechnung), Kündigung.
+- **Abhängigkeiten:** B, C; Anbieterverträge; Rechtsprüfung E-9.
+- **Risiken:** Steuer/Rechnung (E-Rechnung), Anbieter-Nummernpflichten, Betrug bei Testphase, Zahlungsausfälle, Kosten-Schere (Verbrauch vs. Tarif).
+- **Akzeptanz:** Ein Pilotkunde wird von Registrierung bis zum bezahlten, aktivierten Betrieb ohne Eingriff von Telvo geführt; Rechnung entspricht Prüfliste Steuerberatung; Zahlungsausfall führt vorhersagbar zu Karenz/Pausierung; Verbrauch stimmt mit Anbieter-/OpenAI-Nutzung innerhalb definierter Toleranz.
+- **Tests:** Zahlungs-Sandbox-Szenarien (Erfolg, Fehlschlag, Rückbuchung, Doppel-Webhook), Nutzungsabgleich, Zustandsautomat-Tests, manuelle Abnahme der Telefonie.
+
+### 29.8 Phase E – Marktreife und Kundenbindung
+- **Ziele:** Betrieb, der ohne Heldentaten läuft.
+- **Komponenten:** Marketing-Strom (Einwilligung, Segmente, Onboarding-Sequenz), Kundenkommunikation, Monitoring/Alarme, Statusseite, Support-Prozesse (Tickets, Impersonation lesend), Runbooks, Backup-/Restore-Tests, Last-/Resilienztests, Datenschutz-Prozesse (Export, Löschung, Auskunft), Pen-Test.
+- **Risiken:** Zustellbarkeit, rechtliche Fehltritte im Marketing, Support-Last.
+- **Akzeptanz:** Alarmierung und Runbooks erprobt; Restore-Test erfolgreich; Datenexport und Löschung funktionieren Ende-zu-Ende; Marketing nur mit gültiger Einwilligung (Test); Pen-Test ohne kritische/hohe Befunde offen.
+
+### 29.9 Phase F – Erweiterungen
+Dokumente/Wissensbasis, Kalender/CRM-Konnektoren, Termin-Buchungen (25.4), Auswertungen, Transkript-Option (24.5), erweiterte Workflows (`workflow-engine.md`). Jede Erweiterung einzeln planen, als **Feature-Flag** ausliefern, nicht vorab bewerben. **Akzeptanz je Feature:** Mandantentest, Datenschutzprüfung, Fehler-/Wiederholungsverhalten, Dokumentation.
+
+### 29.10 Phase G – Mobile Apps
+- **Voraussetzungen (Tor):** Webplattform produktiv und stabil (Phase E abgenommen), Geschäftsmodell validiert (Kunden, Zahlungen, Kündigungsquote), API-Vertrag stabil, Mobile-Readiness erfüllt.
+- **Ablauf:** (1) Technologie-Prototyp und Entscheidung D-7; (2) mobile UX/Design (22.6) mit Nutzertest; (3) Auth/Geräteverwaltung; (4) Kernfunktionen (Heute, Anrufe, Assistent-Kernfelder, Pausieren); (5) Push; (6) Abo/Verbrauch/Rechnungen; (7) Sicherheitshärtung (Pen-Test App); (8) Store-Veröffentlichung (Entwicklerkonten und die Angaben/Prüfprozesse der Stores **[offen, vor Phase G prüfen]**), Release-Prozess, Crash-Reporting (datenschutzkonform), Support.
+- **Risiken:** Store-Richtlinien (z. B. Zahlungsabwicklung im App-Kontext – **[offen, prüfen]**), Plattformwechsel/Upgrades, Test auf realen Geräten (**keine** Aussage zu Kompatibilität ohne Gerätetests), Push-Datenschutz.
+- **Akzeptanz:** alle Kernfunktionen laut 22.6 auf realen iOS- und Android-Geräten (Testmatrix aus aktuellen Versionen **[offen]**) bestanden; Token-/Gerätesicherheit geprüft; Update- und Mindestversionspfad erprobt; Barrierefreiheit (VoiceOver/TalkBack) für Kernabläufe geprüft.
+- **Tests:** Gerätematrix, Vertragstests (alte App ↔ neue API), Offline-/Netzwechsel, Push-Zustellung, Sicherheitsprüfung.
+
+### 29.11 Abhängigkeitsgraph (Kurzform)
+`0 → A → B → C → D → E → G` · `F` zweigt ab E (teilweise ab C) ab · `W` läuft parallel · Telefonie-Freigaben (Teil A, 5b/9) sind Tore vor B-Abschluss bzw. D · Rechtsprüfung (E-9) ist Tor vor D und E (Marketing).
+
+## 30. MVP-Abgrenzung (erster marktreifer Release)
+
+**Begriffe:** *MVP/erstes zahlendes Release* = Ende **Phase D** (inkl. B und C): Ein Kunde kann sich registrieren, testen, bezahlen, aktivieren und betreiben. *Marktreife (erste Produktphase)* = Ende **Phase E**: zusätzlich E-Mail-Marketing/Onboarding-Kommunikation, Monitoring, Support und Datenschutzprozesse. E-Mail-Marketing ist damit Teil der ersten Produktphase, aber **nicht** Voraussetzung für das erste zahlende Release. Die Apps folgen erst danach (Phase G).
+
+**Enthalten (M1):** Website mit Tarif-/Preisseite und Rechtstexten · Server-Wizard (Schritte 1–10) · Konto mit E-Mail-Verifikation und optionalem TOTP · Branchenvorlagen (acht) · Sofortvorschau · Rückruf-Testanruf und Eingehend-Test · Rufnummernbereitstellung und Aktivierung mit Prüfliste · Portal: Übersicht, Assistent-Kernfelder mit Entwurf/Veröffentlichen/Rollback, Öffnungszeiten, Eskalation/Weiterleitung, FAQ, Anrufliste mit Ergebnis, Rückrufwünsche, Konto/Sicherheit/Geräte, Tarif/Zahlungsmittel/Rechnungen/Kündigung, Datenschutz (Export/Löschung) · Transaktions-E-Mails · Monitoring und Supportzugang (lesend, protokolliert) · responsives, mobil bedienbares Portal.
+
+**Nicht enthalten (später):** native Apps · Kalender/CRM-Konnektoren · Terminbuchung durch den Assistenten (nur Rückrufe) · Dokumente/Wissensbasis über FAQ hinaus · Transkripte · Workflows/Nachbereitung per WhatsApp (Konzept vorhanden, nicht verfügbar → auf der Website als „In Entwicklung“ führen) · mehrere Assistenten je Mandant · Rollenfeinsteuerung über Standardrollen hinaus · Marketing-Automation (Phase E, nach dem ersten zahlenden Release) · Rufnummernportierung · Mehrsprachigkeit.
+
+## 31. Risiken und offene technische Punkte
+
+| Nr. | Risiko | Wirkung | Gegenmaßnahme |
+|---|---|---|---|
+| R1 | Rechtsprüfung (Berufsgeheimnis, Art. 9, Art. 50 KI-VO, UWG) verzögert oder verengt Branchenangebote | Markteinführung Praxis/Kanzlei | früh beauftragen (Phase 0), Branchenstart mit weniger sensiblen Segmenten möglich |
+| R2 | Kosten pro Minute vs. Preise (Teil A, 11) | Marge, Missbrauchskosten | harte Limits, Preisuntergrenze, Verbrauchsalarme, Testkontingent |
+| R3 | Testphase/Testanruf wird für Betrug genutzt | Kosten, Anbieter-Sperre | Verifikation, Länderlisten, Limits, Monitoring |
+| R4 | Anbieter-Lock-in (Zahlung, IdP, E-Mail, Telefonie) | Wechselkosten | Adapter, Export, Exit-Plan je Anbieter |
+| R5 | Framework-/Toolchain-Entscheidung falsch oder zu spät | Neuaufbau Portal | Spike, Entscheidungsdokument, Austauschbarkeit über API-Vertrag |
+| R6 | Konfigurationsmodell wächst unkontrolliert | Wartbarkeit, App-Aufwand | Schema-Governance (additive Änderungen, `migrate()`, Reviewpflicht) |
+| R7 | Laufende Gespräche durch Deployments gestört | Qualität/Vertrauen | `voice` getrennt, Draining, Schnappschuss je Anruf |
+| R8 | Telefonie-Eigenheiten (Weiterleitung, fehlende Anrufernummer, Nummernpflichten) | Aktivierungsabbrüche | Anleitungen, Testschritte, Support |
+| R9 | Steuer-/Rechnungsanforderungen unterschätzt | Nachbesserung, Compliance | Steuerberatung in Phase 0/D, Anbieter mit Rechnungsfunktionen prüfen |
+| R10 | App-Store-Regeln (Zahlungen, Datenschutzangaben) | Verzögerung Phase G | frühe Prüfung in Phase E/G, Zahlung zunächst Web |
+| R11 | Test-/Betriebsumgebung nur lokal; keine CI (Bestand) | Regressionen | CI in Phase A |
+| R12 | RAM-basierter Rückruf-Dienst und Rate-Limits (Bestand) | Datenverlust, Umgehung bei mehreren Instanzen | Umstellung auf PostgreSQL in Phase A/B |
+| R13 | Qualität/Verfügbarkeit des KI-Sprachdienstes (Preise, Modelle, Abschaltungen) | Produktkern | Modell konfigurierbar, Beobachtung, Notfallmodus (Standardansage/Weiterleitung) |
+| R14 | Zu große Erwartung an „in wenigen Minuten“ (17.1) | Enttäuschung | Messung im Usability-Test, Standardwerte nachschärfen |
+| R15 | Beispielgespräche (V1/V2) bleiben unvollständig | Marketingwirkung | getrennter Strang, kein Einfluss auf Plattformarchitektur (nur Vorlagen) |
+
+## 32. Entscheidungen, nächster Schritt und Arbeitsweise
+
+### 32.1 Offene Produkt- und Architekturentscheidungen
+
+| Nr. | Entscheidung | Optionen | Empfehlung (vorläufig) | Wann |
+|---|---|---|---|---|
+| D-1 | Portal-Frontend und TypeScript | SSR+JS / TS-SPA mit Framework / Web Components | Spike in Phase A, Tendenz TS-SPA, falls App-Anschluss und Editoren gewünscht | Phase A |
+| D-2 | Identity: selbst bauen oder IdP | Eigenbau (`identity`) / verwaltet / Open-Source selbst gehostet | Eigenbau im MVP **nur**, wenn Wartung/Sicherheitsaufwand akzeptabel; sonst Prüfung 2–3 EU-fähiger Optionen | Phase 0 |
+| D-3 | Testanruf vor oder nach Zahlung; Probezeit | Test ohne Zahlungsmittel (begrenzt) / Zahlung zuerst / Karte hinterlegen | Test mit Verifikation und kleinem Kontingent vor Zahlung | Phase 0 |
+| D-4 | Zahlungsanbieter und Verkäufermodell | PSP mit Abonnement / Merchant of Record / eigenes SEPA | offen, Kriterienmatrix 25.3 | Phase 0/D |
+| D-5 | E-Mail-Anbieter (transaktional) und Marketing-Werkzeug | je zwei getrennte Optionen | offen, Kriterien 26.3 | Phase A (transaktional), E (Marketing) |
+| D-6 | Domain-/Hosting-Struktur | `www` statisch + `app` Portal + `api` / gemeinsame Domain | getrennte Subdomains (Cookies, CSP, Reputation) | Phase A |
+| D-7 | App-Technologie | React Native / Flutter / nativ / PWA-Brücke | Entscheidung in Phase G per Prototyp; bedingte Tendenz siehe 22.5 | Phase G |
+| D-8 | Hosting EU, Objektspeicher, Secret-Store | siehe Teil A, 5.1 | offen | Phase A |
+| D-9 | Preismodell, Minutenpakete, Verhalten bei Zahlungsproblem | Pauschale / Minuten / hybrid | hybrid (Basis + Minuten), Verhalten bei Pausierung mit Standardansage | Phase 0 |
+| D-10 | Tracking/Analytics/Marketing-Einwilligung (Website und Portal) | keine / einwilligungsbasiert / datensparsame Eigenmessung | datensparsam, Einwilligung wo nötig **[Recht]** | Phase 0/E |
+| D-11 | Transkript-Option und Aufbewahrungsfristen | aus / opt-in je Mandant | aus; opt-in nach Rechtsprüfung | Phase F |
+| D-12 | Betrugs-/Kostenlimits für Testphase | Zahlen | gemeinsam aus Kostenmodell ableiten | Phase 0 |
+| D-13 | API-Stil | REST / GraphQL | REST (OpenAPI) | Phase A |
+| D-14 | Mehrere Assistenten und Standorte je Mandant | von Anfang an / später | Datenmodell ja (`assistants`), UI später | Phase A |
+| D-15 | MFA-Pflicht und Zeitpunkt | optional / Pflicht für `owner` ab Aktivierung / Pflicht für alle | Pflicht für `owner` ab Aktivierung | Phase 0 |
+
+### 32.2 Empfohlener nächster Implementierungsauftrag
+**„Phase A, Teil 1 – Konto, Mandant, Konfigurationsversionen und API-Vertrag“** (lokal, ohne externe Dienste, ohne Frontend):
+1. OpenAPI-Vertrag (Konto, Sitzungen/Geräte, Mandanten, Assistenten/Versionen, Fehlerformat) als Datei im Repository + Vertragstest.
+2. Migration 0002 und `identity`/`tenancy`/`config`/`audit`-Module gegen die lokale Test-PostgreSQL (`scripts/test-pg.sh`), RLS für alle neuen Tabellen, automatische Katalogprüfung.
+3. `TelvoModel` v4 (additiv) mit JSON-Schema-Export und serverseitiger Validierung; Entwurf → validieren → veröffentlichen → Rollback.
+4. Auth: Registrierung, Login, Reset, TOTP, Gerätesitzung mit Refresh-Rotation — mit lokalem Test-Mailer (kein Versand).
+5. Isolations-, Autorisierungs- und Auth-Tests; keine neuen Laufzeit-Abhängigkeiten (Ausnahme nur nach Freigabe).
+**Vorher zu entscheiden:** D-1 (Spike-Umfang), D-2, D-6, D-8, D-13, D-14, D-15. Zusätzlich in Migration 0002: `calls.config_version`. **Nicht** im Auftrag: Frontend, Zahlung, echte E-Mail, Telefonie, App.
+
+### 32.3 Arbeitsweise und Prüfung
+- Analyse (Bestand), Entwurf (Architektur/Produkt/UX) und **unabhängige Prüfung** sind getrennt erfolgt: Bestandsanalyse aus dem Repository (Abschnitt 14), Entwurf in den Abschnitten 15–32, Prüfung durch einen schreibgeschützten Agenten gegen Bestand und Teil A.
+- Das Repository besitzt keine eigene Agenten-/Skill-Struktur (Abschnitt 14.1); die eingebauten Rollen wurden genutzt.
+- Dieser Teil enthält **keine** Rechts-, Steuer- oder Datenschutzfreigabe. Alle **[Recht]**-Punkte brauchen Fachprüfung.
+
+## 33. Umsetzung im 48-Stunden-Auftrag: getroffene Entscheidungen und Abweichungen (Stand 2026-12-20)
+Dieser Abschnitt ergänzt Teil B additiv. Er hält fest, wie die vom Auftraggeber vorgegebenen Entscheidungen umgesetzt wurden. Der Umsetzungsstand je Funktion steht in `docs/arbeitsplan-48h.md`.
+
+| ID | Vorgabe | Umsetzung / Konsequenz |
+|----|---------|------------------------|
+| D-1 | Zeitlich begrenzter Spike für das Portal-Frontend, Wiederverwendung, keine zweite Frontend-Architektur | **Entschieden (Spike bestanden, vorläufig):** vanilla ES-Module mit Hash-Router unter `portal/`, dieselben Design-Tokens (`src/styles/tokens.css`) und dasselbe `TelvoModel` (`src/js/telvo-model.js`) wie die Website. Keine Bibliothek, kein Build-Werkzeug (nur Kopieren nach `dist/portal`). Rückbau-Pfad: Das Portal spricht ausschließlich die REST-API; ein späteres Framework (oder die App) ersetzt nur die Oberfläche. |
+| D-2 | Etablierter IdP mit OIDC bevorzugt, Eigenentwicklung vermeiden; wenn in 48 h nicht sicher möglich: saubere dokumentierte Alternative | **Dokumentierte Alternative umgesetzt:** Es ist kein IdP freigegeben, beauftragt oder angebunden (Vertrag/Kosten/Datenschutz offen). Daher kapselt `server/modules/identity.mjs` Registrierung, Anmeldung, MFA und Sitzungen hinter einer schmalen Schnittstelle. Es gibt **keine** selbst entwickelte Kryptografie: Passwort-Hash `scrypt` (node:crypto), Zufallstoken (CSPRNG, nur als SHA-256 gespeichert), TOTP nach RFC 6238 (gegen den RFC-Vektor getestet), AES-256-GCM für das TOTP-Secret. **Ablösung durch OIDC bleibt empfohlen** vor Marktreife (Phase E); dann entfallen Passwortverwaltung und Reset im eigenen Code. Ungeprüft durch einen externen Sicherheitsfachmann (nur interne unabhängige Prüfung). |
+| D-6 | Domains `telvo.de` (Website), `portal.telvo.de`, `api.telvo.de`, `voice.telvo.de` | **Als Zielstruktur festgelegt.** Konfigurierbar: `TELVO_ALLOWED_ORIGINS` (Portal-Origin), `TELVO_PORTAL_BASE_URL` (Links in Mails), `portal/config.js` (API-URL). Cookie `telvo_session` ist `HttpOnly; SameSite=Lax; Secure` (Produktion) ohne `Domain`-Attribut (gilt nur für den API-Host); Portal und API sind „same-site“ (gleiche registrierbare Domain), CSRF-Schutz über Origin-Prüfung. **DNS/Domain/TLS sind nicht eingerichtet** (freigabepflichtig). |
+| D-8 | EU/EWR-Hosting, PostgreSQL, Objektspeicher, Backups, Monitoring; Anbieter nur nach Prüfung | **Anforderung festgelegt, Anbieter offen.** Implementiert ist nur PostgreSQL (Migrationen, RLS). Objektspeicher (Dokumente, Aufnahmen), Backups, Monitoring sind **nicht** umgesetzt; kein Anbieter ausgewählt oder beauftragt. Anbieterprüfung (AVV, Standort, Kosten) ist freigabepflichtig. |
+| D-13 | REST + OpenAPI | **Umgesetzt:** `/api/v1`, Vertrag `docs/openapi.json` (vom Server unter `/api/v1/openapi.json` ausgeliefert, Test prüft Vertrag gegen Router). ETag/If-Match für den Entwurf. **Noch nicht:** Idempotency-Key, Cursor-Paginierung, Versionsaushandlung. |
+| D-14 | Datenmodell mehrere Assistenten je Mandant, UI darf einfacher sein | **Umgesetzt:** Tabellen `assistants`/`assistant_configs` (Entwurf/veröffentlicht/abgelöst, unveränderliche Versionen); API und Portal behandeln einen Assistenten als Standard, bis zu 3 je Mandant per API anlegbar. Die bestehende Voice-Schicht liest weiter `tenant_config`; jede Veröffentlichung/jedes Rollback schreibt dort eine neue Version (Brücke, Abweichung von Abschnitt 18: noch **kein** `calls.config_version`). |
+| D-15 | MFA verpflichtend für Kontoinhaber/privilegierte Benutzer | **Umgesetzt und getestet:** Rollen owner/admin/billing erhalten bei Anmeldung ohne MFA eine eingeschränkte Sitzung (nur Profil/MFA-Einrichtung/Abmeldung); MFA kann für diese Rollen nicht deaktiviert werden. Wiederherstellung über 8 einmalige Recovery-Codes (nur Hash gespeichert). Lücke: Sitzung vor MFA-Einrichtung existiert (eingeschränkt); Gerätevertrauen/„angemeldet bleiben“ nicht umgesetzt. |
+
+### 33.1 Weitere Abweichungen und Festlegungen
+- **Mandant aus Sitzung:** Der Mandant wird nie aus dem Request-Body gelesen, sondern aus den Mitgliedschaften; `X-Tenant-Id` wird dagegen geprüft.
+- **RLS-Erweiterung:** Neue Mandantentabellen (`assistants`, `assistant_configs`, `activation_requests`, `subscriptions`, `memberships`) mit RLS + `FORCE`. Globale Tabellen (`users`, `sessions`, `email_tokens`, `email_outbox`, `marketing_consents`, `plans`) besitzen keinen Mandantenbezug; der Zugriff erfolgt ausschließlich über Server-Module, nie mit Mandantenkontext aus Nutzereingaben. Mandant+Mitgliedschaft entstehen atomar über `register_account()` (SECURITY DEFINER, nur für den im Kontext gesetzten Benutzer).
+- **Zahlung:** Treiber `none` (Standard: Tarifwahl nur vorgemerkt, Status `ausgewaehlt`, keine Zahlung, kein Vertragsschluss) und `mock` (Test, in Produktion verboten, als `simulated` gekennzeichnet; erfüllt das Aktivierungs-Gate „Tarif aktiv“ bewusst **nicht**). Kartendaten werden nirgends erfasst.
+- **E-Mail:** Treiber `outbox` speichert Nachrichten in `email_outbox` (Status `queued`), **versendet aber nichts**. Transaktions- und Marketing-Strom getrennt; Marketing nur über Double-Opt-In mit Einwilligungsnachweis; es gibt keine Kampagnenfunktion. Lokal liest `GET /api/v1/dev/outbox` (nur `TELVO_ENV=local|test`, `TELVO_DEV_OUTBOX=1`) den Ausgang.
+- **Aktivierung:** „Aktivierung anfragen“ legt eine Anfrage an; Rufnummer und Telefonie richtet Telvo manuell ein. Ein echter Rückruf-Testanruf aus dem Portal ist **nicht** angebunden (Hinweis im Portal).
+- **Wizard→Konto:** Der Wizard-Entwurf wird bei der Registrierung serverseitig normalisiert und als Entwurf Version 1 übernommen; der Wizard selbst speichert weiterhin lokal (`onboarding.endpoint: null`).
+- **Nicht umgesetzt:** Anrufübersicht (keine Anrufdaten im Portal), Rechnungen, Objektspeicher/Dokumente, Einladungen weiterer Benutzer (Rollen nur per Datenbank), Gerätesitzungen/Refresh-Token (Spalte `sessions.kind='device'` vorbereitet), Konto-/Mandantenlöschung (nur Spalte `deletion_requested_at`), Stimme/Assistentenname als Modellfeld (Name nur als `assistants.name`), Idempotency-Key.
