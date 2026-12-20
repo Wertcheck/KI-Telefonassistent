@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, claude/telvo-website-redesign-ws2pls]
+    branches: [main]  # Arbeitsbranch bewusst entfernt: Push dort darf nicht deployen (Freigabe nötig)
   workflow_dispatch:
 
 permissions:
