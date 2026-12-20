@@ -157,10 +157,10 @@ export function createApi({ config, identity, assistants, billing, team, notify,
       if (r === '/billing/subscription' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); const b = await readJson(req); send(req, res, 200, await billing.select(t.tenantId, s.user.id, str(b.planId, 40), s.user.email)); return true; }
       if (r === '/billing/subscription/cancel' && method === 'POST') { const t = tenantOf(req, s, ROLES.billing); send(req, res, 200, await billing.cancel(t.tenantId, s.user.id, s.user.email)); return true; }
       // Team (Mitglieder, Einladungen)
-      const actorOf = (m) => ({ userId: s.user.id, role: m.role, name: s.user.name });
+      const actorOf = (m) => ({ userId: s.user.id, role: m.role, name: s.user.name, emailVerified: s.user.emailVerified });
       if (r === '/me/invitations/accept' && method === 'POST') { rate('inv:' + s.user.id, 10, 3600e3); const b = await readJson(req); send(req, res, 200, await team.accept(s.user.id, str(b.token, 200))); return true; }
       if (r === '/team/members' && method === 'GET') { const t = tenantOf(req, s, ROLES.manage); send(req, res, 200, { members: await team.members(t.tenantId), invitations: await team.invitations(t.tenantId), you: { userId: s.user.id, role: t.role } }); return true; }
-      if (r === '/team/invitations' && method === 'POST') { const t = tenantOf(req, s, ROLES.manage); rate('invite:' + t.tenantId, 20, 3600e3); const b = await readJson(req); send(req, res, 201, await team.invite(t.tenantId, actorOf(t), { email: str(b.email, 254), role: str(b.role, 20) })); return true; }
+      if (r === '/team/invitations' && method === 'POST') { const t = tenantOf(req, s, ROLES.manage); rate('invite:' + t.tenantId, 20, 3600e3); const b = await readJson(req); rate('invitemail:' + normEmail(b.email), 3, 24 * 3600e3); send(req, res, 201, await team.invite(t.tenantId, actorOf(t), { email: str(b.email, 254), role: str(b.role, 20) })); return true; }
       m = r.match(new RegExp(`^/team/invitations/${ID}$`));
       if (m && method === 'DELETE') { const t = tenantOf(req, s, ROLES.manage); await team.revokeInvitation(t.tenantId, actorOf(t), m[1]); send(req, res, 200, { ok: true }); return true; }
       m = r.match(new RegExp(`^/team/members/${ID}$`));

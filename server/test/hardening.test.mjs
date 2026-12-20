@@ -332,7 +332,8 @@ test('Rollenmatrix: owner/admin/editor/viewer/billing serverseitig, Einladungen,
   assert.equal((await own.c.del(`/team/members/${uid('owner')}`, H)).status, 409, 'Inhaber nicht entfernbar');
   assert.equal((await people.admin.c.patch(`/team/members/${uid('viewer')}`, { role: 'editor' }, H)).status, 200);
   assert.ok([200, 412, 428].includes((await people.viewer.c.put(`/assistants/${a}/draft`, { model: validModel() }, H)).status), 'befördert zum Editor: Wirkung sofort (kein 403 mehr)');
-  assert.equal((await people.admin.c.del(`/team/members/${uid('billing')}`, H)).status, 200);
+  assert.equal((await people.admin.c.del(`/team/members/${uid('billing')}`, H)).status, 403, 'Admin entfernt keine Abrechnungsrolle');
+  assert.equal((await own.c.del(`/team/members/${uid('billing')}`, H)).status, 200);
   assert.equal((await people.billing.c.get('/billing/subscription', H)).status, 403, 'entfernt: sofort ohne Zugriff');
   assert.equal((await people.billing.c.get('/assistants', H)).status, 403);
   // Austritt eines Mitglieds
@@ -350,3 +351,44 @@ test('Rollenmatrix: owner/admin/editor/viewer/billing serverseitig, Einladungen,
   assert.ok(!JSON.stringify((await own.c.get('/audit', H)).body).includes('@example.test'));
 });
 
+
+// ── Nachbesserungen aus der unabhängigen Prüfung ────────────────────
+test('Löschkonzept: erase_tenant löscht auch Mandanten mit veröffentlichten (unveränderlichen) Versionen', { skip }, async () => {
+  const u = await user('erase@example.test'); const t = u.tenantId;
+  const a = (await u.c.get('/assistants')).body.assistants[0].id; const d = (await u.c.get(`/assistants/${a}`)).body.draft;
+  await u.c.put(`/assistants/${a}/draft`, { model: validModel() }, { 'if-match': `"${d.rev}"` }); assert.equal((await u.c.post(`/assistants/${a}/publish`, {})).status, 200);
+  await T.db4.withTenant(t, async (c) => { await c.query('UPDATE tenants SET deletion_requested_at = now()'); await c.query('SELECT erase_tenant()'); });
+  const o = await owner(); assert.equal((await o.query('SELECT 1 FROM assistant_configs WHERE tenant_id = $1', [t])).rowCount, 0); assert.equal((await o.query('SELECT 1 FROM memberships WHERE tenant_id = $1', [t])).rowCount, 0); await o.end();
+  // außerhalb der Funktion bleibt das Löschen veröffentlichter Versionen verboten
+  const v = await user('erase2@example.test'); const a2 = (await v.c.get('/assistants')).body.assistants[0].id; const d2 = (await v.c.get(`/assistants/${a2}`)).body.draft;
+  await v.c.put(`/assistants/${a2}/draft`, { model: validModel() }, { 'if-match': `"${d2.rev}"` }); await v.c.post(`/assistants/${a2}/publish`, {});
+  await assert.rejects(asApp(v.tenantId, "SELECT set_config('app.erasing', '', true), 1; DELETE FROM assistant_configs"), () => true);
+});
+test('Teamrechte: Admin vergibt weder admin noch billing; Einladen nur mit bestätigter Adresse; fremde Einladung nicht überschreibbar; Namen ohne Zeilenumbrüche', { skip }, async () => {
+  const own = await user('tr-owner@example.test'); const H = { 'x-tenant-id': own.tenantId };
+  const adm = await user('tr-admin@example.test'); await own.c.post('/team/invitations', { email: adm.email, role: 'admin' }, H);
+  await adm.c.post('/me/invitations/accept', { token: await tokenFrom(adm.email, 'invitation') });
+  assert.equal((await adm.c.post('/team/invitations', { email: 'a1@example.test', role: 'billing' }, H)).status, 403, 'Admin darf billing nicht vergeben');
+  assert.equal((await adm.c.post('/team/invitations', { email: 'a2@example.test', role: 'editor' }, H)).status, 201);
+  assert.equal((await own.c.post('/team/invitations', { email: 'a3@example.test', role: 'admin' }, H)).status, 201);
+  assert.equal((await adm.c.post('/team/invitations', { email: 'a3@example.test', role: 'viewer' }, H)).status, 409, 'Admin ersetzt keine Inhaber-Einladung');
+  // Einladende mit unbestätigter Adresse
+  const c = client(); await c.post('/auth/register', { email: 'unbest@example.test', password: PW, name: 'U', company: 'U GmbH', acceptTerms: true });
+  await c.post('/auth/login', { email: 'unbest@example.test', password: PW });
+  const mfaless = await c.post('/team/invitations', { email: 'x@example.test', role: 'viewer' }); assert.ok([403].includes(mfaless.status), 'unbestätigt/MFA-Pflicht → kein Einladen: ' + mfaless.status);
+  // Kontrollzeichen im Firmennamen gelangen nicht in Betreff/Text
+  const bad = client(); await bad.post('/auth/register', { email: 'inj@example.test', password: PW, name: 'Inj', company: 'Evil\r\nBcc: x@evil.test http://evil.example', acceptTerms: true });
+  const mails = await acc.notify.outbox({ to: 'inj@example.test' }); for (const m of mails) { assert.ok(!/[\r\n]/.test(m.subject)); }
+  const oc = await owner(); const iid = (await oc.query("SELECT id FROM users WHERE email='inj@example.test'")).rows[0].id; await oc.end();
+  const tn = (await T.db4.withUser(iid, (cc) => cc.query('SELECT t.name FROM tenants t'))).rows[0].name; assert.ok(!/[\r\n]|http/.test(tn), tn);
+});
+test('H7: Abo-Einfügen nur als „ausgewaehlt“; Zahlungsereignis ohne Anbieter wirkungslos; Ereignis-IDs gelten je Mandant', { skip }, async () => {
+  const u = await user('h7b@example.test'), v = await user('h7c@example.test');
+  await assert.rejects(asApp(u.tenantId, "INSERT INTO subscriptions (tenant_id, plan_id, status, provider, period_end) VALUES (app_tenant(), 'starter', 'aktiv', 'none', now() + interval '1 month')"), (e) => e.code === 'TV001');
+  await assert.rejects(asApp(u.tenantId, "INSERT INTO subscriptions (tenant_id, plan_id, status, provider, period_end) VALUES (app_tenant(), 'starter', 'ausgewaehlt', 'manuell', NULL)"), (e) => e.code === 'TV001');
+  await u.c.post('/billing/subscription', { planId: 'starter' }); await v.c.post('/billing/subscription', { planId: 'starter' });
+  assert.equal((await acc.billing.applyEvent(u.tenantId, { id: 'evt_gleich', type: 'payment_succeeded' })).applied, false, 'ohne Anbieter keine Zahlung');
+  assert.equal((await acc.billing.applyEvent(v.tenantId, { id: 'evt_gleich', type: 'payment_succeeded' })).applied, false);
+  assert.equal((await acc.billing.applyEvent(v.tenantId, { id: 'evt_gleich', type: 'payment_succeeded' })).duplicate, true);
+  assert.notEqual((await acc.billing.applyEvent(u.tenantId, { id: 'evt_gleich2', type: 'payment_failed' })).duplicate, true);
+});

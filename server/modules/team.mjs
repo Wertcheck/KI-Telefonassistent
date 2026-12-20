@@ -5,7 +5,8 @@
 import { randomToken, sha256, isEmail, normEmail } from '../core/security.mjs';
 import { ApiError } from './identity.mjs';
 
-const GRANTABLE = { owner: ['admin', 'editor', 'viewer', 'billing'], admin: ['editor', 'viewer', 'billing'] };
+/** Vertragsrolle „billing“ und „admin“ vergibt nur der Inhaber (Admins haben selbst keine Vertragsrechte und dürfen sich keine verschaffen). */
+const GRANTABLE = { owner: ['admin', 'editor', 'viewer', 'billing'], admin: ['editor', 'viewer'] };
 export const ROLE_NAMES = ['owner', 'admin', 'editor', 'viewer', 'billing'];
 const MAX_MEMBERS = 10;
 
@@ -30,12 +31,15 @@ export function createTeam({ db, notify, audit }) {
       if (!isEmail(email)) throw new ApiError(422, 'validierung', 'Bitte geben Sie eine gültige E-Mail-Adresse an.', { fields: { email: 'ungueltig' } });
       if (!ROLE_NAMES.includes(role) || role === 'owner') throw new ApiError(422, 'validierung', 'Ungültige Rolle.', { fields: { role: 'ungueltig' } });
       if (!mayGrant(actor.role, role)) throw new ApiError(403, 'rolle', 'Diese Rolle dürfen Sie nicht vergeben.');
+      if (!actor.emailVerified) throw new ApiError(403, 'email_unbestaetigt', 'Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse, bevor Sie Personen einladen.');
       const token = randomToken(32);
       const info = await T(tenantId, async (c) => {
         const n = Number((await c.query('SELECT (SELECT count(*) FROM memberships) + (SELECT count(*) FROM invitations WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()) AS n')).rows[0].n);
         if (n >= MAX_MEMBERS) throw new ApiError(409, 'limit', `Es sind höchstens ${MAX_MEMBERS} Teammitglieder und offene Einladungen möglich.`);
         const dup = (await c.query('SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1', [email])).rowCount;
         if (dup) throw new ApiError(409, 'bereits_mitglied', 'Diese Person gehört bereits zum Team.');
+        const old = (await c.query(`SELECT role FROM invitations WHERE email = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()`, [email])).rows;
+        if (old.some((o) => !mayGrant(actor.role, o.role))) throw new ApiError(409, 'einladung_offen', 'Für diese Adresse besteht bereits eine Einladung, die Sie nicht ersetzen dürfen.');
         await c.query(`UPDATE invitations SET revoked_at = now() WHERE email = $1 AND accepted_at IS NULL AND revoked_at IS NULL`, [email]);   // alte Einladung ungültig
         const id = (await c.query(`INSERT INTO invitations (tenant_id, email, role, token_hash, invited_by, expires_at) VALUES (app_tenant(), $1, $2, $3, $4, now() + interval '7 days') RETURNING id`,
           [email, role, sha256(token), actor.userId])).rows[0].id;

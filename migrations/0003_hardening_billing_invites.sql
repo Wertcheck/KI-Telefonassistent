@@ -24,15 +24,24 @@ BEGIN
   NEW.updated_at = now();
   RETURN NEW;
 END $$;
+-- Neue Abos starten immer als „ausgewaehlt“ (nie direkt aktiv/manuell); Freischaltung nur über den Statuswechsel.
+CREATE FUNCTION subscriptions_insert_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status <> 'ausgewaehlt' AND NOT (NEW.provider = 'mock' AND NEW.status = 'aktiv') THEN RAISE EXCEPTION 'Neues Abo muss als ausgewaehlt starten' USING ERRCODE = 'TV001'; END IF;
+  IF NEW.provider = 'manuell' THEN RAISE EXCEPTION 'Provider manuell nur über Betreiberbestätigung' USING ERRCODE = 'TV001'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER subscriptions_insert_guard BEFORE INSERT ON subscriptions FOR EACH ROW EXECUTE FUNCTION subscriptions_insert_guard();
 CREATE TRIGGER subscriptions_guard BEFORE UPDATE ON subscriptions FOR EACH ROW EXECUTE FUNCTION subscriptions_guard();
 
 -- Eingehende Zahlungs-/Vertragsereignisse eines (künftigen) Anbieters: jede Ereignis-ID wird höchstens einmal verarbeitet.
 CREATE TABLE billing_events (
-  event_id text PRIMARY KEY CHECK (length(event_id) BETWEEN 1 AND 200),
+  event_id text NOT NULL CHECK (length(event_id) BETWEEN 1 AND 200),
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   type text NOT NULL,
   result text NOT NULL CHECK (result IN ('angewendet', 'ignoriert')),
-  received_at timestamptz NOT NULL DEFAULT now()
+  received_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, event_id)
 );
 ALTER TABLE billing_events ENABLE ROW LEVEL SECURITY; ALTER TABLE billing_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON billing_events USING (tenant_id = app_tenant()) WITH CHECK (tenant_id = app_tenant());
@@ -58,7 +67,7 @@ CREATE TRIGGER assistants_guard BEFORE UPDATE ON assistants FOR EACH ROW EXECUTE
 CREATE FUNCTION assistant_configs_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    IF OLD.state <> 'draft' THEN RAISE EXCEPTION 'Veröffentlichte Versionen können nicht gelöscht werden' USING ERRCODE = 'TV001'; END IF;
+    IF OLD.state <> 'draft' AND coalesce(current_setting('app.erasing', true), '') <> '1' THEN RAISE EXCEPTION 'Veröffentlichte Versionen können nicht gelöscht werden' USING ERRCODE = 'TV001'; END IF;
     RETURN OLD;
   END IF;
   IF OLD.state IN ('veroeffentlicht', 'abgeloest') AND (NEW.model IS DISTINCT FROM OLD.model OR NEW.version IS DISTINCT FROM OLD.version OR NEW.state = 'draft'
@@ -76,6 +85,7 @@ CREATE FUNCTION erase_tenant() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SE
 BEGIN
   IF app_tenant() IS NULL THEN RAISE EXCEPTION 'Mandantenkontext fehlt'; END IF;
   IF NOT EXISTS (SELECT 1 FROM tenants WHERE id = app_tenant() AND deletion_requested_at IS NOT NULL) THEN RAISE EXCEPTION 'Löschung wurde nicht beantragt' USING ERRCODE = 'TV001'; END IF;
+  PERFORM set_config('app.erasing', '1', true);   -- erlaubt nur dieser Funktion die Kaskade über unveränderliche Versionen
   DELETE FROM tenants WHERE id = app_tenant();
 END $$;
 REVOKE ALL ON FUNCTION erase_tenant() FROM PUBLIC; GRANT EXECUTE ON FUNCTION erase_tenant() TO telvo_app;

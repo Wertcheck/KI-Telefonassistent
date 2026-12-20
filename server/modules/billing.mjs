@@ -71,15 +71,15 @@ export function createBilling({ db, config, notify, audit }) {
       if (typeof id !== 'string' || !id || id.length > 200) throw new ApiError(422, 'validierung', 'Ereignis-ID fehlt.');
       if (!EVENT_TYPES.includes(type)) throw new ApiError(422, 'validierung', 'Unbekannter Ereignistyp.');
       const out = await T(tenantId, async (c) => {
-        const ins = await c.query('INSERT INTO billing_events (event_id, tenant_id, type, result) VALUES ($1, app_tenant(), $2, $3) ON CONFLICT (event_id) DO NOTHING', [id, type, 'angewendet']);
+        const ins = await c.query('INSERT INTO billing_events (event_id, tenant_id, type, result) VALUES ($1, app_tenant(), $2, $3) ON CONFLICT (tenant_id, event_id) DO NOTHING', [id, type, 'angewendet']);
         if (ins.rowCount === 0) return { duplicate: true };
         const s = (await c.query('SELECT * FROM subscriptions FOR UPDATE')).rows[0];
         const set = (status, extra = '') => c.query(`UPDATE subscriptions SET status=$1${extra} WHERE id=$2`, [status, s.id]);
-        const ignore = async () => { await c.query("UPDATE billing_events SET result='ignoriert' WHERE event_id=$1", [id]); return { applied: false }; };
+        const ignore = async () => { await c.query("UPDATE billing_events SET result='ignoriert' WHERE event_id=$1 AND tenant_id = app_tenant()", [id]); return { applied: false }; };
         if (!s) return ignore();
         switch (type) {
           case 'payment_succeeded':
-            if (!['ausgewaehlt', 'zahlungsproblem', 'aktiv'].includes(s.status)) return ignore();
+            if (!['ausgewaehlt', 'zahlungsproblem', 'aktiv'].includes(s.status) || s.provider === 'none') return ignore();   // ohne Anbieter/Vertrag kein Zahlungsereignis
             await set('aktiv', ", period_start=now(), period_end=now() + interval '1 month'"); return { applied: true, status: 'aktiv' };
           case 'payment_failed':
             if (s.status !== 'aktiv') return ignore();

@@ -42,7 +42,9 @@ export function createNotify({ db, config, logger }) {
   async function send({ template, to, data = {}, userId = null, tenantId = null, stream = 'transactional', listUnsubscribe = null }) {
     const t = TEMPLATES[template]; if (!t) throw new Error(`Unbekannte Vorlage: ${template}`);
     const { link, ...rest } = data;
-    const m = t({ ...rest, ...(link ? { link: '{{LINK}}' } : {}) });
+    const clean = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim() : v);   // keine Header-/Zeilenumbruch-Injektion über Namen
+    const m = t({ ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, ['text', 'body', 'link', 'unsubscribe'].includes(k) ? v : clean(v)])), ...(link ? { link: '{{LINK}}' } : {}) });
+    m.subject = clean(m.subject);
     const ttl = SECRET_TTL_H[template] || 24;
     const id = await db.system(async (c) => (await c.query(
       `INSERT INTO email_outbox (stream, template, to_email, subject, body_text, user_id, tenant_id, driver, secret_enc, secret_expires_at, list_unsubscribe)

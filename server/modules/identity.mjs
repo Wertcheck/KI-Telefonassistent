@@ -75,7 +75,7 @@ export function createIdentity({ db, config, notify, audit, logger }) {
         user = await db.system(async (c) => (await c.query(
           `INSERT INTO users (email, display_name, pw_hash, terms_version, terms_accepted_at) VALUES ($1,$2,$3,$4, now()) RETURNING id`, [email, cleanName(name), pwHash, TERMS_VERSION])).rows[0]);
       } catch (e) { if (e.code === '23505') return { ok: true }; throw e; }   // paralleler Doppelversand
-      const model = initialModel(draft, { email, name: cleanName(name), company: String(company).slice(0, 200) });
+      const model = initialModel(draft, { email, name: cleanName(name), company: cleanName(company).slice(0, 200) || '' });
       const ids = await db.withUser(user.id, async (c) => (await c.query('SELECT * FROM register_account($1,$2,$3)', [user.id, model.unternehmen.name || company || email, JSON.stringify(model)])).rows[0]);
       await audit.log({ tenantId: ids.tenant_id, actor: `user:${user.id}`, action: 'konto.registriert', detail: { termsVersion: TERMS_VERSION } });
       const token = await issueEmailToken(user.id, 'verify', 24);

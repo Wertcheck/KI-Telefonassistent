@@ -97,8 +97,8 @@ export function loadConfig(env = process.env) {
   cfg.dataKey = dataKey(env);
   cfg.accountLimitScale = int(env.TELVO_ACCOUNT_LIMIT_SCALE, 1, 1, 1000);
   if (cfg.accountLimitScale !== 1 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_LIMIT_SCALE ist nur in local/test erlaubt.');   // nur für Tests erhöhen
-  cfg.accountMinMs = int(env.TELVO_ACCOUNT_MIN_MS, 400, 0, 5000);   // N1: Mindestantwortzeit für Registrierung/Passwort-Reset/Erneut-senden
-  if (cfg.accountMinMs !== 400 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_MIN_MS ist nur in local/test änderbar.');
+  cfg.accountMinMs = int(env.TELVO_ACCOUNT_MIN_MS, 600, 0, 5000);   // N1: Mindestantwortzeit für Registrierung/Passwort-Reset/Erneut-senden
+  if (cfg.accountMinMs !== 600 && cfg.env !== 'local' && cfg.env !== 'test') throw new Error('TELVO_ACCOUNT_MIN_MS ist nur in local/test änderbar.');
   cfg.devOperator = env.TELVO_DEV_OPERATOR === '1';   // lokal/Test: simulierter Betreiberschritt (Vertrag bestätigen, Assistent aktivieren)
   if (cfg.devOperator && !['local', 'test'].includes(cfg.env)) throw new Error('TELVO_DEV_OPERATOR ist nur in local/test erlaubt.');
   cfg.devOutbox = env.TELVO_DEV_OUTBOX === '1';
