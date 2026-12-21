@@ -1,0 +1,25 @@
+ok SSE: Grundformat, Kommentare, mehrzeilige data, CRLF
+ok SSE: jede Chunk-Teilung liefert dasselbe Ergebnis (auch Umlaute, \r\n an Chunkgrenze)
+ok SSE: unvollständiges Schlussereignis wird verworfen
+ok readStream: Deltas, tool, proposal, done ersetzt Deltatext
+ok readStream: error-Ereignis → Fehlerinfo mit partial
+ok readStream: Verbindungsabbruch ohne done → interrupted, Teiltext bleibt
+ok readStream: Abbruch per AbortSignal → aborted
+ok readStream: ungültiges JSON in Ereignissen wird übersprungen
+ok classifyError: Codes → Art, deutsche Texte, keine Rohcodes
+ok Controller: Zustände init → ready; nicht verfügbar; offline; Kill-Switch
+ok Controller öffentlich: Request-Form (credentials omit, bt, area allgemein, kein X-Tenant-Id), Session-Token für Folgenachricht
+ok Controller Portal: Cookie (include), X-Tenant-Id, Bereich aus Kontext, kein sessionToken
+ok Controller: Eingabelänge, Doppelsenden gesperrt, Abbruch behält Teiltext
+ok Controller: Fehler vor Stream (Kontingent, Provider, Kill-Switch) und Fehler im Stream
+ok Controller: JSON-Fallback ohne Streaming
+ok Controller: XSS-Payloads bleiben reiner Text (blocks/valueLines liefern nur Strings)
+ok Vorschläge: Vorschau → Bestätigung nötig → apply-Body → onApplied-Ereignis
+ok Vorschläge: kritische Bestätigung wird nur mit ausdrücklichem Flag gesendet
+ok Vorschläge: 409 veraltet / 410 / 409 entschieden / 403 / Verwerfen / Neu anfordern
+ok Neues Gespräch: lokaler Zustand weg, DELETE mit Session-Header (öffentlich)
+ok Bereiche und Schnellfragen
+ok Build: Website- und Portal-Kopie sind byteidentisch zum Quelltext (nur wenn dist/ gebaut ist)
+ok Runde 3: kritische Felder im Klartext + „von der KI vorgeschlagen“, Voice-Start mit tenantId, Fehlerabbildung rolle_kritisch, Portal setzt dirty nie zurück
+
+23 Tests bestanden

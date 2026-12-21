@@ -28,8 +28,17 @@ function assistArea() {
   }
   return window.TelvoAssist.core.areaFor(route_, /^[a-z]+$/.test(sec) ? sec : '');
 }
+/* Skripte/Stil von Telvo Assist werden erst nach der Anmeldung nachgeladen (Anmeldeseite lädt ~85 KB weniger; gleiche Origin, CSP script-src 'self'). async=false: Ausführung in Einfügereihenfolge. */
+let assistLoad = null;
+const loadAssist = () => assistLoad || (assistLoad = (() => {
+  const add = (tag, attrs) => new Promise((res) => { const e = document.createElement(tag); Object.assign(e, attrs); if (tag === 'script') e.async = false; e.onload = () => res(true); e.onerror = () => res(false); document.head.append(e); });
+  const files = ['assist-core.js', 'assist-widget.js']; if (document.querySelector('meta[name="telvo-assist-voice"]')) files.push('assist-voice.js');
+  return Promise.all([add('link', { rel: 'stylesheet', href: 'assist-widget.css' }), ...files.map((src) => add('script', { src }))]);
+})());
 function assistSync(path) {
-  const ok = !!(state.me && !state.me.mfaRestricted && !PUBLIC.has(path) && path !== 'mfa' && path !== 'invite' && window.TelvoAssist?.mount);
+  const allowed = !!(state.me && !state.me.mfaRestricted && !PUBLIC.has(path) && path !== 'mfa' && path !== 'invite');
+  if (allowed && !window.TelvoAssist?.mount) { loadAssist().then(() => { if (window.TelvoAssist?.mount) assistSync(parse(location.hash).path); }); return; }
+  const ok = allowed && !!window.TelvoAssist?.mount;
   if (!ok) { if (assist) { assist.destroy(); assist = null; } return; }
   if (!assist) assist = window.TelvoAssist.mount({ mode: 'portal', demo: window.TELVO_PORTAL.demo === true, wakeTries: window.TELVO_PORTAL.demo === true ? 12 : 0, apiBase: window.TELVO_PORTAL.api, getContext: () => ({ area: assistArea(), tenantId: state.tenantId }), isDirty: () => state.dirty, onUnauthorized: () => hooks.onSessionLost() });
   else assist.refresh();
@@ -60,13 +69,13 @@ hooks.onMfaRequired = () => { if (state.me) state.me.mfaRestricted = true; navig
 /** „Mehr“-Eintrag der Tableiste: öffnet ein modales Blatt (natives <dialog>: Fokusfalle, Escape) mit den weiteren Bereichen. */
 function moreButton(current) {
   const items = moreItems(), active = items.some(([href]) => href === current);
-  const b = h('button', { type: 'button', class: 'tab', 'aria-haspopup': 'dialog', 'aria-current': active ? 'page' : false }, icon('more'), h('span', { text: 'Mehr' }));
+  const b = h('button', { type: 'button', class: 'tab tv-tabbar__item', 'aria-haspopup': 'dialog', 'aria-current': active ? 'page' : false }, icon('more'), h('span', { text: 'Mehr' }));
   b.addEventListener('click', () => {
-    const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'more-t' }); const done = () => { d.close(); d.remove(); };
-    const close = h('button', { type: 'button', class: 'btn btn--ghost btn--sm', text: 'Schließen', onclick: () => { done(); b.focus({ preventScroll: true }); } });
+    const d = h('dialog', { class: 'sheet tv-dialog tv-dialog--sheet', 'aria-labelledby': 'more-t' }); const done = () => { d.close(); d.remove(); };
+    const close = h('button', { type: 'button', class: 'tv-btn tv-btn--ghost tv-btn--sm', text: 'Schließen', onclick: () => { done(); b.focus({ preventScroll: true }); } });
     d.append(h('div', { class: 'sheet__h' }, h('h2', { id: 'more-t', text: 'Weitere Bereiche' }), close),
-      h('ul', null, items.map(([href, label, ic]) => h('li', null, h('a', { href, 'aria-current': href === current ? 'page' : false, onclick: () => done() }, icon(ic), h('span', { text: label })))),
-        h('li', null, h('button', { type: 'button', class: 'sheet__b', onclick: () => { done(); pg.logout(); } }, icon('out'), h('span', { text: 'Abmelden' })))));
+      h('ul', null, items.map(([href, label, ic]) => h('li', null, h('a', { href, class: 'tv-row', 'aria-current': href === current ? 'page' : false, onclick: () => done() }, icon(ic), h('span', { text: label })))),
+        h('li', null, h('button', { type: 'button', class: 'sheet__b tv-row', onclick: () => { done(); pg.logout(); } }, icon('out'), h('span', { text: 'Abmelden' })))));
     d.addEventListener('cancel', (e) => { e.preventDefault(); done(); b.focus({ preventScroll: true }); });
     d.addEventListener('click', (e) => { if (e.target === d) done(); });
     document.body.append(d); d.showModal(); d.querySelector('a')?.focus();
@@ -74,6 +83,7 @@ function moreButton(current) {
   return b;
 }
 
+const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 function shell(content, current) {
   const link = (cls) => ([href, label, ic]) => h('a', { href, class: cls, 'aria-current': href === current ? 'page' : false }, icon(ic), h('span', { text: label }));
   const m = state.me, ms = membership();
@@ -87,13 +97,17 @@ function shell(content, current) {
     });
     return sel;
   };
-  return h('div', { class: 'shell' },
-    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })), sw('tenantsel') || h('span', { class: 'topbar__who', text: ms?.name || '' })),
-    h('nav', { class: 'side', 'aria-label': 'Hauptnavigation' }, h('a', { class: 'brand brand--side', href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' })),
-      h('ul', null, [...NAV, ...sideExtra()].map((n) => h('li', null, link('navlink')(n)))),
-      h('div', { class: 'side__who' }, sw('tenantsel'), h('p', { class: 'side__name', text: m.user.name || m.user.email }), h('p', { class: 'muted', text: `${ms?.name || ''} · ${ROLE_LABEL[role()] || ''}` }), h('button', { class: 'linkbtn', type: 'button', onclick: pg.logout, text: 'Abmelden' }))),
+  const brand = (extra = '') => h('a', { class: `brand ${extra}`, href: '#/', 'aria-label': 'Telvo Übersicht' }, logoMark(), h('span', { text: 'Telvo' }));
+  return h('div', { class: 'shell tv-app' },
+    h('header', { class: 'topbar' }, brand(), sw('tenantsel tv-select tv-input--sm') || h('span', { class: 'topbar__who', text: ms?.name || '' })),
+    h('nav', { class: 'side tv-sidebar', 'aria-label': 'Hauptnavigation' }, brand('brand--side'),
+      h('ul', { class: 'tv-sidenav' }, [...NAV, ...sideExtra()].map((n) => h('li', null, link('navlink tv-sidenav__item')(n)))),
+      h('div', { class: 'side__who' }, sw('tenantsel tv-select tv-input--sm'),
+        h('div', { class: 'side__user' }, h('span', { class: 'tv-avatar tv-avatar--sm', 'aria-hidden': 'true', text: initials(m.user.name || m.user.email) }),
+          h('div', { class: 'side__id' }, h('p', { class: 'side__name', text: m.user.name || m.user.email }), h('p', { class: 'muted', text: `${ms?.name || ''} · ${ROLE_LABEL[role()] || ''}` }))),
+        h('button', { class: 'linkbtn side__out', type: 'button', onclick: pg.logout }, icon('out'), h('span', { text: 'Abmelden' })))),
     content,
-    h('nav', { class: 'tabs', 'aria-label': 'Hauptnavigation' }, h('ul', null, [...TAB_NAV.map((n) => h('li', null, link('tab')(n))), h('li', null, moreButton(current))])));
+    h('nav', { class: 'tabs tv-tabbar', 'aria-label': 'Hauptnavigation' }, [...TAB_NAV.map(link('tab tv-tabbar__item')), moreButton(current)]));
 }
 
 async function route() {
@@ -131,7 +145,7 @@ async function route() {
     case 'account': node = shell(pg.account(refreshMe, () => route()), (current = '#/account')); break;
     case 'team': node = shell(team(refreshMe, navigate), (current = '#/team')); break;
     case 'calls': node = shell(pg.calls(), (current = '#/calls')); break;
-    default: node = shell(h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Seite nicht gefunden' }), h('p', null, h('a', { href: '#/', text: 'Zur Übersicht' }))), '');
+    default: node = shell(h('main', { class: 'page tv-main', id: 'main', tabindex: '-1' }, h('h1', { text: 'Seite nicht gefunden' }), h('p', null, h('a', { href: '#/', text: 'Zur Übersicht' }))), '');
   }
   if (my !== rendering) return;
   state.dirty = false; lastHash = location.hash;
@@ -144,7 +158,7 @@ async function route() {
 window.addEventListener('hashchange', async () => {
   if (state.dirty && parse(location.hash).path !== parse(lastHash).path) {
     const target = location.hash; history.replaceState(null, '', location.pathname + location.search + lastHash);
-    const r = await dialog({ title: 'Ungespeicherte Änderungen', body: h('p', { text: 'Sie haben Änderungen an Ihrem Assistenten nicht gespeichert. Wenn Sie die Seite verlassen, gehen sie verloren.' }), actions: [{ label: 'Hier bleiben', value: false, cls: 'btn--primary' }, { label: 'Verwerfen und wechseln', value: true }] });
+    const r = await dialog({ title: 'Ungespeicherte Änderungen', body: h('p', { text: 'Sie haben Änderungen an Ihrem Assistenten nicht gespeichert. Wenn Sie die Seite verlassen, gehen sie verloren.' }), actions: [{ label: 'Hier bleiben', value: false, cls: 'tv-btn--primary' }, { label: 'Verwerfen und wechseln', value: true }] });
     if (r) { state.dirty = false; location.hash = target; }
     return;
   }

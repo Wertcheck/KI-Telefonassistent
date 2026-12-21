@@ -1,0 +1,14 @@
+ok   Konto-löschen: Enter am Auslöser öffnet den Dialog 
+ok   Konto-löschen: Fokus liegt im Dialog Ja, Löschung beantragen
+ok   Konto-löschen: Fokusfalle (Tab ×12: nie ein Element hinter dem Dialog) 12/12
+ok   Konto-löschen: Fokusfalle (Shift+Tab ×6: nie ein Element hinter dem Dialog) 6/6
+ok   Konto-löschen: Escape schließt den Dialog 
+ok   Konto-löschen: Fokus kehrt zum Auslöser zurück Löschung beantragen
+ok   Konto-löschen: Escape beantragt nichts {"requestedAt":null,"earliestErasure":null,"graceDays":14}
+ok   Mehr-Sheet: Enter öffnet 
+ok   Mehr-Sheet: Fokus im Sheet 
+ok   Mehr-Sheet: Fokusfalle (Tab ×12: nie ein Element hinter dem Sheet) 12/12
+ok   Mehr-Sheet: Escape schließt 
+ok   Mehr-Sheet: Fokus zurück auf „Mehr“ 
+
+12 ok, 0 fehlgeschlagen

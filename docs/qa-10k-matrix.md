@@ -62,3 +62,33 @@ Details und Referenzvergleich: `docs/motion.md`. Prüfung: `node scripts/qa-moti
 - Hero: Badge „KI-Telefonassistent“, Headline „In wenigen Minuten eingerichtet.“, Untertitel, Pfeil-Bullets, zwei CTAs (Primär ohne Icon; Sekundär mit Telefon-Icon; nebeneinander ab ausreichender Breite), Hinweis unter dem Smartphone. Kein Zusatzbutton „Beispielgespräch anhören“ mehr.
 - QA: `scripts/qa-ci.mjs` (9 Viewports 320–1920, Überlauf, Konsole, Schrift, abgeschnittene Container, Screenshots `artifacts/qa/telvo/ci/vorher-*`/`nachher-*`), `scripts/qa-hero.mjs` (9 Viewports), Kontrast ≥ AA (320/390/768/1440, Start und Wizard).
 - Gefundener und behobener Fehler: Beispiel-Tabs (5 Branchen) weiteten die Karte im Abschnitt „Live erleben“ auf Mobil, Sprechblasen wurden abgeschnitten.
+
+## Redesign – unabhängige Bewertung
+Prüfer ohne Beteiligung an der Implementierung; alle Zahlen selbst gemessen (lokal, Dev-API, Chrome/CDP). Belege und Logs: `artifacts/qa/telvo/redesign/qa/` (u. a. `suite-db.log`, `regression.log`, `own-layout.log`, `keys.log`, `perf-*.log`). Der Originaltext der „$10K Checklist“ liegt nicht im Repo; bewertet wird gegen die oben dokumentierten acht Kriterien. Vorher-Vergleich = Zeilen 01–08 der Tabelle oben.
+
+### Messwerte
+- Suite mit DB: 372 Tests, 372 pass, 0 fail, 0 skipped (395 s). Ohne DB: 372 Tests, 151 pass, 221 skipped, 0 fail.
+- `qa-portal-regression`: 711 ok / 0 fail (ein durchgehender Lauf, 238 s). `qa-portal-onboarding` (live): 209/0. `qa-portal-runde4`: 78/0. `qa-assist-widget`: 137 ok / 0 fail / 2 skip (Kill-Switch, Vorschau ohne API: Umgebungsvariablen nicht gesetzt; Ziel war 140/1).
+- `qa-wizard-cdp` mit API 152/0, ohne API 104/0. `qa-cdp dist`: keine Probleme. `qa-links`: 342 Links, 0 tot. `qa-design-tokens`: 50/50 Paare. `test-model` 13, `test-assist-widget` 23 bestanden.
+- NICHT ausgeführt: `qa-hero.mjs` (Playwright nicht installiert), `qa-online-demo.mjs` (lokales Demo-Profil startet nicht mit Socket-DB: Bootstrap verlangt gültige TCP-Verbindungs-URLs).
+- Performance (Median aus 3, ohne Kompression, da `serve.mjs` nicht komprimiert), Vorher → Nachher: Start CSS 66 → 105 KB, Portal-Login CSS 35 → 80 KB, JS unverändert. Slow 4G + CPU 4x, 390 px: Start LCP 1548 → 2212 ms, Einrichtung 1908 → 2428 ms, Portal-Login 4712 → 4904 ms (Load 4,4 → 4,3 s). Lokal: LCP 200–570 ms. CLS 0–0,003 (unverändert).
+- Layout 320/360/390/768/1024/1440 px, 8 Portalansichten: horizontaler Überlauf 0; Kontrast (alle Textknoten, 390 und 1440): 0 Verstöße.
+- Inhaltstreue: Website-Texte aller 8 Seiten vorher/nachher identisch (0 verloren, 1 neu: „Jetzt starten“); Preise und „vorläufig“-Kennzeichnung erhalten. Portal: 3 Beschreibungstexte und die Bezeichnung „Tarif & Abo“ umformuliert, sonst keine Verluste.
+
+### Bewertung
+| # | Kriterium | Website | Portal | Beleg | Offene Maßnahmen |
+|---|---|---|---|---|---|
+| 01 | Point of View | erfüllt | teilweise | Weiß dominant, Waldgrün, ein Icon-Satz; Dashboard/Tarif wirken modern, Editor bleibt formularlastig (ca. 12 Eingabefelder, Aktionsleiste) | Editor weiter entschlacken; Geschmack nicht automatisierbar |
+| 02 | Typografie | erfüllt | erfüllt | Eine Familie, klare H1/H2-Stufen, Eingabeschrift ≥ 16 px (Audits ok) | Zeilenabstand Dashboard-Karte „Nächster Schritt“ prüfen |
+| 03 | Farbsystem | erfüllt | teilweise | 50/50 Token-Paare, 0 Kontrastverstöße; aber 4 feste Hexwerte außerhalb Tokens (`#8F1D17`, `#7FD3A9`, `#FFA9A3`, `#fff` in `ui.css`, `#fff` in `motion.css`) | In Tokens überführen |
+| 04 | Hierarchie | erfüllt | teilweise | Klare Abschnittsfolge; Dashboard: Text „Automatische Prüfung und Test“ läuft ohne Abstand in „Zum Schritt“ | Leerraum/Layout beheben |
+| 05 | Bildsprache | teilweise | teilweise | Unverändert: ein Motiv, einheitliche Icons | Kein neues Bildmaterial |
+| 06 | Bewegung | erfüllt | teilweise | CLS ≤ 0,003; Reduced-Motion nicht erneut gemessen | Hover/Pressed nicht getestet |
+| 07 | Mobile | erfüllt | teilweise | 0 Überlauf bei 6 Breiten; Touch-Ziele: 3 Textlinks 19–22 px hoch (Portal) ; Editor mobil: feste Elemente (Topbar 56 + Aktionsleiste 156 + Tableiste 60 = 272 px bei 640 px Höhe); Assist-FAB überlagert Text | Aktionsleiste kompakter, Linkhöhen ≥ 44 px |
+| 08 | Unsichtbare Qualität | teilweise | teilweise | Tastatur real (Tab): Website/Wizard/Login ohne Mängel, Skip-Link und Fokusring ok; Mehr-Sheet, Widget (Escape, Fokus zurück) ok; Editor: Fokus wird von der festen Aktionsleiste verdeckt (WCAG 2.4.11) desktop und mobil; LCP Portal-Login 4,9 s bei Slow 4G; CSS +39–45 KB | `scroll-padding-bottom` für Aktionsleiste/Tableiste; CSS-Umfang prüfen; kein axe/Lighthouse/Screenreader |
+
+Vorher-Vergleich: Kriterien 01/03/04 verbessert (Cream entfernt, Tokens vollständig). Kriterium 08 Performance leicht verschlechtert (mehr CSS, LCP +0,4–0,7 s gedrosselt auf Website).
+
+
+### Nachbesserung Runde 2 (Zahlen siehe `docs/portal-qa.md`, Abschnitt „Nachbesserung nach unabhängiger QA“)
+Fokus verdeckt 13+ → 0 (861 Stops); Editor mobil 42 % → 22,7 % (320×640); Textlink-Ziele < 24 px 95 → 0; Hex außerhalb Tokens 5 → 0; Portal-Login LCP 4,7 → 2,4 s, Website-CSS auf Vorher-Niveau. Offen: kein axe/Lighthouse/Screenreader, Kill-Switch-Test braucht `QA_OPERATOR_CMD`, `qa-hero`/`qa-motion`/`qa-contrast` brauchen Playwright (nicht installiert). Screenshots NACHHER-2: `artifacts/qa/telvo/redesign/nachher2/`.

@@ -1,0 +1,12 @@
+{"label":"vorher","prof":"lokal","vp":"390x844","page":"Start","load":451,"lcp":392,"cls":0,"req":13,"kb":367,"js":134,"css":66,"img":0,"font":24}
+{"label":"vorher","prof":"lokal","vp":"390x844","page":"Einrichtung","load":228,"lcp":284,"cls":0,"req":14,"kb":325,"js":160,"css":83,"img":25,"font":24}
+{"label":"vorher","prof":"lokal","vp":"390x844","page":"Portal-Login","load":182,"lcp":236,"cls":0,"req":20,"kb":347,"js":285,"css":35,"img":0,"font":24}
+{"label":"vorher","prof":"lokal","vp":"1440x900","page":"Start","load":404,"lcp":368,"cls":0,"req":13,"kb":367,"js":134,"css":66,"img":0,"font":24}
+{"label":"vorher","prof":"lokal","vp":"1440x900","page":"Einrichtung","load":174,"lcp":312,"cls":0,"req":14,"kb":325,"js":160,"css":83,"img":25,"font":24}
+{"label":"vorher","prof":"lokal","vp":"1440x900","page":"Portal-Login","load":176,"lcp":232,"cls":0,"req":20,"kb":347,"js":285,"css":35,"img":0,"font":24}
+{"label":"vorher","prof":"Slow4G+CPU4x","vp":"390x844","page":"Start","load":2987,"lcp":1548,"cls":0,"req":13,"kb":367,"js":134,"css":66,"img":0,"font":24}
+{"label":"vorher","prof":"Slow4G+CPU4x","vp":"390x844","page":"Einrichtung","load":2027,"lcp":1908,"cls":0,"req":14,"kb":325,"js":160,"css":83,"img":25,"font":24}
+{"label":"vorher","prof":"Slow4G+CPU4x","vp":"390x844","page":"Portal-Login","load":4431,"lcp":4712,"cls":0,"req":20,"kb":347,"js":285,"css":35,"img":0,"font":24}
+{"label":"vorher","prof":"Slow4G+CPU4x","vp":"1440x900","page":"Start","load":2903,"lcp":1656,"cls":0,"req":13,"kb":367,"js":134,"css":66,"img":0,"font":24}
+{"label":"vorher","prof":"Slow4G+CPU4x","vp":"1440x900","page":"Einrichtung","load":2095,"lcp":2024,"cls":0.0018,"req":14,"kb":325,"js":160,"css":83,"img":25,"font":24}
+{"label":"vorher","prof":"Slow4G+CPU4x","vp":"1440x900","page":"Portal-Login","load":3962,"lcp":4212,"cls":0,"req":20,"kb":347,"js":285,"css":35,"img":0,"font":24}

@@ -1,0 +1,16 @@
+const probe = `(async () => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !e.closest('[hidden],dialog:not([open])'); };
+  const sel = 'a[href],button,input:not([type=hidden]),select,textarea,summary';
+  const res = { hs: document.documentElement.scrollWidth - innerWidth, small: [], covered: [], fixed: [], n: 0, cover: 0 };
+  for (const e of document.querySelectorAll('*')) { const cs = getComputedStyle(e); if ((cs.position === 'fixed' || cs.position === 'sticky') && vis(e)) { const r = e.getBoundingClientRect(); res.fixed.push(e.tagName + '.' + String(e.className.baseVal ?? e.className).slice(0,24) + ' h' + Math.round(r.height)); } }
+  const seen = new Set();
+  for (const e of document.querySelectorAll(sel)) {
+    if (!vis(e)) continue; const r0 = e.getBoundingClientRect(); const lbl = e.tagName + ':' + (e.textContent || e.getAttribute('aria-label') || e.name || e.id || '').trim().slice(0, 25);
+    res.n++;
+    if (e.type !== 'checkbox' && e.type !== 'radio' && !(e.tagName === 'A' && e.closest('p,li,footer,.tv-footer')) && (r0.height < 43.5 || r0.width < 43.5) && !seen.has('s' + lbl)) { seen.add('s' + lbl); res.small.push(lbl + ' ' + Math.round(r0.width) + 'x' + Math.round(r0.height)); }
+    e.focus(); await new Promise(r => setTimeout(r, 15));
+    const r = e.getBoundingClientRect(); const cx = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), cy = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
+    const t = document.elementFromPoint(cx, cy);
+    if (t && t !== e && !e.contains(t) && !t.contains(e)) { res.cover++; if (!seen.has('c' + lbl)) { seen.add('c' + lbl); res.covered.push(lbl + ' (fokussiert) verdeckt von ' + t.tagName + '.' + String(t.className.baseVal ?? t.className).slice(0, 24)); } }
+  }
+  scrollTo(0, 0); return res; })()`;

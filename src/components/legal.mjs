@@ -183,10 +183,10 @@ export const renderLegal = (c, key) => {
   const count = (p.body.match(/data-placeholder/g) || []).length;
   const o = c.operator;
   const html = `<main id="main" class="legal container${p.wide ? ' legal--wide' : ''}">
-  <h1 class="h2">${p.title}</h1>
+  <h1 class="h1">${p.title}</h1>
   ${statusBlock(c, count)}
   ${p.body}
   <p class="legal__meta">Textversion ${esc(o.textVersion || '–')} · gültig ab ${o.gueltigAb ? esc(o.gueltigAb) : PH('Datum')} · Rechtsform des Betreibers: ${esc(roleOf(c).form)}</p>
-  <p><a href="/">← Zurück zur Startseite</a></p></main>`;
+  <p><a class="backlink" href="/">← Zurück zur Startseite</a></p></main>`;
   return { html, count, title: p.title, desc: p.desc, indexable: !!p.indexable, file: def.file };
 };

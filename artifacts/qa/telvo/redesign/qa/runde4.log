@@ -1,0 +1,81 @@
+ok   Start bei API-Ausfall: verständliche Meldung statt stiller Anmeldeseite 
+ok   Start bei API-Ausfall: „Erneut versuchen“ vorhanden 
+ok   Erneut versuchen nach Rückkehr der API → Anmeldeseite 
+ok   Login bei API-Ausfall: Meldung am Formular 
+ok   Owner angelegt (Übergabe-Token, E-Mail-Bestätigung, MFA) ux-r4-1797839176596@example.test
+ok   Übersicht verlinkt Telefonie, Anrufe und Team (auf dem Handy nicht in der Tab-Leiste) 
+ok   Übersicht: Tarifname statt roher ID 
+ok   Text ohne Rohtechnik: neu #/ 
+ok   Text ohne Rohtechnik: neu #/einrichtung 
+ok   Text ohne Rohtechnik: neu #/assistant 
+ok   Text ohne Rohtechnik: neu #/plan 
+ok   Text ohne Rohtechnik: neu #/telephony 
+ok   Text ohne Rohtechnik: neu #/calls 
+ok   Text ohne Rohtechnik: neu #/team 
+ok   Text ohne Rohtechnik: neu #/account 
+ok   Text ohne Rohtechnik: neu #/nix 
+ok   Tarif gewählt, Konfiguration veröffentlicht, Pool-Nummer (Dev) {"sub":200,"pool":200,"put":428,"pub":200}
+ok   Text ohne Rohtechnik: bereit #/ 
+ok   Text ohne Rohtechnik: bereit #/einrichtung 
+ok   Text ohne Rohtechnik: bereit #/assistant 
+ok   Text ohne Rohtechnik: bereit #/plan 
+ok   Text ohne Rohtechnik: bereit #/telephony 
+ok   Text ohne Rohtechnik: bereit #/calls 
+ok   Text ohne Rohtechnik: bereit #/team 
+ok   Text ohne Rohtechnik: bereit #/account 
+ok   Text ohne Rohtechnik: bereit #/nix 
+ok   Alle Portal-Links (10) führen zu Routen/Dateien/Ankern 
+ok   Löschung: leeres Passwort → Feldfehler, Fokus im Feld 
+ok   Dialog schließt mit Escape 
+ok   Löschung: falsches Passwort → Meldung am Feld 
+ok   Löschung beantragt: Datum der frühestmöglichen Löschung sichtbar 
+ok   Aktivitätsprotokoll: lesbare Bezeichnungen, keine Rohcodes Löschung des Kontos beantragt / Fehlgeschlagene Anmeldung / Konfiguration veröffentlicht / Tarif gewählt
+ok   [360] Konto (Löschung beantragt): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand 0, klein , Kontrast )
+ok   [390] Konto (Löschung beantragt): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand 0, klein , Kontrast )
+ok   [768] Konto (Löschung beantragt): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand -15, klein , Kontrast )
+ok   [1280] Konto (Löschung beantragt): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand -15, klein , Kontrast )
+ok   Löschung widerrufen → wieder beantragbar 
+ok   Dialog: Fokus kehrt nach Escape zum auslösenden Button zurück 
+ok   Doppelklick auf Tarifwahl sendet genau eine Anfrage 
+ok   Blockiert: „Wir warten auf eine Voraussetzung“ (Nummer belegt) 
+ok   Blockiert: verständlicher Text, keine Fehlercodes im Verlauf 
+ok   Schritt „Tarif“: Tarifname statt roher ID 
+ok   [360] Einrichtung (blockiert): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand 0, klein , Kontrast )
+ok   [390] Einrichtung (blockiert): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand 0, klein , Kontrast )
+ok   [768] Einrichtung (blockiert): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand -15, klein , Kontrast )
+ok   [1280] Einrichtung (blockiert): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand -15, klein , Kontrast )
+ok   Abbrechen: Zustand „Abgebrochen“, Neustart möglich 
+ok   Wiederholbarer Anbieterfehler: verständlicher Hinweis, kein Fehlercode 
+ok   Fehlgeschlagen: eindeutiger Text (kein „wird automatisch wiederholt“), Wiederholen/Angaben anpassen 
+ok   [360] Einrichtung (fehlgeschlagen): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand 0, klein , Kontrast )
+ok   [390] Einrichtung (fehlgeschlagen): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand 0, klein , Kontrast )
+ok   [768] Einrichtung (fehlgeschlagen): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand -15, klein , Kontrast )
+ok   [1280] Einrichtung (fehlgeschlagen): kein Überlauf, Touch ≥ 44 px, Kontrast AA (Überstand -15, klein , Kontrast )
+ok   Wiederholen → automatisch bis „Bereit zur Prüfung und Freigabe“ 
+ok   Sitzung abgelaufen → Anmeldung mit Hinweis 
+ok   Leser: Mandant der Einladung aktiv 
+ok   Leser: kein Team-Eintrag in der Navigation 
+ok   Leser: #/team zeigt verständlichen Hinweis 
+ok   Leser: Start/Freigabe/Wiederholen gesperrt, Erklärung sichtbar 
+ok   Leser: Tarifwahl gesperrt 
+ok   Leser: POST /assistants/:id/publish → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Leser: POST /billing/subscription → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Leser: POST /assistants/:id/onboarding/submit → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Leser: GET /team/members → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Leser: POST /account/deletion → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Leser: Editor-Hinweis zur Rolle 
+ok   Bearbeiter: Mandant der Einladung aktiv 
+ok   Bearbeiter: kein Team-Eintrag in der Navigation 
+ok   Bearbeiter: #/team zeigt verständlichen Hinweis 
+ok   Bearbeiter: Start/Freigabe/Wiederholen gesperrt, Erklärung sichtbar 
+ok   Bearbeiter: Tarifwahl gesperrt 
+ok   Bearbeiter: POST /assistants/:id/publish → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Bearbeiter: POST /billing/subscription → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Bearbeiter: POST /assistants/:id/onboarding/submit → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Bearbeiter: GET /team/members → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Bearbeiter: POST /account/deletion → 403 mit deutscher Meldung 403 Dafür fehlt Ihnen die Berechtigung.
+ok   Bearbeiter: Editor-Hinweis zur Rolle 
+ok   Keine Konsolenfehler/Exceptions 
+
+Ergebnis: 78 ok, 0 Fehler
+EXIT 0

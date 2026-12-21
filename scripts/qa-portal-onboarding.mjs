@@ -39,10 +39,10 @@ await send('Runtime.enable'); await send('Page.enable'); await send('Network.ena
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
   const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
   window.__q = {
-    L: (t) => { const l = [...document.querySelectorAll('label,legend')].filter(vis).find((x) => x.textContent.trim().startsWith(t)); if (!l) return null; return l.htmlFor ? document.getElementById(l.htmlFor) : l.querySelector('input,select,textarea') || l.parentElement.querySelector('input,select,textarea'); },
-    B: (t, scope) => [...(scope || document).querySelectorAll('button,a.btn,a.chip,a')].filter(vis).find((x) => x.textContent.trim() === t || x.getAttribute('aria-label') === t) || null,
+    L: (t) => { document.querySelectorAll('details.sect:not([open])').forEach((d) => { d.open = true; }); const l = [...document.querySelectorAll('label,legend')].filter(vis).find((x) => x.textContent.trim().startsWith(t)); if (!l) return null; return l.htmlFor ? document.getElementById(l.htmlFor) : l.querySelector('input,select,textarea') || l.parentElement.querySelector('input,select,textarea'); },
+    B: (t, scope) => (document.querySelectorAll('details.sect:not([open])').forEach((d) => { d.open = true; }), [...(scope || document).querySelectorAll('button,a.btn,a.chip,a')].filter(vis).find((x) => x.textContent.trim() === t || x.getAttribute('aria-label') === t) || null),
     set: (el, v) => { const p = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(p, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); },
-    txt: () => document.body.innerText, vis };
+    txt: () => { document.querySelectorAll('details.sect:not([open])').forEach((d) => { d.open = true; }); return document.body.innerText; }, vis };
 })()` });
 let pass = 0, fail = 0; const fails = []; const ok = (c, n, extra = '') => { c ? pass++ : (fail++, fails.push(n)); console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${extra}`); };
 const wait = async (expr, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch { /* erneut */ } await sleep(120); } return false; };
@@ -202,7 +202,7 @@ ok(await ev(`!!document.querySelector('dialog[open]')`), 'Freigabe-Dialog offen'
 t = await ev(`document.querySelector('dialog').innerText`);
 ok(/Testmodus – der Assistent wird NICHT aktiviert/.test(t) === (MODE === 'sandbox'), 'Dialog: Testmodus-Hinweis passend zum Modus');
 await shot(`${MODE}-390-approve-dialog`); await audit(390, 'Freigabe-Dialog');
-await ev(`document.querySelector('dialog .btn--primary, dialog button:last-of-type').click()`); await sleep(300);
+await ev(`document.querySelector('dialog .tv-btn--primary, dialog button:last-of-type').click()`); await sleep(300);
 ok((await ev(`document.querySelector('dialog').innerText`)).includes('Bitte bestätigen Sie die Freigabe ausdrücklich'), 'Dialog: ohne Haken Fehlermeldung');
 await ev(`document.querySelector('dialog input[type=checkbox]').click()`); await ev(`document.querySelector('dialog button:last-of-type').click()`); await sleep(300);
 ok((await ev(`document.querySelector('dialog').innerText`)).includes('Passwort zur Bestätigung') && (await ev(`document.querySelector('dialog .field__err:not(:empty)') !== null`)), 'Dialog: ohne Passwort Fehlermeldung');

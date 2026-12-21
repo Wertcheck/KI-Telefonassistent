@@ -1,0 +1,275 @@
+[
+ {
+  "n": "01-login",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "01-login",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "01-login",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "01b-passwort-vergessen",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "01b-passwort-vergessen",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "01b-passwort-vergessen",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "02-registrierung",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "02-registrierung",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "02-registrierung",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "03-2fa-einrichtung",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "03-2fa-einrichtung",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "03-2fa-einrichtung",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "03b-recovery-codes",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "03b-recovery-codes",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "03b-recovery-codes",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "04-uebersicht",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "04-uebersicht",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "04-uebersicht",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "05-einrichtung-cockpit",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "05-einrichtung-cockpit",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "05-einrichtung-cockpit",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "06-assistent-konfiguration",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "06-assistent-konfiguration",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "06-assistent-konfiguration",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "07-tarif",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "07-tarif",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "07-tarif",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "08-telefonie",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "08-telefonie",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "08-telefonie",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "09-anrufe-leer",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "09-anrufe-leer",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "09-anrufe-leer",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "10-team",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "10-team",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "10-team",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "11-konto-sicherheit",
+  "v": "mobile",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "11-konto-sicherheit",
+  "v": "tablet",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ },
+ {
+  "n": "11-konto-sicherheit",
+  "v": "desktop",
+  "hs": 0,
+  "small": 0,
+  "kontrast": 0
+ }
+]

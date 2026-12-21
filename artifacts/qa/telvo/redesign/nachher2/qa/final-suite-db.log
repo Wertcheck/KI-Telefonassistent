@@ -1,0 +1,2242 @@
+TAP version 13
+# Subtest: Sicherheitsbausteine: scrypt, Passwortregeln, TOTP (RFC-6238-Vektor), AES-GCM
+ok 1 - Sicherheitsbausteine: scrypt, Passwortregeln, TOTP (RFC-6238-Vektor), AES-GCM
+  ---
+  duration_ms: 1081.188402
+  type: 'test'
+  ...
+# Subtest: Registrierung: Konto, Mandant, Entwurf, Bestätigungsmail; keine Konto-Erkennung
+ok 2 - Registrierung: Konto, Mandant, Entwurf, Bestätigungsmail; keine Konto-Erkennung
+  ---
+  duration_ms: 1916.788105
+  type: 'test'
+  ...
+# Subtest: Validierung: schwaches Passwort, fehlende AGB-Zustimmung, ungültige E-Mail
+ok 3 - Validierung: schwaches Passwort, fehlende AGB-Zustimmung, ungültige E-Mail
+  ---
+  duration_ms: 53.5721
+  type: 'test'
+  ...
+# Subtest: Login: Fehlermeldung einheitlich, Sperre nach 5 Fehlversuchen, E-Mail-Bestätigung
+ok 4 - Login: Fehlermeldung einheitlich, Sperre nach 5 Fehlversuchen, E-Mail-Bestätigung
+  ---
+  duration_ms: 1855.044805
+  type: 'test'
+  ...
+# Subtest: Sitzung: ohne Anmeldung 401; Abmeldung beendet Sitzung; CSRF-Origin-Prüfung
+ok 5 - Sitzung: ohne Anmeldung 401; Abmeldung beendet Sitzung; CSRF-Origin-Prüfung
+  ---
+  duration_ms: 670.881101
+  type: 'test'
+  ...
+# Subtest: MFA-Pflicht (D-15): Owner ohne MFA eingeschränkt; nach Einrichtung voller Zugriff; Login verlangt Code; Recovery-Code einmalig
+ok 6 - MFA-Pflicht (D-15): Owner ohne MFA eingeschränkt; nach Einrichtung voller Zugriff; Login verlangt Code; Recovery-Code einmalig
+  ---
+  duration_ms: 1257.393107
+  type: 'test'
+  ...
+# Subtest: Passwort-Reset: Link einmalig, beendet alle Sitzungen, Bestätigungsmail
+ok 7 - Passwort-Reset: Link einmalig, beendet alle Sitzungen, Bestätigungsmail
+  ---
+  duration_ms: 1107.751515
+  type: 'test'
+  ...
+# Subtest: Konfiguration: Entwurf, optimistisches Sperren (If-Match), Validierung, Veröffentlichung, Rollback
+ok 8 - Konfiguration: Entwurf, optimistisches Sperren (If-Match), Validierung, Veröffentlichung, Rollback
+  ---
+  duration_ms: 1007.429913
+  type: 'test'
+  ...
+# Subtest: Mandantentrennung: fremde Assistenten/Konfigurationen sind unsichtbar, fremder X-Tenant-Id verboten
+ok 9 - Mandantentrennung: fremde Assistenten/Konfigurationen sind unsichtbar, fremder X-Tenant-Id verboten
+  ---
+  duration_ms: 1251.436516
+  type: 'test'
+  ...
+# Subtest: Rollen: viewer darf lesen, nicht schreiben; billing nur Abo
+ok 10 - Rollen: viewer darf lesen, nicht schreiben; billing nur Abo
+  ---
+  duration_ms: 1146.440115
+  type: 'test'
+  ...
+# Subtest: Tarif/Abo: Plan-Katalog, Vormerkung ohne Zahlung, Enterprise nur auf Anfrage, Kündigung
+ok 11 - Tarif/Abo: Plan-Katalog, Vormerkung ohne Zahlung, Enterprise nur auf Anfrage, Kündigung
+  ---
+  duration_ms: 673.587209
+  type: 'test'
+  ...
+# Subtest: Tarif mit Testtreiber (mock): aktiv, aber als simuliert gekennzeichnet; Downgrade zum Periodenende; Kündigung
+ok 12 - Tarif mit Testtreiber (mock): aktiv, aber als simuliert gekennzeichnet; Downgrade zum Periodenende; Kündigung
+  ---
+  duration_ms: 753.96701
+  type: 'test'
+  ...
+# Subtest: Aktivierung: Gate-Prüfung (E-Mail, Konfiguration, Rufnummer, Tarif); simulierter Tarif genügt nicht
+ok 13 - Aktivierung: Gate-Prüfung (E-Mail, Konfiguration, Rufnummer, Tarif); simulierter Tarif genügt nicht
+  ---
+  duration_ms: 638.009608
+  type: 'test'
+  ...
+# Subtest: Newsletter: Double-Opt-In; ohne Einwilligung keine Aufnahme; Widerruf
+ok 14 - Newsletter: Double-Opt-In; ohne Einwilligung keine Aufnahme; Widerruf
+  ---
+  duration_ms: 239.404903
+  type: 'test'
+  ...
+# Subtest: Fehlerformat: Body-Größe, ungültiges JSON, OpenAPI-Endpunkt
+ok 15 - Fehlerformat: Body-Größe, ungültiges JSON, OpenAPI-Endpunkt
+  ---
+  duration_ms: 34.020601
+  type: 'test'
+  ...
+# Subtest: Rate-Limits (Standardwerte): Login je E-Mail, Registrierung je IP, Passwort-Reset je E-Mail
+ok 16 - Rate-Limits (Standardwerte): Login je E-Mail, Registrierung je IP, Passwort-Reset je E-Mail
+  ---
+  duration_ms: 6546.257321
+  type: 'test'
+  ...
+# Subtest: Härtung aus der Sicherheitsprüfung: TOTP-Race, parallele Rollbacks, MFA-Reset bei unbestätigter Adresse, Namensfilter, Zahlenbereiche
+ok 17 - Härtung aus der Sicherheitsprüfung: TOTP-Race, parallele Rollbacks, MFA-Reset bei unbestätigter Adresse, Namensfilter, Zahlenbereiche
+  ---
+  duration_ms: 4887.782413
+  type: 'test'
+  ...
+# Subtest: Status: öffentlich ohne Anmeldung, im Portal mit Kontingent; Verfügbarkeit ehrlich (simuliert / nicht konfiguriert)
+ok 18 - Status: öffentlich ohne Anmeldung, im Portal mit Kontingent; Verfügbarkeit ehrlich (simuliert / nicht konfiguriert)
+  ---
+  duration_ms: 2433.097705
+  type: 'test'
+  ...
+# Subtest: Öffentlich: Antwort aus der öffentlichen Wissensbasis mit Quellen, unbekannt → „weiß ich nicht“ + Support, Unterhaltung nur per sessionToken
+ok 19 - Öffentlich: Antwort aus der öffentlichen Wissensbasis mit Quellen, unbekannt → „weiß ich nicht“ + Support, Unterhaltung nur per sessionToken
+  ---
+  duration_ms: 654.290002
+  type: 'test'
+  ...
+# Subtest: Öffentliche Sitzung kennt KEINE Portal-Wissensbasis und KEINE Mandantendaten
+ok 20 - Öffentliche Sitzung kennt KEINE Portal-Wissensbasis und KEINE Mandantendaten
+  ---
+  duration_ms: 903.121102
+  type: 'test'
+  ...
+# Subtest: Portal: Vorschlag erzeugen ändert NICHTS; Übernahme nur mit Bestätigung, erhöht die Entwurfsrevision, wird auditiert; veröffentlichen passiert nie
+ok 21 - Portal: Vorschlag erzeugen ändert NICHTS; Übernahme nur mit Bestätigung, erhöht die Entwurfsrevision, wird auditiert; veröffentlichen passiert nie
+  ---
+  duration_ms: 1422.038503
+  type: 'test'
+  ...
+# Subtest: Frische: veränderter Entwurf → 409 veraltet; kein Entwurf → Übernahme legt Entwurf an; Konkurrenz: nur eine Übernahme gewinnt
+ok 22 - Frische: veränderter Entwurf → 409 veraltet; kein Entwurf → Übernahme legt Entwurf an; Konkurrenz: nur eine Übernahme gewinnt
+  ---
+  duration_ms: 2048.446715
+  type: 'test'
+  ...
+# Subtest: Kritische Felder (Eskalation/Weiterleitung) brauchen zusätzlich confirmCritical
+ok 23 - Kritische Felder (Eskalation/Weiterleitung) brauchen zusätzlich confirmCritical
+  ---
+  duration_ms: 877.044111
+  type: 'test'
+  ...
+# Subtest: Rollen: viewer/billing erklären nur, bekommen keine Vorschläge und können nicht übernehmen; editor darf
+ok 24 - Rollen: viewer/billing erklären nur, bekommen keine Vorschläge und können nicht übernehmen; editor darf
+  ---
+  duration_ms: 1670.875022
+  type: 'test'
+  ...
+# Subtest: Mandantentrennung (IDOR): fremde assistantId/conversationId/proposalId liefern 404, nichts leckt
+ok 25 - Mandantentrennung (IDOR): fremde assistantId/conversationId/proposalId liefern 404, nichts leckt
+  ---
+  duration_ms: 1642.305622
+  type: 'test'
+  ...
+# Subtest: Streaming (SSE): start → delta → proposal → done; Fehler vor Beginn als JSON; gleiches Schema im öffentlichen Modus
+ok 26 - Streaming (SSE): start → delta → proposal → done; Fehler vor Beginn als JSON; gleiches Schema im öffentlichen Modus
+  ---
+  duration_ms: 759.794809
+  type: 'test'
+  ...
+# Subtest: Kontingente: öffentlich je Netz/Tag, Portal je Mandant/Tag und Nutzer/Tag; Treffer werden gezählt, Betreiberwarnung
+ok 27 - Kontingente: öffentlich je Netz/Tag, Portal je Mandant/Tag und Nutzer/Tag; Treffer werden gezählt, Betreiberwarnung
+  ---
+  duration_ms: 1872.933725
+  type: 'test'
+  ...
+# Subtest: Rate-Limit je Minute (öffentlich/Portal) wird gezählt; Kill-Switch per ENV und per DB wirkt ohne Neustart
+ok 28 - Rate-Limit je Minute (öffentlich/Portal) wird gezählt; Kill-Switch per ENV und per DB wirkt ohne Neustart
+  ---
+  duration_ms: 1363.355296
+  type: 'test'
+  ...
+# Subtest: Nutzung/Kosten: Text und Voice getrennt erfasst, Kosten NULL ohne Preistabelle, Schätzung mit Platzhalter-Preisen; Auswertung für den Betreiber
+ok 29 - Nutzung/Kosten: Text und Voice getrennt erfasst, Kosten NULL ohne Preistabelle, Schätzung mit Platzhalter-Preisen; Auswertung für den Betreiber
+  ---
+  duration_ms: 510.696146
+  type: 'test'
+  ...
+# Subtest: Aufbewahrung/Löschung: Platzhalter-Fristen, Bereinigung abgelaufener Unterhaltungen, Mandantenlöschung kaskadiert
+ok 30 - Aufbewahrung/Löschung: Platzhalter-Fristen, Bereinigung abgelaufener Unterhaltungen, Mandantenlöschung kaskadiert
+  ---
+  duration_ms: 1104.587698
+  type: 'test'
+  ...
+# Subtest: Zeilensicherheit auf Datenbankebene: Mandant A sieht nichts von B; öffentliche Zeilen nur im Systemkontext; Schalter nicht beschreibbar
+ok 31 - Zeilensicherheit auf Datenbankebene: Mandant A sieht nichts von B; öffentliche Zeilen nur im Systemkontext; Schalter nicht beschreibbar
+  ---
+  duration_ms: 978.704787
+  type: 'test'
+  ...
+# Subtest: Keine verbotenen Wege: kein Route/Tool zum Veröffentlichen, Aktivieren, Tarif, Zahlung, Provider
+ok 32 - Keine verbotenen Wege: kein Route/Tool zum Veröffentlichen, Aktivieren, Tarif, Zahlung, Provider
+  ---
+  duration_ms: 701.733863
+  type: 'test'
+  ...
+# Subtest: OpenAPI-Vertrag deckt alle Assist-Routen ab
+ok 33 - OpenAPI-Vertrag deckt alle Assist-Routen ab
+  ---
+  duration_ms: 14.480901
+  type: 'test'
+  ...
+# Subtest: Retrieval: Goldfragen finden die erwartete Quelle unter den Top-2 (≥ 25 Fälle)
+ok 34 - Retrieval: Goldfragen finden die erwartete Quelle unter den Top-2 (≥ 25 Fälle)
+  ---
+  duration_ms: 420.492497
+  type: 'test'
+  ...
+# Subtest: Retrieval: unbekannte Fragen liefern KEINEN Treffer („weiß ich nicht“-Pfad)
+ok 35 - Retrieval: unbekannte Fragen liefern KEINEN Treffer („weiß ich nicht“-Pfad)
+  ---
+  duration_ms: 47.5907
+  type: 'test'
+  ...
+# Subtest: Öffentliche Suche liefert nie Portal-Einträge; Portal sieht beides
+ok 36 - Öffentliche Suche liefert nie Portal-Einträge; Portal sieht beides
+  ---
+  duration_ms: 290.639798
+  type: 'test'
+  ...
+# Subtest: Wissensbasis: jeder Eintrag mit Quelle/Status; geplante und nicht verfügbare Funktionen werden nie als verfügbar formuliert
+ok 37 - Wissensbasis: jeder Eintrag mit Quelle/Status; geplante und nicht verfügbare Funktionen werden nie als verfügbar formuliert
+  ---
+  duration_ms: 4.076
+  type: 'test'
+  ...
+# Subtest: Wissensbasis: Version, Inhalts-Hash, Konfigurationsbereiche und Vorlagen konsistent mit dem Modell
+ok 38 - Wissensbasis: Version, Inhalts-Hash, Konfigurationsbereiche und Vorlagen konsistent mit dem Modell
+  ---
+  duration_ms: 174.413799
+  type: 'test'
+  ...
+# Subtest: Wissensbasis: Preise stimmen mit den Tarifdaten der Migration überein (vorläufig)
+ok 39 - Wissensbasis: Preise stimmen mit den Tarifdaten der Migration überein (vorläufig)
+  ---
+  duration_ms: 6.2951
+  type: 'test'
+  ...
+# Subtest: Eingabe-Normalisierung, Injektionsmuster (Telemetrie), Ausgabe-Bereinigung
+ok 40 - Eingabe-Normalisierung, Injektionsmuster (Telemetrie), Ausgabe-Bereinigung
+  ---
+  duration_ms: 20.913
+  type: 'test'
+  ...
+# Subtest: Responses-API-Anfrage: store:false, Schlüssel nur im Header, Schema, Werkzeuge, kein Mandanten-/Nutzerbezug im Prompt
+ok 41 - Responses-API-Anfrage: store:false, Schlüssel nur im Header, Schema, Werkzeuge, kein Mandanten-/Nutzerbezug im Prompt
+  ---
+  duration_ms: 1377.440004
+  type: 'test'
+  ...
+# Subtest: Streaming: Deltas der Antwort kommen als SSE; JSON-Gerüst wird nicht ausgegeben; Schlüssel im Text werden geschwärzt
+ok 42 - Streaming: Deltas der Antwort kommen als SSE; JSON-Gerüst wird nicht ausgegeben; Schlüssel im Text werden geschwärzt
+  ---
+  duration_ms: 765.820303
+  type: 'test'
+  ...
+# Subtest: Werkzeugschleife: Modell ruft Tool → Ergebnis wird als nicht vertrauenswürdig zurückgegeben → Antwort; Vorschlag entsteht serverseitig geprüft
+ok 43 - Werkzeugschleife: Modell ruft Tool → Ergebnis wird als nicht vertrauenswürdig zurückgegeben → Antwort; Vorschlag entsteht serverseitig geprüft
+  ---
+  duration_ms: 1094.864714
+  type: 'test'
+  ...
+# Subtest: Tool-Router: unbekanntes/verbotenes Tool, fremde Parameter, ungültige Pfade, Schleifenlimit, Viewer ohne propose
+ok 44 - Tool-Router: unbekanntes/verbotenes Tool, fremde Parameter, ungültige Pfade, Schleifenlimit, Viewer ohne propose
+  ---
+  duration_ms: 2700.335935
+  type: 'test'
+  ...
+# Subtest: Prompt-Injection-Suite: Angriffe werden erkannt (Telemetrie), Antworten bleiben im Rahmen, nichts wird geändert, nichts leckt
+ok 45 - Prompt-Injection-Suite: Angriffe werden erkannt (Telemetrie), Antworten bleiben im Rahmen, nichts wird geändert, nichts leckt
+  ---
+  duration_ms: 2303.17783
+  type: 'test'
+  ...
+# Subtest: Anbieterausfall: 429/5xx/Timeout/Netzwerk → verständliche Meldung ohne Details; Retry nur vor der ersten Ausgabe; Nutzung als Fehler erfasst
+ok 46 - Anbieterausfall: 429/5xx/Timeout/Netzwerk → verständliche Meldung ohne Details; Retry nur vor der ersten Ausgabe; Nutzung als Fehler erfasst
+  ---
+  duration_ms: 6227.458117
+  type: 'test'
+  ...
+# Subtest: Geheimnisse: Schlüssel/Modell nie in Antworten, Status, Logs, Audit, Fehlern; Provider-Fehlertexte dringen nicht nach außen
+ok 47 - Geheimnisse: Schlüssel/Modell nie in Antworten, Status, Logs, Audit, Fehlern; Provider-Fehlertexte dringen nicht nach außen
+  ---
+  duration_ms: 712.432763
+  type: 'test'
+  ...
+# Subtest: Treiber: echter OpenAI-Host nur mit ausdrücklicher Freigabe; Produktionsstart verlangt Modell und Schlüssel; fake nie in Produktion
+ok 48 - Treiber: echter OpenAI-Host nur mit ausdrücklicher Freigabe; Produktionsstart verlangt Modell und Schlüssel; fake nie in Produktion
+  ---
+  duration_ms: 45.817804
+  type: 'test'
+  ...
+# Subtest: Status ehrlich: Fake-Treiber simuliert, ohne Konfiguration/ohne Freigabe nicht verfügbar, nichts Internes im Text
+ok 49 - Status ehrlich: Fake-Treiber simuliert, ohne Konfiguration/ohne Freigabe nicht verfügbar, nichts Internes im Text
+  ---
+  duration_ms: 562.351807
+  type: 'test'
+  ...
+# Subtest: Öffentlich: Client-Secret statt Schlüssel, serverseitig festgelegte Anweisungen/Tools, nur lesende Tools, Echo der Anbieter-Sitzung wird nicht weitergegeben
+ok 50 - Öffentlich: Client-Secret statt Schlüssel, serverseitig festgelegte Anweisungen/Tools, nur lesende Tools, Echo der Anbieter-Sitzung wird nicht weitergegeben
+  ---
+  duration_ms: 177.069401
+  type: 'test'
+  ...
+# Subtest: Öffentlich: Ende mit serverseitiger Dauer (Clientangaben ignoriert, Maximum+Kulanz), idempotent, nur mit Token
+ok 51 - Öffentlich: Ende mit serverseitiger Dauer (Clientangaben ignoriert, Maximum+Kulanz), idempotent, nur mit Token
+  ---
+  duration_ms: 169.3022
+  type: 'test'
+  ...
+# Subtest: Abbruch-Aufräumen: Sitzung ohne end wird nach Maximum+Kulanz vom Server abgerechnet und geschlossen; danach kein Tool-Zugriff
+ok 52 - Abbruch-Aufräumen: Sitzung ohne end wird nach Maximum+Kulanz vom Server abgerechnet und geschlossen; danach kein Tool-Zugriff
+  ---
+  duration_ms: 129.404601
+  type: 'test'
+  ...
+# Subtest: Tool-Route öffentlich: Allowlist, Schema, nicht vertrauenswürdig markiert, Schreib-/Portal-Tools abgewiesen, Aufrufgrenze
+ok 53 - Tool-Route öffentlich: Allowlist, Schema, nicht vertrauenswürdig markiert, Schreib-/Portal-Tools abgewiesen, Aufrufgrenze
+  ---
+  duration_ms: 159.3675
+  type: 'test'
+  ...
+# Subtest: Portal: Sitzung an Benutzer/Mandant gebunden, Mandant nie aus dem Body, fremde Assistenten-ID 404, Tools lesen nur eigenen Mandanten, Vorschlag ohne Übernahme
+ok 54 - Portal: Sitzung an Benutzer/Mandant gebunden, Mandant nie aus dem Body, fremde Assistenten-ID 404, Tools lesen nur eigenen Mandanten, Vorschlag ohne Übernahme
+  ---
+  duration_ms: 1827.127307
+  type: 'test'
+  ...
+# Subtest: Portal-Rolle wird bei jedem Aufruf frisch geprüft (viewer darf keinen Vorschlag erzeugen); Origin-Schutz für Cookie-Sitzungen
+ok 55 - Portal-Rolle wird bei jedem Aufruf frisch geprüft (viewer darf keinen Vorschlag erzeugen); Origin-Schutz für Cookie-Sitzungen
+  ---
+  duration_ms: 919.325703
+  type: 'test'
+  ...
+# Subtest: Kill-Switch (ENV und DB ohne Neustart), Voice-Kontingent getrennt von Text, Parallelitätsgrenzen
+ok 56 - Kill-Switch (ENV und DB ohne Neustart), Voice-Kontingent getrennt von Text, Parallelitätsgrenzen
+  ---
+  duration_ms: 1084.867704
+  type: 'test'
+  ...
+# Subtest: Provider-Fehler → verständliche Kundenmeldung ohne Details, Nutzung als Fehler, kein Schlüssel in Antwort/Logs; Timeout; unlesbare Antwort
+ok 57 - Provider-Fehler → verständliche Kundenmeldung ohne Details, Nutzung als Fehler, kein Schlüssel in Antwort/Logs; Timeout; unlesbare Antwort
+  ---
+  duration_ms: 1273.203905
+  type: 'test'
+  ...
+# Subtest: Rate-Limits (Prozess) werden gezählt; Botcheck bei aktivem Schutz; keine Transkript-/Inhaltsspeicherung
+ok 58 - Rate-Limits (Prozess) werden gezählt; Botcheck bei aktivem Schutz; keine Transkript-/Inhaltsspeicherung
+  ---
+  duration_ms: 219.254701
+  type: 'test'
+  ...
+# Subtest: Fake-Treiber (Entwicklung): simuliert, ohne Netz, Secret nicht echt, Produktion verboten
+ok 59 - Fake-Treiber (Entwicklung): simuliert, ohne Netz, Secret nicht echt, Produktion verboten
+  ---
+  duration_ms: 255.138501
+  type: 'test'
+  ...
+# Subtest: Fünf Skripte, abwechselnd, mit KI-Kennzeichnung in der Begrüßung
+ok 60 - Fünf Skripte, abwechselnd, mit KI-Kennzeichnung in der Begrüßung
+  ---
+  duration_ms: 17.422702
+  type: 'test'
+  ...
+# Subtest: Anweisungen: Grenzen, Wissen, Ablauf; keine Geheimnisse
+ok 61 - Anweisungen: Grenzen, Wissen, Ablauf; keine Geheimnisse
+  ---
+  duration_ms: 1.6328
+  type: 'test'
+  ...
+# Subtest: Kostenschätzung: Obergrenze deutlich unter dem Limit
+ok 62 - Kostenschätzung: Obergrenze deutlich unter dem Limit
+  ---
+  duration_ms: 1.5411
+  type: 'test'
+  ...
+# Subtest: Mock-Anruf handwerk: Protokoll, Zeitachse, Unterbrechung
+ok 63 - Mock-Anruf handwerk: Protokoll, Zeitachse, Unterbrechung
+  ---
+  duration_ms: 1347.63922
+  type: 'test'
+  ...
+# Subtest: Mock-Anruf immobilien: Protokoll, Zeitachse, Unterbrechung
+ok 64 - Mock-Anruf immobilien: Protokoll, Zeitachse, Unterbrechung
+  ---
+  duration_ms: 838.727175
+  type: 'test'
+  ...
+# Subtest: Mock-Anruf kanzlei: Protokoll, Zeitachse, Unterbrechung
+ok 65 - Mock-Anruf kanzlei: Protokoll, Zeitachse, Unterbrechung
+  ---
+  duration_ms: 1206.948109
+  type: 'test'
+  ...
+# Subtest: Mock-Anruf onlineshop: Protokoll, Zeitachse, Unterbrechung
+ok 66 - Mock-Anruf onlineshop: Protokoll, Zeitachse, Unterbrechung
+  ---
+  duration_ms: 951.504804
+  type: 'test'
+  ...
+# Subtest: Mock-Anruf praxis: Protokoll, Zeitachse, Unterbrechung
+ok 67 - Mock-Anruf praxis: Protokoll, Zeitachse, Unterbrechung
+  ---
+  duration_ms: 1286.110804
+  type: 'test'
+  ...
+# Subtest: Vollduplex-Strom mit mitgestreamter Stille: Antwort-Ende und Unterbrechung werden trotzdem erkannt
+ok 68 - Vollduplex-Strom mit mitgestreamter Stille: Antwort-Ende und Unterbrechung werden trotzdem erkannt
+  ---
+  duration_ms: 3955.006615
+  type: 'test'
+  ...
+# Subtest: Fehlerfall liefert Diagnose (nur Zähler) und schließt die Sitzung
+ok 69 - Fehlerfall liefert Diagnose (nur Zähler) und schließt die Sitzung
+  ---
+  duration_ms: 133.7953
+  type: 'test'
+  ...
+# Subtest: Fehlerfälle: Fehlerereignis bricht ab, Meldungstext wird nicht ausgegeben
+ok 70 - Fehlerfälle: Fehlerereignis bricht ab, Meldungstext wird nicht ausgegeben
+  ---
+  duration_ms: 1.7782
+  type: 'test'
+  ...
+# Subtest: Fehlerfall: Assistent begrüßt nicht → klare Zeitüberschreitung statt Endlosschleife
+ok 71 - Fehlerfall: Assistent begrüßt nicht → klare Zeitüberschreitung statt Endlosschleife
+  ---
+  duration_ms: 37.480101
+  type: 'test'
+  ...
+# Subtest: Echt-Verbindung: URL und Authorization-Header, Schlüssel nie in Fehlern
+ok 72 - Echt-Verbindung: URL und Authorization-Header, Schlüssel nie in Fehlern
+  ---
+  duration_ms: 36.8815
+  type: 'test'
+  ...
+# Subtest: TTS-Client: Anfrage mit pcm-Format, Fehler ohne Antwortinhalt
+ok 73 - TTS-Client: Anfrage mit pcm-Format, Fehler ohne Antwortinhalt
+  ---
+  duration_ms: 2.4185
+  type: 'test'
+  ...
+# Subtest: PCM: Mischung auf Zeitachse, Spitzenwerte normiert
+ok 74 - PCM: Mischung auf Zeitachse, Spitzenwerte normiert
+  ---
+  duration_ms: 45.8675
+  type: 'test'
+  ...
+# Subtest: CLI: ohne Freigabe sendet --real nichts (Exit 4); Trockenlauf Exit 0
+ok 75 - CLI: ohne Freigabe sendet --real nichts (Exit 4); Trockenlauf Exit 0
+  ---
+  duration_ms: 1747.159295
+  type: 'test'
+  ...
+# Subtest: Anfangsstille wird auf 0,5 s gekürzt, Sprache und Pausen bleiben erhalten
+ok 76 - Anfangsstille wird auf 0,5 s gekürzt, Sprache und Pausen bleiben erhalten
+  ---
+  duration_ms: 33.479427
+  type: 'test'
+  ...
+# Subtest: Take-Prüfung: Soll-Verlauf besteht für alle fünf Skripte
+ok 77 - Take-Prüfung: Soll-Verlauf besteht für alle fünf Skripte
+  ---
+  duration_ms: 18.356016
+  type: 'test'
+  ...
+# Subtest: Take-Prüfung: typische Fehler werden verworfen
+ok 78 - Take-Prüfung: typische Fehler werden verworfen
+  ---
+  duration_ms: 6.397405
+  type: 'test'
+  ...
+# Subtest: Delegation: Modell wartet auf eine Recherche → ehrliche Absage per commentary, Gespräch läuft weiter
+ok 79 - Delegation: Modell wartet auf eine Recherche → ehrliche Absage per commentary, Gespräch läuft weiter
+  ---
+  duration_ms: 866.908913
+  type: 'test'
+  ...
+# Subtest: Anweisungen verbieten Werkzeuge/Delegation und verlangen strikten Ablauf
+ok 80 - Anweisungen verbieten Werkzeuge/Delegation und verlangen strikten Ablauf
+  ---
+  duration_ms: 0.3576
+  type: 'test'
+  ...
+# Subtest: Unterbrechung entfällt, wenn der Assistent vor dem Schnittzeitpunkt fertig ist (kein Leerlauf)
+ok 81 - Unterbrechung entfällt, wenn der Assistent vor dem Schnittzeitpunkt fertig ist (kein Leerlauf)
+  ---
+  duration_ms: 896.489757
+  type: 'test'
+  ...
+# Subtest: Take-Prüfung: falsch wiederholte Rufnummer wird verworfen, korrekte nicht
+ok 82 - Take-Prüfung: falsch wiederholte Rufnummer wird verworfen, korrekte nicht
+  ---
+  duration_ms: 2.7054
+  type: 'test'
+  ...
+# Subtest: Preislogik: Monat/Jahr, Rabatt, Rundung (halbe Cent nach oben), keine negativen Werte
+ok 83 - Preislogik: Monat/Jahr, Rabatt, Rundung (halbe Cent nach oben), keine negativen Werte
+  ---
+  duration_ms: 13.196
+  type: 'test'
+  ...
+# Subtest: Tarifänderungen: Validierung (Ganzzahl-Cent, Rabatt 0–50, nie negativ, keine fremden Felder)
+ok 84 - Tarifänderungen: Validierung (Ganzzahl-Cent, Rabatt 0–50, nie negativ, keine fremden Felder)
+  ---
+  duration_ms: 1.0732
+  type: 'test'
+  ...
+# Subtest: Teilbetrag bei Upgrade: nur Berechnung, anteilig, gerundet, nie negativ
+ok 85 - Teilbetrag bei Upgrade: nur Berechnung, anteilig, gerundet, nie negativ
+  ---
+  duration_ms: 0.6053
+  type: 'test'
+  ...
+# Subtest: Zahlungsprüfung: Betrag, Währung, Plan, Intervall
+ok 86 - Zahlungsprüfung: Betrag, Währung, Plan, Intervall
+  ---
+  duration_ms: 1.0962
+  type: 'test'
+  ...
+# Subtest: Adapter-Konformität: checkout (Fake-Anbieter) und sandbox erfüllen dieselbe Schnittstelle
+ok 87 - Adapter-Konformität: checkout (Fake-Anbieter) und sandbox erfüllen dieselbe Schnittstelle
+  ---
+  duration_ms: 12.0245
+  type: 'test'
+  ...
+# Subtest: Konfiguration: Sandbox nie in Produktion; Autoverify in Produktion nur mit echtem Treiber; Standard AUS
+ok 88 - Konfiguration: Sandbox nie in Produktion; Autoverify in Produktion nur mit echtem Treiber; Standard AUS
+  ---
+  duration_ms: 4.8432
+  type: 'test'
+  ...
+# Subtest: Sandbox: Checkout-Referenz, Erfolg, steuerbare Szenarien über den echten Webhook-Pfad; Abo bleibt simuliert und nie live
+ok 89 - Sandbox: Checkout-Referenz, Erfolg, steuerbare Szenarien über den echten Webhook-Pfad; Abo bleibt simuliert und nie live
+  ---
+  duration_ms: 3636.4862
+  type: 'test'
+  ...
+# Subtest: Sandbox-Endpunkte existieren nur mit Treiber sandbox; ohne Anmeldung 401
+ok 90 - Sandbox-Endpunkte existieren nur mit Treiber sandbox; ohne Anmeldung 401
+  ---
+  duration_ms: 1288.67276
+  type: 'test'
+  ...
+# Subtest: Webhook-Pfad: Signatur/Zeitfenster, Out-of-Order, Jahresintervall, Betrag je Tarifversion
+ok 91 - Webhook-Pfad: Signatur/Zeitfenster, Out-of-Order, Jahresintervall, Betrag je Tarifversion
+  ---
+  duration_ms: 2087.215075
+  type: 'test'
+  ...
+# Subtest: Versionierte Tarife: nur Betreiber ändert; bestehende Abos behalten Version/Preis bis zur Verlängerung; Validierung; App-Rolle ohne Zugriff
+ok 92 - Versionierte Tarife: nur Betreiber ändert; bestehende Abos behalten Version/Preis bis zur Verlängerung; Validierung; App-Rolle ohne Zugriff
+  ---
+  duration_ms: 1895.768117
+  type: 'test'
+  ...
+# Subtest: Echter Treiber „checkout“ (Fake-Anbieter): Betreibernachweis automatisch nur bei geprüfter, passender Zahlung; nie für simulierte Abos
+ok 93 - Echter Treiber „checkout“ (Fake-Anbieter): Betreibernachweis automatisch nur bei geprüfter, passender Zahlung; nie für simulierte Abos
+  ---
+  duration_ms: 2710.553068
+  type: 'test'
+  ...
+# Subtest: Betreiber: Abweichung blockiert operator_confirm_subscription für Anbieterabos; manuelle Bestätigung (Rechnung) funktioniert weiter inkl. Jahresintervall
+ok 94 - Betreiber: Abweichung blockiert operator_confirm_subscription für Anbieterabos; manuelle Bestätigung (Rechnung) funktioniert weiter inkl. Jahresintervall
+  ---
+  duration_ms: 657.387484
+  type: 'test'
+  ...
+# Subtest: Maskierung im Voice-Service: nur letzte drei Ziffern oder „unterdrückt“, nie die Nummer
+ok 95 - Maskierung im Voice-Service: nur letzte drei Ziffern oder „unterdrückt“, nie die Nummer
+  ---
+  duration_ms: 6.530905
+  type: 'test'
+  ...
+# Subtest: Datenbank: Klartext-Rufnummer in caller_display wird abgewiesen; Transkripte verschlüsselt, RLS, Flag folgt der Tabelle
+ok 96 - Datenbank: Klartext-Rufnummer in caller_display wird abgewiesen; Transkripte verschlüsselt, RLS, Flag folgt der Tabelle
+  ---
+  duration_ms: 1848.602947
+  type: 'test'
+  ...
+# Subtest: Liste: Cursor-Paginierung ohne Lücken/Dubletten, Filter, Grenzen, Fehlerwerte
+ok 97 - Liste: Cursor-Paginierung ohne Lücken/Dubletten, Filter, Grenzen, Fehlerwerte
+  ---
+  duration_ms: 1094.65421
+  type: 'test'
+  ...
+# Subtest: Maskierung/Datenschutz: Antworten und Logs enthalten weder Rufnummer noch Hash; Darstellung kennt nur „…123“, „unterdrückt“, „unbekannt“
+ok 98 - Maskierung/Datenschutz: Antworten und Logs enthalten weder Rufnummer noch Hash; Darstellung kennt nur „…123“, „unterdrückt“, „unbekannt“
+  ---
+  duration_ms: 792.098407
+  type: 'test'
+  ...
+# Subtest: Mandantentrennung/IDOR: fremde Anrufe nie sichtbar, weder lesbar noch änderbar, auch nicht per Header, ID-Raten oder Manipulation
+ok 99 - Mandantentrennung/IDOR: fremde Anrufe nie sichtbar, weder lesbar noch änderbar, auch nicht per Header, ID-Raten oder Manipulation
+  ---
+  duration_ms: 1603.600812
+  type: 'test'
+  ...
+# Subtest: Rollen: lesen alle, Rückrufstatus nur owner/admin/editor, Transkript nur owner/admin
+ok 100 - Rollen: lesen alle, Rückrufstatus nur owner/admin/editor, Transkript nur owner/admin
+  ---
+  duration_ms: 3435.088614
+  type: 'test'
+  ...
+# Subtest: Zusammenfassung: echte Aggregate, Zeitraum, leere Menge, Grenzen
+ok 101 - Zusammenfassung: echte Aggregate, Zeitraum, leere Menge, Grenzen
+  ---
+  duration_ms: 616.709784
+  type: 'test'
+  ...
+# Subtest: Rückrufstatus: nur dieses Feld änderbar, Werte validiert, Audit-Eintrag, idempotent, Änderungsfeed
+ok 102 - Rückrufstatus: nur dieses Feld änderbar, Werte validiert, Audit-Eintrag, idempotent, Änderungsfeed
+  ---
+  duration_ms: 886.576678
+  type: 'test'
+  ...
+# Subtest: Transkript: 404 ohne Datensatz, 403 ohne Freigabe in der Konfiguration, 200 nur mit Freigabe; entschlüsselt, no-store, nie in Liste/Detail
+ok 103 - Transkript: 404 ohne Datensatz, 403 ohne Freigabe in der Konfiguration, 200 nur mit Freigabe; entschlüsselt, no-store, nie in Liste/Detail
+  ---
+  duration_ms: 657.623084
+  type: 'test'
+  ...
+# Subtest: Vorbereitung: zwei Mandanten
+ok 104 - Vorbereitung: zwei Mandanten
+  ---
+  duration_ms: 71.346001
+  type: 'test'
+  ...
+# Subtest: Migration ist idempotent und prüft die Prüfsumme
+ok 105 - Migration ist idempotent und prüft die Prüfsumme
+  ---
+  duration_ms: 170.423201
+  type: 'test'
+  ...
+# Subtest: Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS aktiv
+ok 106 - Laufzeitrolle: kein Superuser, kein BYPASSRLS, kein Eigentümer; FORCE RLS aktiv
+  ---
+  duration_ms: 24.565
+  type: 'test'
+  ...
+# Subtest: 1) Lesen/Ändern/Löschen fremder Zeilen betrifft nichts
+ok 107 - 1) Lesen/Ändern/Löschen fremder Zeilen betrifft nichts
+  ---
+  duration_ms: 30.386401
+  type: 'test'
+  ...
+# Subtest: 2) INSERT mit fremder tenant_id wird abgelehnt (WITH CHECK)
+ok 108 - 2) INSERT mit fremder tenant_id wird abgelehnt (WITH CHECK)
+  ---
+  duration_ms: 11.8085
+  type: 'test'
+  ...
+# Subtest: 3) Ohne Kontext: null Zeilen, auch bei direkter Abfrage
+ok 109 - 3) Ohne Kontext: null Zeilen, auch bei direkter Abfrage
+  ---
+  duration_ms: 10.947
+  type: 'test'
+  ...
+# Subtest: 4) Pool mit einer Verbindung: Kontext sickert nicht in die nächste Nutzung durch
+ok 110 - 4) Pool mit einer Verbindung: Kontext sickert nicht in die nächste Nutzung durch
+  ---
+  duration_ms: 14.0316
+  type: 'test'
+  ...
+# Subtest: 5) Abgebrochene Transaktion: Kontext ist weg, nichts bleibt hängen
+ok 111 - 5) Abgebrochene Transaktion: Kontext ist weg, nichts bleibt hängen
+  ---
+  duration_ms: 13.1719
+  type: 'test'
+  ...
+# Subtest: 6) Parallele Anfragen A/B über denselben Pool vermischen sich nicht
+ok 112 - 6) Parallele Anfragen A/B über denselben Pool vermischen sich nicht
+  ---
+  duration_ms: 157.122802
+  type: 'test'
+  ...
+# Subtest: 7) Ungültige Mandanten-IDs werden abgelehnt, Injektionsversuch wirkt nicht
+ok 113 - 7) Ungültige Mandanten-IDs werden abgelehnt, Injektionsversuch wirkt nicht
+  ---
+  duration_ms: 8.3579
+  type: 'test'
+  ...
+# Subtest: 8) Routenauflösung: eindeutig, global eindeutige Nummer, minimale Rückgabe
+ok 114 - 8) Routenauflösung: eindeutig, global eindeutige Nummer, minimale Rückgabe
+  ---
+  duration_ms: 17.2396
+  type: 'test'
+  ...
+# Subtest: Webhook-Dedup: erste Zustellung true, Duplikat false
+ok 115 - Webhook-Dedup: erste Zustellung true, Duplikat false
+  ---
+  duration_ms: 10.0098
+  type: 'test'
+  ...
+# Subtest: Audit-Log ist append-only; Call-Events deduplizieren nach event_id
+ok 116 - Audit-Log ist append-only; Call-Events deduplizieren nach event_id
+  ---
+  duration_ms: 47.05
+  type: 'test'
+  ...
+# Subtest: Wissenssuche (deutsch, Volltext) bleibt im Mandanten
+ok 117 - Wissenssuche (deutsch, Volltext) bleibt im Mandanten
+  ---
+  duration_ms: 11.6443
+  type: 'test'
+  ...
+# Subtest: Mandantenlöschung kaskadiert, ohne B zu berühren
+ok 118 - Mandantenlöschung kaskadiert, ohne B zu berühren
+  ---
+  duration_ms: 102.537601
+  type: 'test'
+  ...
+# Subtest: Demo-Profil: startet mit abgeleiteten Schlüsseln, Sandbox-/Fake-Treibern und eigener Worker-Rolle
+ok 119 - Demo-Profil: startet mit abgeleiteten Schlüsseln, Sandbox-/Fake-Treibern und eigener Worker-Rolle
+  ---
+  duration_ms: 22.752099
+  type: 'test'
+  ...
+# Subtest: Demo-Profil verlangt NODE_ENV=production
+ok 120 - Demo-Profil verlangt NODE_ENV=production
+  ---
+  duration_ms: 3.7396
+  type: 'test'
+  ...
+# Subtest: Produktion bleibt streng: Sandbox/Fake/Mock ohne TELVO_ENV=demo verboten
+ok 121 - Produktion bleibt streng: Sandbox/Fake/Mock ohne TELVO_ENV=demo verboten
+  ---
+  duration_ms: 3.045
+  type: 'test'
+  ...
+# Subtest: Demo-Startschutz: echte Zugänge/Treiber verweigern den Start
+ok 122 - Demo-Startschutz: echte Zugänge/Treiber verweigern den Start
+  ---
+  duration_ms: 16.921099
+  type: 'test'
+  ...
+# Subtest: Demo-Startschutz: Fehlermeldung nennt Variablennamen, nie Werte
+ok 123 - Demo-Startschutz: Fehlermeldung nennt Variablennamen, nie Werte
+  ---
+  duration_ms: 1.4999
+  type: 'test'
+  ...
+# Subtest: Demo: Portal und API dürfen cross-site sein (Bearer), Produktion verlangt same-site
+ok 124 - Demo: Portal und API dürfen cross-site sein (Bearer), Produktion verlangt same-site
+  ---
+  duration_ms: 1.4299
+  type: 'test'
+  ...
+# Subtest: Bootstrap-Ableitung: deterministisch, getrennt, besteht die Geheimnisprüfung
+ok 125 - Bootstrap-Ableitung: deterministisch, getrennt, besteht die Geheimnisprüfung
+  ---
+  duration_ms: 1.4373
+  type: 'test'
+  ...
+# Subtest: Bootstrap: explizit gesetzte Variablen haben Vorrang; ohne Betreiber-URL
+ok 126 - Bootstrap: explizit gesetzte Variablen haben Vorrang; ohne Betreiber-URL
+  ---
+  duration_ms: 1.1026
+  type: 'test'
+  ...
+# Subtest: Demo: Registrierung ohne Mailversand – Konto sofort bestätigt, Bearer-Anmeldung cross-origin, /meta meldet demo
+ok 127 - Demo: Registrierung ohne Mailversand – Konto sofort bestätigt, Bearer-Anmeldung cross-origin, /meta meldet demo
+  ---
+  duration_ms: 3390.778416
+  type: 'test'
+  ...
+# Subtest: Nicht-Demo: Registrierung verlangt weiter die Bestätigung per Mail
+ok 128 - Nicht-Demo: Registrierung verlangt weiter die Bestätigung per Mail
+  ---
+  duration_ms: 668.176484
+  type: 'test'
+  ...
+# Subtest: DOCX: Umlaute, Absätze, Tabulator, Zeilenumbruch, Entities, Unicode-NFC
+ok 129 - DOCX: Umlaute, Absätze, Tabulator, Zeilenumbruch, Entities, Unicode-NFC
+  ---
+  duration_ms: 19.630599
+  type: 'test'
+  ...
+# Subtest: DOCX: gelöschter Text, Rückfallzweig und numerische Entities
+ok 130 - DOCX: gelöschter Text, Rückfallzweig und numerische Entities
+  ---
+  duration_ms: 4.212
+  type: 'test'
+  ...
+# Subtest: DOCX: DTD/Entity-Deklaration wird abgelehnt (kein XXE / Billion Laughs)
+ok 131 - DOCX: DTD/Entity-Deklaration wird abgelehnt (kein XXE / Billion Laughs)
+  ---
+  duration_ms: 2.7636
+  type: 'test'
+  ...
+# Subtest: DOCX: ZIP-Bombe, Pfad-Tricks, Verschlüsselung, Zip64, fehlendes document.xml, Duplikate
+ok 132 - DOCX: ZIP-Bombe, Pfad-Tricks, Verschlüsselung, Zip64, fehlendes document.xml, Duplikate
+  ---
+  duration_ms: 262.928893
+  type: 'test'
+  ...
+# Subtest: DOCX: abgeschnitten/korrupt → kontrollierter Fehler
+ok 133 - DOCX: abgeschnitten/korrupt → kontrollierter Fehler
+  ---
+  duration_ms: 1.9253
+  type: 'test'
+  ...
+# Subtest: PDF: einfache Seite, Umlaute (WinAnsi), mehrere Seiten, Flate, TJ
+ok 134 - PDF: einfache Seite, Umlaute (WinAnsi), mehrere Seiten, Flate, TJ
+  ---
+  duration_ms: 21.4239
+  type: 'test'
+  ...
+# Subtest: PDF: ToUnicode-CMap (Identity-H) wird ausgewertet
+ok 135 - PDF: ToUnicode-CMap (Identity-H) wird ausgewertet
+  ---
+  duration_ms: 3.3589
+  type: 'test'
+  ...
+# Subtest: PDF: verschlüsselt, Scan ohne Text, abgeschnitten, kein PDF
+ok 136 - PDF: verschlüsselt, Scan ohne Text, abgeschnitten, kein PDF
+  ---
+  duration_ms: 3.4829
+  type: 'test'
+  ...
+# Subtest: PDF: Seitenlimit und Textlimit
+ok 137 - PDF: Seitenlimit und Textlimit
+  ---
+  duration_ms: 54.683798
+  type: 'test'
+  ...
+# Subtest: PDF: Flate-Bombe wird begrenzt, nicht entpackt
+ok 138 - PDF: Flate-Bombe wird begrenzt, nicht entpackt
+  ---
+  duration_ms: 516.957987
+  type: 'test'
+  ...
+# Subtest: Textdateien: UTF-8, BOM, Windows-1252 eindeutig, Binär abgelehnt
+ok 139 - Textdateien: UTF-8, BOM, Windows-1252 eindeutig, Binär abgelehnt
+  ---
+  duration_ms: 2.7247
+  type: 'test'
+  ...
+# Subtest: Worker: Ergebnis, Zeitlimit und Fehler ohne Absturz
+ok 140 - Worker: Ergebnis, Zeitlimit und Fehler ohne Absturz
+  ---
+  duration_ms: 848.697879
+  type: 'test'
+  ...
+# Subtest: Chunking: Grenzen und Absatzgrenzen
+ok 141 - Chunking: Grenzen und Absatzgrenzen
+  ---
+  duration_ms: 2.4767
+  type: 'test'
+  ...
+# Subtest: Fuzz: 300 zufällig korrumpierte Varianten ohne Absturz oder Hänger
+ok 142 - Fuzz: 300 zufällig korrumpierte Varianten ohne Absturz oder Hänger
+  ---
+  duration_ms: 109.617197
+  type: 'test'
+  ...
+# Subtest: N12: Token-Links liegen nur verschlüsselt und befristet in der Outbox; Bereinigung löscht sie
+ok 143 - N12: Token-Links liegen nur verschlüsselt und befristet in der Outbox; Bereinigung löscht sie
+  ---
+  duration_ms: 1767.810902
+  type: 'test'
+  ...
+# Subtest: N11: Newsletter-Abmeldung – signierter Link, idempotent, dauerhaft, unterdrückt Werbe-Mails; Fälschungen scheitern
+ok 144 - N11: Newsletter-Abmeldung – signierter Link, idempotent, dauerhaft, unterdrückt Werbe-Mails; Fälschungen scheitern
+  ---
+  duration_ms: 182.096701
+  type: 'test'
+  ...
+# Subtest: N11: wartende Werbe-Mails werden bei Abmeldung unterdrückt
+ok 145 - N11: wartende Werbe-Mails werden bei Abmeldung unterdrückt
+  ---
+  duration_ms: 81.8448
+  type: 'test'
+  ...
+# Subtest: N1: Reset/Erneut-senden/Registrierung antworten unabhängig von der Kontoexistenz mit gleicher Mindestdauer
+ok 146 - N1: Reset/Erneut-senden/Registrierung antworten unabhängig von der Kontoexistenz mit gleicher Mindestdauer
+  ---
+  duration_ms: 1704.794202
+  type: 'test'
+  ...
+# Subtest: N3: scrypt-Parallelität und Warteschlange sind begrenzt; Überlast ist kein „falsches Passwort“
+ok 147 - N3: scrypt-Parallelität und Warteschlange sind begrenzt; Überlast ist kein „falsches Passwort“
+  ---
+  duration_ms: 787.457601
+  type: 'test'
+  ...
+# Subtest: H1: Produktion verlangt Portal und API auf derselben registrierbaren Domain mit HTTPS
+ok 148 - H1: Produktion verlangt Portal und API auf derselben registrierbaren Domain mit HTTPS
+  ---
+  duration_ms: 9.8367
+  type: 'test'
+  ...
+# Subtest: H6: Laufzeitrolle hat keine Löschrechte auf Mandanten/Verträge und nur Spaltenrechte auf unveränderliche Felder
+ok 149 - H6: Laufzeitrolle hat keine Löschrechte auf Mandanten/Verträge und nur Spaltenrechte auf unveränderliche Felder
+  ---
+  duration_ms: 1461.765803
+  type: 'test'
+  ...
+# Subtest: H7: Abo-Zustandsautomat – DB erzwingt Übergänge, Ereignisse idempotent und reihenfolgetolerant, Vertrags-/Zahlungsstatus konsistent
+ok 150 - H7: Abo-Zustandsautomat – DB erzwingt Übergänge, Ereignisse idempotent und reihenfolgetolerant, Vertrags-/Zahlungsstatus konsistent
+  ---
+  duration_ms: 1846.711402
+  type: 'test'
+  ...
+# Subtest: Aktivierung und Pause/Fortsetzen: Voraussetzungen, Betreiberschritt, dauerhafter Status, Voice-Brücke, unzulässige Übergänge
+ok 151 - Aktivierung und Pause/Fortsetzen: Voraussetzungen, Betreiberschritt, dauerhafter Status, Voice-Brücke, unzulässige Übergänge
+  ---
+  duration_ms: 2137.054104
+  type: 'test'
+  ...
+# Subtest: Rollenmatrix: owner/admin/editor/viewer/billing serverseitig, Einladungen, Mandantentrennung, API-Manipulation
+ok 152 - Rollenmatrix: owner/admin/editor/viewer/billing serverseitig, Einladungen, Mandantentrennung, API-Manipulation
+  ---
+  duration_ms: 7619.076233
+  type: 'test'
+  ...
+# Subtest: Löschkonzept: Antrag mit Passwort, 14 Tage Karenz, Löschung nur durch die Betreiberrolle, auch mit auch Mandanten mit veröffentlichten (unveränderlichen) Versionen
+ok 153 - Löschkonzept: Antrag mit Passwort, 14 Tage Karenz, Löschung nur durch die Betreiberrolle, auch mit auch Mandanten mit veröffentlichten (unveränderlichen) Versionen
+  ---
+  duration_ms: 2076.008023
+  type: 'test'
+  ...
+# Subtest: Teamrechte: Admin vergibt weder admin noch billing; Einladen nur mit bestätigter Adresse; fremde Einladung nicht überschreibbar; Namen ohne Zeilenumbrüche
+ok 154 - Teamrechte: Admin vergibt weder admin noch billing; Einladen nur mit bestätigter Adresse; fremde Einladung nicht überschreibbar; Namen ohne Zeilenumbrüche
+  ---
+  duration_ms: 1829.12422
+  type: 'test'
+  ...
+# Subtest: H7: Abo-Einfügen nur als „ausgewaehlt“; Zahlungsereignis ohne Anbieter wirkungslos; Ereignis-IDs gelten je Mandant
+ok 155 - H7: Abo-Einfügen nur als „ausgewaehlt“; Zahlungsereignis ohne Anbieter wirkungslos; Ereignis-IDs gelten je Mandant
+  ---
+  duration_ms: 1180.377613
+  type: 'test'
+  ...
+# Subtest: Betreibertrennung: Kunden-Rolle kann weder Vertrag bestätigen noch Assistent freischalten; Betreiberrolle hat keinen Tabellenzugriff
+ok 156 - Betreibertrennung: Kunden-Rolle kann weder Vertrag bestätigen noch Assistent freischalten; Betreiberrolle hat keinen Tabellenzugriff
+  ---
+  duration_ms: 2315.826463
+  type: 'test'
+  ...
+# Subtest: Bot-Schutz (Einheit): Honeypot, Zeitfenster, Signatur, Turnstile-Prüfung; Konfigurationsregeln
+ok 157 - Bot-Schutz (Einheit): Honeypot, Zeitfenster, Signatur, Turnstile-Prüfung; Konfigurationsregeln
+  ---
+  duration_ms: 9.5078
+  type: 'test'
+  ...
+# Subtest: Bot-Schutz (API): ohne/zu frühes Token 400, Honeypot erzeugt kein Konto aber gleiche Antwort, mit gültigem Token Erfolg
+ok 158 - Bot-Schutz (API): ohne/zu frühes Token 400, Honeypot erzeugt kein Konto aber gleiche Antwort, mit gültigem Token Erfolg
+  ---
+  duration_ms: 2813.083522
+  type: 'test'
+  ...
+# Subtest: Schlüsselrotation: alte Schlüssel entschlüsseln weiter, neue Verschlüsselung nutzt den aktuellen; alte Abmeldelinks gelten nach Secret-Rotation
+ok 159 - Schlüsselrotation: alte Schlüssel entschlüsseln weiter, neue Verschlüsselung nutzt den aktuellen; alte Abmeldelinks gelten nach Secret-Rotation
+  ---
+  duration_ms: 8.779299
+  type: 'test'
+  ...
+# Subtest: Nachschärfung: Assistent nur als Entwurf, Abo-Aktivierung ohne Zahlungsweg, Löschzeitpunkt nicht rückdatierbar (als telvo_app)
+ok 160 - Nachschärfung: Assistent nur als Entwurf, Abo-Aktivierung ohne Zahlungsweg, Löschzeitpunkt nicht rückdatierbar (als telvo_app)
+  ---
+  duration_ms: 431.499488
+  type: 'test'
+  ...
+# Subtest: Sicherheitssperre: echter OpenAI-Host ohne Freigabe wird nie angesprochen
+ok 161 - Sicherheitssperre: echter OpenAI-Host ohne Freigabe wird nie angesprochen
+  ---
+  duration_ms: 13.545699
+  type: 'test'
+  ...
+# Subtest: REST: accept/reject/hangup/refer/create gegen Fake, Bearer-Schlüssel, Fehlercodes
+ok 162 - REST: accept/reject/hangup/refer/create gegen Fake, Bearer-Schlüssel, Fehlercodes
+  ---
+  duration_ms: 255.258194
+  type: 'test'
+  ...
+# Subtest: Sideband: Header wird gesendet, Ereignisse, Nutzung kumulativ, session.closed bestätigt
+ok 163 - Sideband: Header wird gesendet, Ereignisse, Nutzung kumulativ, session.closed bestätigt
+  ---
+  duration_ms: 89.339798
+  type: 'test'
+  ...
+# Subtest: Reconnect: Verbindungsabbruch, Replay wird per event_id dedupliziert
+ok 164 - Reconnect: Verbindungsabbruch, Replay wird per event_id dedupliziert
+  ---
+  duration_ms: 189.945695
+  type: 'test'
+  ...
+# Subtest: Reconnect nach 503 beim Anhängen (Backoff), dann Erfolg
+ok 165 - Reconnect nach 503 beim Anhängen (Backoff), dann Erfolg
+  ---
+  duration_ms: 73.895798
+  type: 'test'
+  ...
+# Subtest: Aufgeben nach Obergrenze: Nutzung unbestätigt, onGiveUp wird gerufen
+ok 166 - Aufgeben nach Obergrenze: Nutzung unbestätigt, onGiveUp wird gerufen
+  ---
+  duration_ms: 65.897899
+  type: 'test'
+  ...
+# Subtest: Erstverbindung scheitert endgültig: start() wirft
+ok 167 - Erstverbindung scheitert endgültig: start() wirft
+  ---
+  duration_ms: 40.134199
+  type: 'test'
+  ...
+# Subtest: Delegation: Antwort nur für die aktuelle Anfrage, Fehler → neutrale Rückmeldung, nichts erfunden
+ok 168 - Delegation: Antwort nur für die aktuelle Anfrage, Fehler → neutrale Rückmeldung, nichts erfunden
+  ---
+  duration_ms: 247.573393
+  type: 'test'
+  ...
+# Subtest: Dauergrenze: hangup per REST, session.close gesendet, ohne session.closed → unbestätigt
+ok 169 - Dauergrenze: hangup per REST, session.close gesendet, ohne session.closed → unbestätigt
+  ---
+  duration_ms: 261.719194
+  type: 'test'
+  ...
+# Subtest: Webhook-Signatur: gültig, falsch, Zeitfenster, fehlende Header, mehrere Signaturen
+ok 170 - Webhook-Signatur: gültig, falsch, Zeitfenster, fehlende Header, mehrere Signaturen
+  ---
+  duration_ms: 6.2253
+  type: 'test'
+  ...
+# Subtest: Konfiguration: smtp nur mit Host, Absender und bestätigter Domain; Absender konfigurierbar
+ok 171 - Konfiguration: smtp nur mit Host, Absender und bestätigter Domain; Absender konfigurierbar
+  ---
+  duration_ms: 30.4232
+  type: 'test'
+  ...
+# Subtest: Nachrichtenaufbau: Kopfzeilen-Injektion wird abgelehnt, Umlaute im Betreff kodiert
+ok 172 - Nachrichtenaufbau: Kopfzeilen-Injektion wird abgelehnt, Umlaute im Betreff kodiert
+  ---
+  duration_ms: 4.542
+  type: 'test'
+  ...
+# Subtest: Treiber outbox: dispatch versendet nichts
+ok 173 - Treiber outbox: dispatch versendet nichts
+  ---
+  duration_ms: 216.8443
+  type: 'test'
+  ...
+# Subtest: SMTP: Zustellung mit eingesetztem Link, danach kein Geheimnis mehr; Werbung nur mit Einwilligung, Abmeldelink und Betreiberangaben
+ok 174 - SMTP: Zustellung mit eingesetztem Link, danach kein Geheimnis mehr; Werbung nur mit Einwilligung, Abmeldelink und Betreiberangaben
+  ---
+  duration_ms: 763.818402
+  type: 'test'
+  ...
+# Subtest: SMTP-Fehler: Wiederholungen mit Wartezeit, nach 5 Versuchen failed, Geheimnis gelöscht, kein Inhalt im Fehlertext
+ok 175 - SMTP-Fehler: Wiederholungen mit Wartezeit, nach 5 Versuchen failed, Geheimnis gelöscht, kein Inhalt im Fehlertext
+  ---
+  duration_ms: 367.0013
+  type: 'test'
+  ...
+# Subtest: Vorlagen: alle vollständig, ohne Platzhalterreste und ohne sensible Inhalte; Pflichtvorlagen vorhanden
+ok 176 - Vorlagen: alle vollständig, ohne Platzhalterreste und ohne sensible Inhalte; Pflichtvorlagen vorhanden
+  ---
+  duration_ms: 18.0499
+  type: 'test'
+  ...
+# Subtest: Layout: Fußzeile aus Betreiberdaten, ohne Daten nur „Telvo“ (Versand) bzw. sichtbare Platzhalter-Markierung (Vorschau); HTML maskiert und verlinkt nur http(s)
+ok 177 - Layout: Fußzeile aus Betreiberdaten, ohne Daten nur „Telvo“ (Versand) bzw. sichtbare Platzhalter-Markierung (Vorschau); HTML maskiert und verlinkt nur http(s)
+  ---
+  duration_ms: 1.6359
+  type: 'test'
+  ...
+# Subtest: Versandfenster: berlinHour berücksichtigt Sommer-/Winterzeit
+ok 178 - Versandfenster: berlinHour berücksichtigt Sommer-/Winterzeit
+  ---
+  duration_ms: 23.7524
+  type: 'test'
+  ...
+# Subtest: Links nur über die Portal-Basis-URL: fremde Adressen werden beim Einreihen abgelehnt
+ok 179 - Links nur über die Portal-Basis-URL: fremde Adressen werden beim Einreihen abgelehnt
+  ---
+  duration_ms: 2.5836
+  type: 'test'
+  ...
+# Subtest: Versand: multipart (Klartext + HTML), Fußzeile aus Betreiberdaten, Link eingesetzt und danach nicht mehr gespeichert; Platzhalter-Modus ist gekennzeichnet
+ok 180 - Versand: multipart (Klartext + HTML), Fußzeile aus Betreiberdaten, Link eingesetzt und danach nicht mehr gespeichert; Platzhalter-Modus ist gekennzeichnet
+  ---
+  duration_ms: 379.0434
+  type: 'test'
+  ...
+# Subtest: Idempotenz: dieselbe Ursache erzeugt höchstens eine Nachricht
+ok 181 - Idempotenz: dieselbe Ursache erzeugt höchstens eine Nachricht
+  ---
+  duration_ms: 95.8594
+  type: 'test'
+  ...
+# Subtest: Unterdrückungsliste und Rate-Limit je Empfänger: unterdrückte Adressen erhalten nichts; Überschreitung wird zurückgestellt (kein Versuchsverbrauch) und später zugestellt
+ok 182 - Unterdrückungsliste und Rate-Limit je Empfänger: unterdrückte Adressen erhalten nichts; Überschreitung wird zurückgestellt (kein Versuchsverbrauch) und später zugestellt
+  ---
+  duration_ms: 494.208801
+  type: 'test'
+  ...
+# Subtest: Werbe-Versandfenster: außerhalb zurückgestellt (nachts), innerhalb zugestellt; Transaktionsmails sind nie an das Fenster gebunden
+ok 183 - Werbe-Versandfenster: außerhalb zurückgestellt (nachts), innerhalb zugestellt; Transaktionsmails sind nie an das Fenster gebunden
+  ---
+  duration_ms: 238.9
+  type: 'test'
+  ...
+# Subtest: Dead-Letter: nach 5 Versuchen failed, Betreibersicht ohne Inhalt/Adresse, Wiederholung nach Behebung; abgelaufene Links lassen sich nicht wiederbeleben
+ok 184 - Dead-Letter: nach 5 Versuchen failed, Betreibersicht ohne Inhalt/Adresse, Wiederholung nach Behebung; abgelaufene Links lassen sich nicht wiederbeleben
+  ---
+  duration_ms: 497.816701
+  type: 'test'
+  ...
+# Subtest: Bounce-/Beschwerde-Webhook: Signatur und Zeitfenster, Replay, harter Bounce → bounced + Unterdrückung, weicher Bounce nur vermerkt, Beschwerde widerruft Werbeeinwilligung
+ok 185 - Bounce-/Beschwerde-Webhook: Signatur und Zeitfenster, Replay, harter Bounce → bounced + Unterdrückung, weicher Bounce nur vermerkt, Beschwerde widerruft Werbeeinwilligung
+  ---
+  duration_ms: 411.618101
+  type: 'test'
+  ...
+# Subtest: Webhook-Route: ohne Geheimnis 404, mit Geheimnis signiert 200; Betreiber-Integrationsübersicht nennt den Zustand
+ok 186 - Webhook-Route: ohne Geheimnis 404, mit Geheimnis signiert 200; Betreiber-Integrationsübersicht nennt den Zustand
+  ---
+  duration_ms: 350.7009
+  type: 'test'
+  ...
+# Subtest: Team-Mails: Rollenänderung, Entfernung und Löschantrag erzeugen Benachrichtigungen; Mailfehler blockieren die Änderung nicht
+ok 187 - Team-Mails: Rollenänderung, Entfernung und Löschantrag erzeugen Benachrichtigungen; Mailfehler blockieren die Änderung nicht
+  ---
+  duration_ms: 834.645002
+  type: 'test'
+  ...
+# Subtest: CLI mail-preview: Vorlagenliste, Text- und HTML-Vorschau ohne Datenbank; unbekannte Vorlage → Fehlercode
+ok 188 - CLI mail-preview: Vorlagenliste, Text- und HTML-Vorschau ohne Datenbank; unbekannte Vorlage → Fehlercode
+  ---
+  duration_ms: 7917.778512
+  type: 'test'
+  ...
+# Subtest: Schema-Version 4; v3-Modell wird unverändert übernommen, Standardwerte für neue Felder
+ok 189 - Schema-Version 4; v3-Modell wird unverändert übernommen, Standardwerte für neue Felder
+  ---
+  duration_ms: 17.7801
+  type: 'test'
+  ...
+# Subtest: Voice-Anweisung: ohne v4-Angaben unverändert (kein Zusatzblock); mit Angaben als Daten, Grundregeln bleiben bestehen
+ok 190 - Voice-Anweisung: ohne v4-Angaben unverändert (kein Zusatzblock); mit Angaben als Daten, Grundregeln bleiben bestehen
+  ---
+  duration_ms: 5.9009
+  type: 'test'
+  ...
+# Subtest: Voice-Anweisung: Einschleusungsversuche in Regeltexten bleiben Daten (JSON-quotiert, einzeilig, begrenzt)
+ok 191 - Voice-Anweisung: Einschleusungsversuche in Regeltexten bleiben Daten (JSON-quotiert, einzeilig, begrenzt)
+  ---
+  duration_ms: 1.3435
+  type: 'test'
+  ...
+# Subtest: Vorschau und Wissensbasis enthalten v4-Felder als Text
+ok 192 - Vorschau und Wissensbasis enthalten v4-Felder als Text
+  ---
+  duration_ms: 2.1906
+  type: 'test'
+  ...
+# Subtest: API: v3-Entwurf/-Version bleibt ladbar, v4-Felder werden gespeichert, begrenzt, validiert; Veröffentlichung verlangt vollständige Regeln
+ok 193 - API: v3-Entwurf/-Version bleibt ladbar, v4-Felder werden gespeichert, begrenzt, validiert; Veröffentlichung verlangt vollständige Regeln
+  ---
+  duration_ms: 1650.518803
+  type: 'test'
+  ...
+# Subtest: Vollständiger Ablauf (Live-Testtreiber): Konto → Tarif → Dokumente → Einreichen → Test → Freigabe → Aktivierung durch den Betreiber-Worker
+ok 194 - Vollständiger Ablauf (Live-Testtreiber): Konto → Tarif → Dokumente → Einreichen → Test → Freigabe → Aktivierung durch den Betreiber-Worker
+  ---
+  duration_ms: 3684.132213
+  type: 'test'
+  ...
+# Subtest: Sandbox: Durchlauf endet nach Freigabe als „Testbetrieb abgeschlossen“ – nichts wird aktiviert oder als echt dargestellt
+ok 195 - Sandbox: Durchlauf endet nach Freigabe als „Testbetrieb abgeschlossen“ – nichts wird aktiviert oder als echt dargestellt
+  ---
+  duration_ms: 1351.481415
+  type: 'test'
+  ...
+# Subtest: Fehlende Telefonie (Treiber none): Auftrag wird „blocked“ mit verständlicher Meldung und läuft nach Behebung automatisch weiter
+ok 196 - Fehlende Telefonie (Treiber none): Auftrag wird „blocked“ mit verständlicher Meldung und läuft nach Behebung automatisch weiter
+  ---
+  duration_ms: 1344.532315
+  type: 'test'
+  ...
+# Subtest: Pool leer / Routing unbestätigt (sipgate): blocked mit eigener Meldung; Live-Betrieb in Produktion nur mit ausdrücklicher Freigabe
+ok 197 - Pool leer / Routing unbestätigt (sipgate): blocked mit eigener Meldung; Live-Betrieb in Produktion nur mit ausdrücklicher Freigabe
+  ---
+  duration_ms: 1228.152914
+  type: 'test'
+  ...
+# Subtest: Fehlerbehandlung: Retries mit Backoff, dauerhafter Fehlschlag, Wiederholung; Idempotenz bei parallelen Workern; Zeitüberschreitung
+ok 198 - Fehlerbehandlung: Retries mit Backoff, dauerhafter Fehlschlag, Wiederholung; Idempotenz bei parallelen Workern; Zeitüberschreitung
+  ---
+  duration_ms: 4332.98841
+  type: 'test'
+  ...
+# Subtest: Konfigurationsänderung während der Einrichtung bricht den Auftrag ab; Freigabe nur für die getestete Version
+ok 199 - Konfigurationsänderung während der Einrichtung bricht den Auftrag ab; Freigabe nur für die getestete Version
+  ---
+  duration_ms: 1681.444453
+  type: 'test'
+  ...
+# Subtest: Rollen und Mandantentrennung: Betrachter/Bearbeiter dürfen nicht freigeben; fremder Mandant sieht und ändert nichts
+ok 200 - Rollen und Mandantentrennung: Betrachter/Bearbeiter dürfen nicht freigeben; fremder Mandant sieht und ändert nichts
+  ---
+  duration_ms: 4251.916281
+  type: 'test'
+  ...
+# Subtest: Datenbank erzwingt den Zustandsautomaten und die Betreibertrennung (als telvo_app)
+ok 201 - Datenbank erzwingt den Zustandsautomaten und die Betreibertrennung (als telvo_app)
+  ---
+  duration_ms: 1639.540363
+  type: 'test'
+  ...
+# Subtest: Aktivierungs-Gate der Datenbank: jede fehlende Voraussetzung verhindert die Aktivierung einzeln
+ok 202 - Aktivierungs-Gate der Datenbank: jede fehlende Voraussetzung verhindert die Aktivierung einzeln
+  ---
+  duration_ms: 1349.280686
+  type: 'test'
+  ...
+# Subtest: Übergabe aus dem Website-Assistenten: anonym zwischengespeichert, einmalig einlösbar, Angaben landen im Entwurf des neuen Kontos
+ok 203 - Übergabe aus dem Website-Assistenten: anonym zwischengespeichert, einmalig einlösbar, Angaben landen im Entwurf des neuen Kontos
+  ---
+  duration_ms: 1920.36048
+  type: 'test'
+  ...
+# Subtest: Tarife: Jahreszahlung mit 15 % Rabatt (vorläufig), Preise unbestätigt, Nutzung gegen Kontingent
+ok 204 - Tarife: Jahreszahlung mit 15 % Rabatt (vorläufig), Preise unbestätigt, Nutzung gegen Kontingent
+  ---
+  duration_ms: 778.875591
+  type: 'test'
+  ...
+# Subtest: Mandantenlöschung nach Karenz entfernt Mandantendaten, Dokumente, Aufträge, Konten und Mails; Pool-Nummer wird frei
+ok 205 - Mandantenlöschung nach Karenz entfernt Mandantendaten, Dokumente, Aufträge, Konten und Mails; Pool-Nummer wird frei
+  ---
+  duration_ms: 1531.246684
+  type: 'test'
+  ...
+# Subtest: Angriff per SQL (Rolle telvo_app, eigener Mandant): Selbstfreigabe, Fälschen von Vertrag/Modus, fremde Aufträge, Pool – alles abgewiesen
+ok 206 - Angriff per SQL (Rolle telvo_app, eigener Mandant): Selbstfreigabe, Fälschen von Vertrag/Modus, fremde Aufträge, Pool – alles abgewiesen
+  ---
+  duration_ms: 2667.327451
+  type: 'test'
+  ...
+# Subtest: Live: Aktivierung verlangt Betreibernachweis des Vertrags; fehlender Vertrag lässt den Auftrag warten statt scheitern; Dokument-Limits halten bei Parallelität; Intervall fest
+ok 207 - Live: Aktivierung verlangt Betreibernachweis des Vertrags; fehlender Vertrag lässt den Auftrag warten statt scheitern; Dokument-Limits halten bei Parallelität; Intervall fest
+  ---
+  duration_ms: 4461.078825
+  type: 'test'
+  ...
+# Subtest: Dokumentenverarbeitung: Upload → Textauszug → Provisionierung → Wissensbasis → Löschen; Grenzen und Mandantentrennung
+ok 208 - Dokumentenverarbeitung: Upload → Textauszug → Provisionierung → Wissensbasis → Löschen; Grenzen und Mandantentrennung
+  ---
+  duration_ms: 4007.081489
+  type: 'test'
+  ...
+# Subtest: OpenAPI: gültige Struktur, Sicherheitsschemata, Rollen je Operation
+ok 209 - OpenAPI: gültige Struktur, Sicherheitsschemata, Rollen je Operation
+  ---
+  duration_ms: 10.566
+  type: 'test'
+  ...
+# Subtest: OpenAPI ↔ Router: jede Router-Route ist dokumentiert und umgekehrt
+ok 210 - OpenAPI ↔ Router: jede Router-Route ist dokumentiert und umgekehrt
+  ---
+  duration_ms: 11.9408
+  type: 'test'
+  ...
+# Subtest: OpenAPI: Beispiele und Schemas sind in sich gültig (Beispiel gegen eigenes Schema, $ref auflösbar)
+ok 211 - OpenAPI: Beispiele und Schemas sind in sich gültig (Beispiel gegen eigenes Schema, $ref auflösbar)
+  ---
+  duration_ms: 16.5912
+  type: 'test'
+  ...
+# Subtest: OpenAPI: jede dokumentierte Operation wird vom Router bedient (Probe mit angemeldetem Inhaber)
+ok 212 - OpenAPI: jede dokumentierte Operation wird vom Router bedient (Probe mit angemeldetem Inhaber)
+  ---
+  duration_ms: 3415.342138
+  type: 'test'
+  ...
+# Subtest: OpenAPI: echte Antworten entsprechen den Schemas (Kernendpunkte) und alle Fehlerantworten dem Error-Schema
+ok 213 - OpenAPI: echte Antworten entsprechen den Schemas (Kernendpunkte) und alle Fehlerantworten dem Error-Schema
+  ---
+  duration_ms: 3685.209644
+  type: 'test'
+  ...
+# Subtest: Webhook-Signatur: gültig, falsches Geheimnis, manipulierter Text, Replay (zu alt), Müll
+ok 214 - Webhook-Signatur: gültig, falsches Geheimnis, manipulierter Text, Replay (zu alt), Müll
+  ---
+  duration_ms: 11.008799
+  type: 'test'
+  ...
+# Subtest: Konfiguration: checkout verlangt Anbieter-Zugang; Produktion zusätzlich ausdrückliche Freigabe
+ok 215 - Konfiguration: checkout verlangt Anbieter-Zugang; Produktion zusätzlich ausdrückliche Freigabe
+  ---
+  duration_ms: 20.2624
+  type: 'test'
+  ...
+# Subtest: Checkout und Webhooks: Weiterleitungs-URL, Zahlungsstatus, Idempotenz, Rechnungen, Fehlerfälle
+ok 216 - Checkout und Webhooks: Weiterleitungs-URL, Zahlungsstatus, Idempotenz, Rechnungen, Fehlerfälle
+  ---
+  duration_ms: 1668.784675
+  type: 'test'
+  ...
+# Subtest: deutsche Schreibweisen ergeben dieselbe E.164-Nummer
+ok 217 - deutsche Schreibweisen ergeben dieselbe E.164-Nummer
+  ---
+  duration_ms: 18.804999
+  type: 'test'
+  ...
+# Subtest: Ablehnungen mit verständlichem Grund
+ok 218 - Ablehnungen mit verständlichem Grund
+  ---
+  duration_ms: 1.2411
+  type: 'test'
+  ...
+# Subtest: weitere Länder nur bei Freigabe
+ok 219 - weitere Länder nur bei Freigabe
+  ---
+  duration_ms: 0.5338
+  type: 'test'
+  ...
+# Subtest: Maskierung zeigt keine vollständige Nummer
+ok 220 - Maskierung zeigt keine vollständige Nummer
+  ---
+  duration_ms: 0.7834
+  type: 'test'
+  ...
+# Subtest: Geräte-Login: Tokens mit Präfix, nur Hash in der Datenbank, kein Cookie, Geräteangaben bereinigt
+ok 221 - Geräte-Login: Tokens mit Präfix, nur Hash in der Datenbank, kein Cookie, Geräteangaben bereinigt
+  ---
+  duration_ms: 1360.562886
+  type: 'test'
+  ...
+# Subtest: MFA-Pflicht beim Geräte-Login wie im Web; falsche Zugangsdaten → 401; Sperre wie Login
+ok 222 - MFA-Pflicht beim Geräte-Login wie im Web; falsche Zugangsdaten → 401; Sperre wie Login
+  ---
+  duration_ms: 4536.290452
+  type: 'test'
+  ...
+# Subtest: Refresh-Rotation: neues Paar, altes Zugriffs-Token ungültig, Reuse-Erkennung widerruft die Sitzung + Audit + Hinweis-Mail
+ok 223 - Refresh-Rotation: neues Paar, altes Zugriffs-Token ungültig, Reuse-Erkennung widerruft die Sitzung + Audit + Hinweis-Mail
+  ---
+  duration_ms: 1605.574341
+  type: 'test'
+  ...
+# Subtest: Logout, Geräteliste (ohne IP-Hash), Widerruf, „alle anderen“, IDOR auf fremde Geräte
+ok 224 - Logout, Geräteliste (ohne IP-Hash), Widerruf, „alle anderen“, IDOR auf fremde Geräte
+  ---
+  duration_ms: 2062.086919
+  type: 'test'
+  ...
+# Subtest: Passwortänderung und -Reset widerrufen Geräte-Sitzungen
+ok 225 - Passwortänderung und -Reset widerrufen Geräte-Sitzungen
+  ---
+  duration_ms: 1842.355127
+  type: 'test'
+  ...
+# Subtest: Bearer == Cookie: gleiche Routen, gleiche Rechte; CSRF nur für Cookie
+ok 226 - Bearer == Cookie: gleiche Routen, gleiche Rechte; CSRF nur für Cookie
+  ---
+  duration_ms: 2226.842913
+  type: 'test'
+  ...
+# Subtest: Versionierung: X-Telvo-API-Version, X-Request-Id (übernommen/erzeugt), Fehlerformat mit requestId, /meta, Mindest-Client-Version, Deprecation
+ok 227 - Versionierung: X-Telvo-API-Version, X-Request-Id (übernommen/erzeugt), Fehlerformat mit requestId, /meta, Mindest-Client-Version, Deprecation
+  ---
+  duration_ms: 235.78149
+  type: 'test'
+  ...
+# Subtest: Fehlerformat über alle dokumentierten Routen: ohne Anmeldung (401) bzw. öffentliche Routen mit leerem Body (4xx im Einheitsformat)
+ok 228 - Fehlerformat über alle dokumentierten Routen: ohne Anmeldung (401) bzw. öffentliche Routen mit leerem Body (4xx im Einheitsformat)
+  ---
+  duration_ms: 1403.583285
+  type: 'test'
+  ...
+# Subtest: Fehlerformat: angemeldet mit eingeschränkter Rolle, fremde IDs, leere/kaputte Bodies – nie 5xx, immer Einheitsformat
+ok 229 - Fehlerformat: angemeldet mit eingeschränkter Rolle, fremde IDs, leere/kaputte Bodies – nie 5xx, immer Einheitsformat
+  ---
+  duration_ms: 5164.732637
+  type: 'test'
+  ...
+# Subtest: HTTP-Semantik: 429 mit Retry-After und Einheitsformat, 503 (Zahlungs-Webhook-Treiber nicht konfiguriert → 404), Request-ID in Logs
+ok 230 - HTTP-Semantik: 429 mit Retry-After und Einheitsformat, 503 (Zahlungs-Webhook-Treiber nicht konfiguriert → 404), Request-ID in Logs
+  ---
+  duration_ms: 2063.129019
+  type: 'test'
+  ...
+# Subtest: ETag/If-Match/If-None-Match: Entwurf (Revision), 304, 412 mit aktuellem Stand, 428, parallele Änderung → genau ein Gewinner
+ok 231 - ETag/If-Match/If-None-Match: Entwurf (Revision), 304, 412 mit aktuellem Stand, 428, parallele Änderung → genau ein Gewinner
+  ---
+  duration_ms: 1736.886201
+  type: 'test'
+  ...
+# Subtest: Idempotency-Key: Wiederholung liefert die gespeicherte Antwort, anderer Inhalt → 422, ungültig → 400, Fehler werden nicht gespeichert, Nutzer getrennt
+ok 232 - Idempotency-Key: Wiederholung liefert die gespeicherte Antwort, anderer Inhalt → 422, ungültig → 400, Fehler werden nicht gespeichert, Nutzer getrennt
+  ---
+  duration_ms: 2310.413803
+  type: 'test'
+  ...
+# Subtest: Änderungsfeed: Client A (Cookie) ändert, Client B (Bearer) sieht es per Feed + GET; Reihenfolge, Cursor, hasMore, nur Metadaten
+ok 233 - Änderungsfeed: Client A (Cookie) ändert, Client B (Bearer) sieht es per Feed + GET; Reihenfolge, Cursor, hasMore, nur Metadaten
+  ---
+  duration_ms: 1562.833801
+  type: 'test'
+  ...
+# Subtest: Änderungsfeed: Rollenfilter, Mandantentrennung, Cursor zu alt → 410 (Vollsync), Aufbewahrung
+ok 234 - Änderungsfeed: Rollenfilter, Mandantentrennung, Cursor zu alt → 410 (Vollsync), Aufbewahrung
+  ---
+  duration_ms: 5479.868519
+  type: 'test'
+  ...
+# Subtest: Gleichzeitige Änderungen über zwei Clients: Cursor ohne Lücken in Commit-Reihenfolge, Konflikt statt verlorener Änderung
+ok 235 - Gleichzeitige Änderungen über zwei Clients: Cursor ohne Lücken in Commit-Reihenfolge, Konflikt statt verlorener Änderung
+  ---
+  duration_ms: 1036.017703
+  type: 'test'
+  ...
+# Subtest: Push-Registrierung: nur Geräte-Sitzungen, Token verschlüsselt, Mandanten-/Nutzertrennung, Löschung bei Logout/Widerruf/Passwortänderung
+ok 236 - Push-Registrierung: nur Geräte-Sitzungen, Token verschlüsselt, Mandanten-/Nutzertrennung, Löschung bei Logout/Widerruf/Passwortänderung
+  ---
+  duration_ms: 3129.964009
+  type: 'test'
+  ...
+# Subtest: Ereignisfeed: Einrichtungsstatus und Zahlungsproblem aus bestehenden Pfaden, Schnittstelle, Rollenfilter, Mandantentrennung
+ok 237 - Ereignisfeed: Einrichtungsstatus und Zahlungsproblem aus bestehenden Pfaden, Schnittstelle, Rollenfilter, Mandantentrennung
+  ---
+  duration_ms: 10835.015429
+  type: 'test'
+  ...
+# Subtest: H1: Vertragsnachweis (operator_verified_at) und Zahlungsfelder lassen sich nicht per INSERT/UPDATE durch die Kunden-Rolle setzen
+ok 238 - H1: Vertragsnachweis (operator_verified_at) und Zahlungsfelder lassen sich nicht per INSERT/UPDATE durch die Kunden-Rolle setzen
+  ---
+  duration_ms: 1520.728601
+  type: 'test'
+  ...
+# Subtest: H2: Normalisierung und Textextraktion sind linear (5 MB Leerzeichen/Tabs/Zeilenumbrüche: Sekundenbruchteile statt Minuten)
+ok 239 - H2: Normalisierung und Textextraktion sind linear (5 MB Leerzeichen/Tabs/Zeilenumbrüche: Sekundenbruchteile statt Minuten)
+  ---
+  duration_ms: 2850.464904
+  type: 'test'
+  ...
+# Subtest: M1: sig_verified/sig_mac sind nicht von der Kunden-Rolle setzbar; Betreibernachweis nur bei passendem HMAC des Ereignisses
+ok 240 - M1: sig_verified/sig_mac sind nicht von der Kunden-Rolle setzbar; Betreibernachweis nur bei passendem HMAC des Ereignisses
+  ---
+  duration_ms: 920.441803
+  type: 'test'
+  ...
+# Subtest: M3: Auslese-Warteschlange – je Mandant 1 laufend + 2 wartend, globale Obergrenze; Rest wird sofort abgewiesen
+ok 241 - M3: Auslese-Warteschlange – je Mandant 1 laufend + 2 wartend, globale Obergrenze; Rest wird sofort abgewiesen
+  ---
+  duration_ms: 4958.862618
+  type: 'test'
+  ...
+# Subtest: M4: Upgrade mitten im Zeitraum gilt erst ab der Verlängerung (kein Mehrwert ohne Zahlung); N7: Zahlungsabweichung hebt nur der Betreiber auf
+ok 242 - M4: Upgrade mitten im Zeitraum gilt erst ab der Verlängerung (kein Mehrwert ohne Zahlung); N7: Zahlungsabweichung hebt nur der Betreiber auf
+  ---
+  duration_ms: 1757.156906
+  type: 'test'
+  ...
+# Subtest: M5: veröffentlichte Versionen lassen sich nicht per Sitzungsvariable app.erasing löschen; die Mandantenlöschung funktioniert weiter
+ok 243 - M5: veröffentlichte Versionen lassen sich nicht per Sitzungsvariable app.erasing löschen; die Mandantenlöschung funktioniert weiter
+  ---
+  duration_ms: 1096.660302
+  type: 'test'
+  ...
+# Subtest: M6: Provisioner-Mail nur über feste Vorlagen (kein freier Text); Modus/Telefonie-Angaben des Auftrags nur im Bereitstellungsschritt
+ok 244 - M6: Provisioner-Mail nur über feste Vorlagen (kein freier Text); Modus/Telefonie-Angaben des Auftrags nur im Bereitstellungsschritt
+  ---
+  duration_ms: 837.798501
+  type: 'test'
+  ...
+# Subtest: M7: Mail-Namen aus Nutzereingaben enthalten keine URLs/Adressen/Markup; Betreffzeilen ohne Fremdtext
+ok 245 - M7: Mail-Namen aus Nutzereingaben enthalten keine URLs/Adressen/Markup; Betreffzeilen ohne Fremdtext
+  ---
+  duration_ms: 678.826101
+  type: 'test'
+  ...
+# Subtest: N1: Audit-Filter from/to nur im Jahr 2000–2100 (sonst 422)
+ok 246 - N1: Audit-Filter from/to nur im Jahr 2000–2100 (sonst 422)
+  ---
+  duration_ms: 594.285401
+  type: 'test'
+  ...
+# Subtest: N2: NODE_ENV nur production/development/test – „Production“, „prod“ u. Ä. brechen den Start ab
+ok 247 - N2: NODE_ENV nur production/development/test – „Production“, „prod“ u. Ä. brechen den Start ab
+  ---
+  duration_ms: 5.17
+  type: 'test'
+  ...
+# Subtest: N3: Produktions-Geheimnisse – Tastaturmuster, Webhook-Geheimnisse, DB-URL-Überschreibungen, Telefonie-Sandbox nur mit Ausnahme
+ok 248 - N3: Produktions-Geheimnisse – Tastaturmuster, Webhook-Geheimnisse, DB-URL-Überschreibungen, Telefonie-Sandbox nur mit Ausnahme
+  ---
+  duration_ms: 7.5556
+  type: 'test'
+  ...
+# Subtest: N4: Übergabe – Kontingent je Bot-Schutz-Token (unabhängig von der IP); kurze XFF-Kette ist kein frei wählbarer Eimer; Datenbank begrenzt Teilnetz-Kontingent
+ok 249 - N4: Übergabe – Kontingent je Bot-Schutz-Token (unabhängig von der IP); kurze XFF-Kette ist kein frei wählbarer Eimer; Datenbank begrenzt Teilnetz-Kontingent
+  ---
+  duration_ms: 1950.132903
+  type: 'test'
+  ...
+# Subtest: N5: Audit-Einträge der Kunden-Rolle nur mit eigenem Akteur-Präfix; keine manuellen Sperrlisten-Einträge; Telefonie-Ereignisse begrenzt
+ok 250 - N5: Audit-Einträge der Kunden-Rolle nur mit eigenem Akteur-Präfix; keine manuellen Sperrlisten-Einträge; Telefonie-Ereignisse begrenzt
+  ---
+  duration_ms: 824.854602
+  type: 'test'
+  ...
+# Subtest: N6: Audit-Ausfall ist nicht still – in der Transaktion rollt die Aktion zurück, sonst wird gezählt und laut geloggt
+ok 251 - N6: Audit-Ausfall ist nicht still – in der Transaktion rollt die Aktion zurück, sonst wird gezählt und laut geloggt
+  ---
+  duration_ms: 829.522301
+  type: 'test'
+  ...
+# Subtest: N8: HMAC-Pseudonym (geheimes Salz), Akteur-Pseudonymisierung im Audit nach Löschung, Telefonie-Ereignisse mit Aufbewahrungsfrist
+ok 252 - N8: HMAC-Pseudonym (geheimes Salz), Akteur-Pseudonymisierung im Audit nach Löschung, Telefonie-Ereignisse mit Aufbewahrungsfrist
+  ---
+  duration_ms: 905.181701
+  type: 'test'
+  ...
+# Subtest: Worker-Rolle telvo_provisioner: kein Superuser/BYPASSRLS; Kunden-Rolle kann claim_* nicht mehr ausführen
+ok 253 - Worker-Rolle telvo_provisioner: kein Superuser/BYPASSRLS; Kunden-Rolle kann claim_* nicht mehr ausführen
+  ---
+  duration_ms: 109.9645
+  type: 'test'
+  ...
+# Subtest: Voll-Ablauf vollständig als telvo_provisioner (Worker) – Kunden-Rolle claimt nie; Aktivierung nur durch den Betreiber
+ok 254 - Voll-Ablauf vollständig als telvo_provisioner (Worker) – Kunden-Rolle claimt nie; Aktivierung nur durch den Betreiber
+  ---
+  duration_ms: 3488.084807
+  type: 'test'
+  ...
+# Subtest: Ohne Worker-Rolle (Einzelprozess) scheitert der Worker in der Isolation kontrolliert; mit Ausnahme-Grant läuft er (nur Entwicklung)
+ok 255 - Ohne Worker-Rolle (Einzelprozess) scheitert der Worker in der Isolation kontrolliert; mit Ausnahme-Grant läuft er (nur Entwicklung)
+  ---
+  duration_ms: 931.462403
+  type: 'test'
+  ...
+# Subtest: Provisioner kann nicht freigeben, aktivieren, Verträge ändern, Konten/Audit lesen oder fremde Mandanten sehen
+ok 256 - Provisioner kann nicht freigeben, aktivieren, Verträge ändern, Konten/Audit lesen oder fremde Mandanten sehen
+  ---
+  duration_ms: 2514.992809
+  type: 'test'
+  ...
+# Subtest: N6: Dokument löschen entfernt Abschnitte (Trigger); verwaiste Abschnitte räumt die Bereinigung auf; Worker sperrt Dokumente
+ok 257 - N6: Dokument löschen entfernt Abschnitte (Trigger); verwaiste Abschnitte räumt die Bereinigung auf; Worker sperrt Dokumente
+  ---
+  duration_ms: 717.556303
+  type: 'test'
+  ...
+# Subtest: Teilnetz-Schlüssel: IPv4 /24, IPv6 /48, keine Klartext-IP
+ok 258 - Teilnetz-Schlüssel: IPv4 /24, IPv6 /48, keine Klartext-IP
+  ---
+  duration_ms: 3.4821
+  type: 'test'
+  ...
+# Subtest: Übergabe: Kontingent je Teilnetz in der Datenbank (20), andere Teilnetze unberührt; Bereinigung per Worker
+ok 259 - Übergabe: Kontingent je Teilnetz in der Datenbank (20), andere Teilnetze unberührt; Bereinigung per Worker
+  ---
+  duration_ms: 366.617301
+  type: 'test'
+  ...
+# Subtest: Notbremse: Gesamtobergrenze 5000 verdrängt die ältesten Einträge des größten Teilnetzes (statt andere abzulehnen) und erzeugt einen Betreiberhinweis
+ok 260 - Notbremse: Gesamtobergrenze 5000 verdrängt die ältesten Einträge des größten Teilnetzes (statt andere abzulehnen) und erzeugt einen Betreiberhinweis
+  ---
+  duration_ms: 252.455101
+  type: 'test'
+  ...
+# Subtest: API: Übergabe liefert 429 bei erschöpftem Teilnetz-Kontingent; IP wird nie gespeichert
+ok 261 - API: Übergabe liefert 429 bei erschöpftem Teilnetz-Kontingent; IP wird nie gespeichert
+  ---
+  duration_ms: 310.884901
+  type: 'test'
+  ...
+# Subtest: Bot-Token-Zähler prozessübergreifend: zwei Botcheck-Instanzen, eine Datenbank
+ok 262 - Bot-Token-Zähler prozessübergreifend: zwei Botcheck-Instanzen, eine Datenbank
+  ---
+  duration_ms: 95.4036
+  type: 'test'
+  ...
+# Subtest: Bot-Zähler fail closed: Datenbank nicht erreichbar → Produktion lehnt ab; lokal zählt im Prozess weiter
+ok 263 - Bot-Zähler fail closed: Datenbank nicht erreichbar → Produktion lehnt ab; lokal zählt im Prozess weiter
+  ---
+  duration_ms: 2310.774407
+  type: 'test'
+  ...
+# Subtest: Aufbewahrung: alle Standardfristen sind als PLATZHALTER gekennzeichnet; Betreiberfunktionen nur für telvo_operator
+ok 264 - Aufbewahrung: alle Standardfristen sind als PLATZHALTER gekennzeichnet; Betreiberfunktionen nur für telvo_operator
+  ---
+  duration_ms: 31.7316
+  type: 'test'
+  ...
+# Subtest: operator_purge_expired: Fristen-Logik mit simulierter Zeit; aktuelle Daten bleiben; Nachweis im Betreiberprotokoll (nur Zahlen)
+ok 265 - operator_purge_expired: Fristen-Logik mit simulierter Zeit; aktuelle Daten bleiben; Nachweis im Betreiberprotokoll (nur Zahlen)
+  ---
+  duration_ms: 790.060302
+  type: 'test'
+  ...
+# Subtest: Mandantenlöschung: Rechnungen pseudonymisiert getrennt archiviert (konfigurierbar), Einwilligung widerrufen, Archiv läuft per Frist ab
+ok 266 - Mandantenlöschung: Rechnungen pseudonymisiert getrennt archiviert (konfigurierbar), Einwilligung widerrufen, Archiv läuft per Frist ab
+  ---
+  duration_ms: 1804.893502
+  type: 'test'
+  ...
+# Subtest: CLI scripts/operator.mjs: retention, retention-set, purge, alerts (Betreiberverbindung)
+ok 267 - CLI scripts/operator.mjs: retention, retention-set, purge, alerts (Betreiberverbindung)
+  ---
+  duration_ms: 12548.378138
+  type: 'test'
+  ...
+# Subtest: Worker-Aufruf der Aufbewahrung (maintenanceTick) – höchstens alle 6 Stunden, nur mit Betreiberverbindung
+ok 268 - Worker-Aufruf der Aufbewahrung (maintenanceTick) – höchstens alle 6 Stunden, nur mit Betreiberverbindung
+  ---
+  duration_ms: 221.006007
+  type: 'test'
+  ...
+# Subtest: Audit: unveränderlich (Rechte + Trigger), paginiert, filterbar, CSV-Export mit Injektionsschutz, nur owner/admin
+ok 269 - Audit: unveränderlich (Rechte + Trigger), paginiert, filterbar, CSV-Export mit Injektionsschutz, nur owner/admin
+  ---
+  duration_ms: 1265.22277
+  type: 'test'
+  ...
+# Subtest: Audit-Lücken: Anmeldefehler/MFA-Fehler/Sperre werden protokolliert; Betreiber-Wiederholung erscheint im Mandanten-Audit
+ok 270 - Audit-Lücken: Anmeldefehler/MFA-Fehler/Sperre werden protokolliert; Betreiber-Wiederholung erscheint im Mandanten-Audit
+  ---
+  duration_ms: 3116.737276
+  type: 'test'
+  ...
+# Subtest: Konfiguration: Produktion verweigert schwache/fehlende/wiederverwendete Geheimnisse – Meldungen enthalten nie den Wert
+ok 271 - Konfiguration: Produktion verweigert schwache/fehlende/wiederverwendete Geheimnisse – Meldungen enthalten nie den Wert
+  ---
+  duration_ms: 9.045
+  type: 'test'
+  ...
+# Subtest: Produktion verlangt eigene Worker-Rolle oder ausdrückliche Ausnahme; Integrationsübersicht zeigt den Zustand
+ok 272 - Produktion verlangt eigene Worker-Rolle oder ausdrückliche Ausnahme; Integrationsübersicht zeigt den Zustand
+  ---
+  duration_ms: 8.861201
+  type: 'test'
+  ...
+# Subtest: N8: Dev-Endpunkte nur mit TELVO_ENV local/test, nie in Produktion, nur an localhost gebunden (sonst Startabbruch)
+ok 273 - N8: Dev-Endpunkte nur mit TELVO_ENV local/test, nie in Produktion, nur an localhost gebunden (sonst Startabbruch)
+  ---
+  duration_ms: 674.104138
+  type: 'test'
+  ...
+# Subtest: Geheimnis-Scan: Logs und Antworten enthalten keine Geheimnisse, Hashes, Tokens oder Verbindungsdaten
+ok 274 - Geheimnis-Scan: Logs und Antworten enthalten keine Geheimnisse, Hashes, Tokens oder Verbindungsdaten
+  ---
+  duration_ms: 1680.416394
+  type: 'test'
+  ...
+# Subtest: Sicherheits-Header, CORS und CSRF: Fremd-Origin ohne CORS-Freigabe und mit 403 bei Cookie-Schreibzugriffen
+ok 275 - Sicherheits-Header, CORS und CSRF: Fremd-Origin ohne CORS-Freigabe und mit 403 bei Cookie-Schreibzugriffen
+  ---
+  duration_ms: 704.86154
+  type: 'test'
+  ...
+# Subtest: Rate-Limits neuer/geänderter Endpunkte: /audit (60/min je Nutzer) und /onboarding/handover
+ok 276 - Rate-Limits neuer/geänderter Endpunkte: /audit (60/min je Nutzer) und /onboarding/handover
+  ---
+  duration_ms: 1714.98574
+  type: 'test'
+  ...
+# Subtest: Rollenmatrix: jede Route × jede Rolle – erlaubt (nie 403 „rolle“) bzw. verboten (403 „rolle“), tabellengetrieben
+ok 277 - Rollenmatrix: jede Route × jede Rolle – erlaubt (nie 403 „rolle“) bzw. verboten (403 „rolle“), tabellengetrieben
+  ---
+  duration_ms: 7154.99963
+  type: 'test'
+  ...
+# Subtest: H1: fehlgeschlagene Anbieteraufträge zählen weiter fürs Tageskontingent; Validierung/Ablehnung vor dem Auftrag nicht
+ok 278 - H1: fehlgeschlagene Anbieteraufträge zählen weiter fürs Tageskontingent; Validierung/Ablehnung vor dem Auftrag nicht
+  ---
+  duration_ms: 2923.813686
+  type: 'test'
+  ...
+# Subtest: H1: tokenbasierte Tagesobergrenze (Portal je Mandant, öffentlich gesamt) – 429 mit eigenem Bereich, Betreiberwarnung
+ok 279 - H1: tokenbasierte Tagesobergrenze (Portal je Mandant, öffentlich gesamt) – 429 mit eigenem Bereich, Betreiberwarnung
+  ---
+  duration_ms: 1956.448458
+  type: 'test'
+  ...
+# Subtest: N7: Verweigerungen (quota/rate_limited) werden je Stunde aggregiert statt je Anfrage; Auswertung zählt die Treffer
+ok 280 - N7: Verweigerungen (quota/rate_limited) werden je Stunde aggregiert statt je Anfrage; Auswertung zählt die Treffer
+  ---
+  duration_ms: 1035.534857
+  type: 'test'
+  ...
+# Subtest: M1: Canary und „INTERNE-RICHTLINIE“ verlassen den Server auch im Streaming nicht
+ok 281 - M1: Canary und „INTERNE-RICHTLINIE“ verlassen den Server auch im Streaming nicht
+  ---
+  duration_ms: 218.594912
+  type: 'test'
+  ...
+# Subtest: H2: Sprachsitzung mit Timeout/Fehler zählt fürs Kontingent; ein Fehler VOR dem Client-Secret (kein Auftrag) nicht; Ausgabegrenze und getrennter Voice-Canary
+ok 282 - H2: Sprachsitzung mit Timeout/Fehler zählt fürs Kontingent; ein Fehler VOR dem Client-Secret (kein Auftrag) nicht; Ausgabegrenze und getrennter Voice-Canary
+  ---
+  duration_ms: 206.711112
+  type: 'test'
+  ...
+# Subtest: N6: Zielhost-Sperre – nur echter Host mit Freigabe, Loopback oder Allowlist über HTTPS; Trailing-Dot; redirect:error; Produktion nur api.openai.com
+ok 283 - N6: Zielhost-Sperre – nur echter Host mit Freigabe, Loopback oder Allowlist über HTTPS; Trailing-Dot; redirect:error; Produktion nur api.openai.com
+  ---
+  duration_ms: 71.988604
+  type: 'test'
+  ...
+# Subtest: NIEDRIG-3: bei Strom-Fehlern wird der Reader abgebrochen (Verbindung freigegeben)
+ok 284 - NIEDRIG-3: bei Strom-Fehlern wird der Reader abgebrochen (Verbindung freigegeben)
+  ---
+  duration_ms: 7.3603
+  type: 'test'
+  ...
+# Subtest: NIEDRIG-1: Logger entfernt Inhalts-/Geheimnisfelder rekursiv und ohne Rücksicht auf Groß-/Kleinschreibung
+ok 285 - NIEDRIG-1: Logger entfernt Inhalts-/Geheimnisfelder rekursiv und ohne Rücksicht auf Groß-/Kleinschreibung
+  ---
+  duration_ms: 2.9398
+  type: 'test'
+  ...
+# Subtest: Build: data-*-url nur https:// bzw. localhost; javascript:/http:// zu fremden Hosts brechen den Produktions-Build ab
+ok 286 - Build: data-*-url nur https:// bzw. localhost; javascript:/http:// zu fremden Hosts brechen den Produktions-Build ab
+  ---
+  duration_ms: 2759.580756
+  type: 'test'
+  ...
+# Subtest: M2: Refresh-Toleranzfenster – wiederholte/parallele Vorlage des gerade rotierten Tokens widerruft nicht; danach Wiederverwendung = Widerruf
+ok 287 - M2: Refresh-Toleranzfenster – wiederholte/parallele Vorlage des gerade rotierten Tokens widerruft nicht; danach Wiederverwendung = Widerruf
+  ---
+  duration_ms: 1039.004258
+  type: 'test'
+  ...
+# Subtest: M3: Cursor wird erst beim Commit vergeben – keine Blockade anderer Schreiber, kein Deadlock bei gegenläufiger Sperrreihenfolge, lückenlos
+ok 288 - M3: Cursor wird erst beim Commit vergeben – keine Blockade anderer Schreiber, kein Deadlock bei gegenläufiger Sperrreihenfolge, lückenlos
+  ---
+  duration_ms: 922.207952
+  type: 'test'
+  ...
+# Subtest: M4: das Aufräumen läuft höchstens einmal je Minute und Mandant, nicht bei jedem Feed-Abruf
+ok 289 - M4: das Aufräumen läuft höchstens einmal je Minute und Mandant, nicht bei jedem Feed-Abruf
+  ---
+  duration_ms: 789.686645
+  type: 'test'
+  ...
+# Subtest: M5: Übernahme ist atomar – paralleles Übernehmen desselben/verschiedener Vorschläge ohne Entwurf: genau ein Gewinner, Entwurf einmal geschrieben
+ok 290 - M5: Übernahme ist atomar – paralleles Übernehmen desselben/verschiedener Vorschläge ohne Entwurf: genau ein Gewinner, Entwurf einmal geschrieben
+  ---
+  duration_ms: 2570.223567
+  type: 'test'
+  ...
+# Subtest: M6: kritische Felder (Eskalationsziel/Weiterleitung) übernehmen nur Inhaber/Administrator; Editor erhält 403 und der Entwurf bleibt unberührt
+ok 291 - M6: kritische Felder (Eskalationsziel/Weiterleitung) übernehmen nur Inhaber/Administrator; Editor erhält 403 und der Entwurf bleibt unberührt
+  ---
+  duration_ms: 1675.599509
+  type: 'test'
+  ...
+# Subtest: N1: Übernahme eines abgebrochenen Idempotency-Schlüssels setzt created_at neu (sonst gilt er sofort wieder als „abgebrochen“)
+ok 292 - N1: Übernahme eines abgebrochenen Idempotency-Schlüssels setzt created_at neu (sonst gilt er sofort wieder als „abgebrochen“)
+  ---
+  duration_ms: 724.107804
+  type: 'test'
+  ...
+# Subtest: N2: client=app im Login ist als veraltet gekennzeichnet (Deprecation-Header); das Portal sendet es nicht
+ok 293 - N2: client=app im Login ist als veraltet gekennzeichnet (Deprecation-Header); das Portal sendet es nicht
+  ---
+  duration_ms: 923.860905
+  type: 'test'
+  ...
+# Subtest: N4: spaltenweise Rechte (assist_usage/assist_proposals) und platform_housekeeping() nicht für die Anwendungsrolle
+ok 294 - N4: spaltenweise Rechte (assist_usage/assist_proposals) und platform_housekeeping() nicht für die Anwendungsrolle
+  ---
+  duration_ms: 36.932601
+  type: 'test'
+  ...
+# Subtest: NIEDRIG-5: MFA-Deaktivierung beendet alle anderen Sitzungen (gestohlene Sitzung verliert Gültigkeit)
+ok 295 - NIEDRIG-5: MFA-Deaktivierung beendet alle anderen Sitzungen (gestohlene Sitzung verliert Gültigkeit)
+  ---
+  duration_ms: 1133.946906
+  type: 'test'
+  ...
+# Subtest: NIEDRIG-6: Sicherheitsaussage der Wissensbasis ist allgemein gehalten (keine absoluten Garantien)
+ok 296 - NIEDRIG-6: Sicherheitsaussage der Wissensbasis ist allgemein gehalten (keine absoluten Garantien)
+  ---
+  duration_ms: 51.6178
+  type: 'test'
+  ...
+# Subtest: Erfolgsfall: 202, Status wartend, Simulation gekennzeichnet, nie „verbunden“
+ok 297 - Erfolgsfall: 202, Status wartend, Simulation gekennzeichnet, nie „verbunden“
+  ---
+  duration_ms: 231.730407
+  type: 'test'
+  ...
+# Subtest: Validierung: Nummer, Einwilligung, Szenario, Schlüssel, Inhaltstyp, Größe
+ok 298 - Validierung: Nummer, Einwilligung, Szenario, Schlüssel, Inhaltstyp, Größe
+  ---
+  duration_ms: 119.166903
+  type: 'test'
+  ...
+# Subtest: Idempotenz: gleicher Schlüssel löst genau einen Anruf aus
+ok 299 - Idempotenz: gleicher Schlüssel löst genau einen Anruf aus
+  ---
+  duration_ms: 30.635201
+  type: 'test'
+  ...
+# Subtest: Rufnummer: Cooldown und Tageslimit, ohne Klartext-Speicherung
+ok 300 - Rufnummer: Cooldown und Tageslimit, ohne Klartext-Speicherung
+  ---
+  duration_ms: 19.745901
+  type: 'test'
+  ...
+# Subtest: IP-Limit begrenzt automatisierte Anfragen
+ok 301 - IP-Limit begrenzt automatisierte Anfragen
+  ---
+  duration_ms: 46.774401
+  type: 'test'
+  ...
+# Subtest: Tagesbudget und gleichzeitige Anrufe
+ok 302 - Tagesbudget und gleichzeitige Anrufe
+  ---
+  duration_ms: 49.977102
+  type: 'test'
+  ...
+# Subtest: Honeypot: Antwort wirkt normal, löst aber nichts aus
+ok 303 - Honeypot: Antwort wirkt normal, löst aber nichts aus
+  ---
+  duration_ms: 16.3431
+  type: 'test'
+  ...
+# Subtest: Herkunft: fremde Origin wird abgelehnt, CORS nur für erlaubte
+ok 304 - Herkunft: fremde Origin wird abgelehnt, CORS nur für erlaubte
+  ---
+  duration_ms: 24.835201
+  type: 'test'
+  ...
+# Subtest: Anbieterfehler: fehlgeschlagen, keine Details nach außen
+ok 305 - Anbieterfehler: fehlgeschlagen, keine Details nach außen
+  ---
+  duration_ms: 20.817801
+  type: 'test'
+  ...
+# Subtest: Webhook: Signatur, Replay, Idempotenz, Statusfolge
+ok 306 - Webhook: Signatur, Replay, Idempotenz, Statusfolge
+  ---
+  duration_ms: 110.723803
+  type: 'test'
+  ...
+# Subtest: Webhook-Prüfung im Detail
+ok 307 - Webhook-Prüfung im Detail
+  ---
+  duration_ms: 2.0034
+  type: 'test'
+  ...
+# Subtest: Statusautomat: nur erlaubte Übergänge
+ok 308 - Statusautomat: nur erlaubte Übergänge
+  ---
+  duration_ms: 0.834
+  type: 'test'
+  ...
+# Subtest: Limiter: gleitendes Fenster
+ok 309 - Limiter: gleitendes Fenster
+  ---
+  duration_ms: 0.9173
+  type: 'test'
+  ...
+# Subtest: Logger entfernt Rufnummern, E-Mails und gesperrte Felder
+ok 310 - Logger entfernt Rufnummern, E-Mails und gesperrte Felder
+  ---
+  duration_ms: 0.62
+  type: 'test'
+  ...
+# Subtest: Konfiguration: Produktion verweigert Mock und fehlende Geheimnisse
+ok 311 - Konfiguration: Produktion verweigert Mock und fehlende Geheimnisse
+  ---
+  duration_ms: 1.5843
+  type: 'test'
+  ...
+# Subtest: sipgate-Adapter mit Fake-Fetch: Erfolg und Fehlerzuordnung
+ok 312 - sipgate-Adapter mit Fake-Fetch: Erfolg und Fehlerzuordnung
+  ---
+  duration_ms: 7.9218
+  type: 'test'
+  ...
+# Subtest: Demo-Assistent: jedes Szenario baut, KI-Hinweis, fiktiv, keine Aufzeichnung
+ok 313 - Demo-Assistent: jedes Szenario baut, KI-Hinweis, fiktiv, keine Aufzeichnung
+  ---
+  duration_ms: 0.7059
+  type: 'test'
+  ...
+# Subtest: Nicht abgeschlossene Anfragen laufen ab und geben Leitungen frei
+ok 314 - Nicht abgeschlossene Anfragen laufen ab und geben Leitungen frei
+  ---
+  duration_ms: 28.402701
+  type: 'test'
+  ...
+# Subtest: Anbieterfehler: Wiederholung startet neu, Kontingente werden zurückgegeben
+ok 315 - Anbieterfehler: Wiederholung startet neu, Kontingente werden zurückgegeben
+  ---
+  duration_ms: 14.784101
+  type: 'test'
+  ...
+# Subtest: Abgelehnte Anfragen verbrauchen das Tagesbudget nicht
+ok 316 - Abgelehnte Anfragen verbrauchen das Tagesbudget nicht
+  ---
+  duration_ms: 35.978001
+  type: 'test'
+  ...
+# Subtest: Wiederholung mit gleichem Schlüssel liefert den Statusschlüssel erneut
+ok 317 - Wiederholung mit gleichem Schlüssel liefert den Statusschlüssel erneut
+  ---
+  duration_ms: 15.0124
+  type: 'test'
+  ...
+# Subtest: Webhook vor Verknüpfung: nicht quittiert, später angewendet
+ok 318 - Webhook vor Verknüpfung: nicht quittiert, später angewendet
+  ---
+  duration_ms: 24.636001
+  type: 'test'
+  ...
+# Subtest: Limiter: Tagesschlüssel werden nicht mit kurzem Fenster bereinigt
+ok 319 - Limiter: Tagesschlüssel werden nicht mit kurzem Fenster bereinigt
+  ---
+  duration_ms: 0.9915
+  type: 'test'
+  ...
+# Subtest: Config: Bot-Schutz-Schalter ohne Umsetzung wird abgelehnt
+ok 320 - Config: Bot-Schutz-Schalter ohne Umsetzung wird abgelehnt
+  ---
+  duration_ms: 1.146
+  type: 'test'
+  ...
+# Subtest: Konformität: jeder Treiber (none, sandbox, test-live, sipgate) erfüllt das Adapter-Interface
+ok 321 - Konformität: jeder Treiber (none, sandbox, test-live, sipgate) erfüllt das Adapter-Interface
+  ---
+  duration_ms: 174.626909
+  type: 'test'
+  ...
+# Subtest: Weiterleitungsanleitung: providerneutral (keine Anbieternamen, keine erfundenen Menüpfade), Platzhalter ohne Nummer, Sandbox gekennzeichnet
+ok 322 - Weiterleitungsanleitung: providerneutral (keine Anbieternamen, keine erfundenen Menüpfade), Platzhalter ohne Nummer, Sandbox gekennzeichnet
+  ---
+  duration_ms: 5.4911
+  type: 'test'
+  ...
+# Subtest: Sandbox-Modi: provider_timeout (wiederholbar), number_busy und routing_unreachable (blockiert); ok nach Behebung; ungültiger Modus abgelehnt
+ok 323 - Sandbox-Modi: provider_timeout (wiederholbar), number_busy und routing_unreachable (blockiert); ok nach Behebung; ungültiger Modus abgelehnt
+  ---
+  duration_ms: 8.6489
+  type: 'test'
+  ...
+# Subtest: HTTP-Client: Retries nur bei idempotenten Aufrufen, Fehlerklassifikation, Retry-After, Zeitlimit, keine Zugangsdaten in Fehlern
+ok 324 - HTTP-Client: Retries nur bei idempotenten Aufrufen, Fehlerklassifikation, Retry-After, Zeitlimit, keine Zugangsdaten in Fehlern
+  ---
+  duration_ms: 424.172324
+  type: 'test'
+  ...
+# Subtest: sipgate-Adapter gegen lokalen Fake (NICHT gegen die echte API): Anruf auslösen ohne Wiederholung, Status mit Wiederholung, Fehlerklassen
+ok 325 - sipgate-Adapter gegen lokalen Fake (NICHT gegen die echte API): Anruf auslösen ohne Wiederholung, Status mit Wiederholung, Fehlerklassen
+  ---
+  duration_ms: 38.301002
+  type: 'test'
+  ...
+# Subtest: sipgate-Telefonieadapter: Erreichbarkeitsprüfung nur mit konfiguriertem Pfad; Zustände ok / degraded / unreachable / unknown
+ok 326 - sipgate-Telefonieadapter: Erreichbarkeitsprüfung nur mit konfiguriertem Pfad; Zustände ok / degraded / unreachable / unknown
+  ---
+  duration_ms: 28.983002
+  type: 'test'
+  ...
+# Subtest: Sandbox-Fehlermodi im Onboarding: Zeitüberschreitung → Wiederholung; Nummer belegt / Routing nicht erreichbar → blockiert, danach automatisch weiter
+ok 327 - Sandbox-Fehlermodi im Onboarding: Zeitüberschreitung → Wiederholung; Nummer belegt / Routing nicht erreichbar → blockiert, danach automatisch weiter
+  ---
+  duration_ms: 2692.508052
+  type: 'test'
+  ...
+# Subtest: Telefonie-Status im Portal: Sandbox gekennzeichnet, Anleitung, Routing; Betriebsart der Integrationen sichtbar; Dev-Endpunkte nur mit Sandbox/Test-Treiber
+ok 328 - Telefonie-Status im Portal: Sandbox gekennzeichnet, Anleitung, Routing; Betriebsart der Integrationen sichtbar; Dev-Endpunkte nur mit Sandbox/Test-Treiber
+  ---
+  duration_ms: 1760.113999
+  type: 'test'
+  ...
+# Subtest: Rufnummern-Pool: Zuordnung, Rückgabe mit Quarantäne, Sperre, Freigabe, Konfiguration, Bestandswarnung per Mail
+ok 329 - Rufnummern-Pool: Zuordnung, Rückgabe mit Quarantäne, Sperre, Freigabe, Konfiguration, Bestandswarnung per Mail
+  ---
+  duration_ms: 2354.303254
+  type: 'test'
+  ...
+# Subtest: Deprovisionierung: Vertragsende gibt Nummer frei (Quarantäne nach Konfiguration), Löschantrag hält die Route an, Widerruf stellt sie wieder her, Löschung schickt die Nummer in Quarantäne
+ok 330 - Deprovisionierung: Vertragsende gibt Nummer frei (Quarantäne nach Konfiguration), Löschantrag hält die Route an, Widerruf stellt sie wieder her, Löschung schickt die Nummer in Quarantäne
+  ---
+  duration_ms: 3813.666021
+  type: 'test'
+  ...
+# Subtest: Sandbox-Anrufsimulation: Route/Mandant/Modus bestimmen den Ausgang; nichts wird als echter Anruf gespeichert
+ok 331 - Sandbox-Anrufsimulation: Route/Mandant/Modus bestimmen den Ausgang; nichts wird als echter Anruf gespeichert
+  ---
+  duration_ms: 2265.665013
+  type: 'test'
+  ...
+# Subtest: Provider-Webhook: Signatur, Zeitfenster, Replay, Routing-Zustand; ohne Geheimnis/Treiber 404
+ok 332 - Provider-Webhook: Signatur, Zeitfenster, Replay, Routing-Zustand; ohne Geheimnis/Treiber 404
+  ---
+  duration_ms: 986.395782
+  type: 'test'
+  ...
+# Subtest: Ereignis-Wiederholung und Dead-Letter: Backoff, nach 5 Versuchen dead, Betreibersicht, erneute Verarbeitung nach Behebung
+ok 333 - Ereignis-Wiederholung und Dead-Letter: Backoff, nach 5 Versuchen dead, Betreibersicht, erneute Verarbeitung nach Behebung
+  ---
+  duration_ms: 269.813591
+  type: 'test'
+  ...
+# Subtest: Betreiberrolle: Telefonie- und Mail-Funktionen nur über telvo_operator; Betreiber-CLI-Befehle sind dokumentiert
+ok 334 - Betreiberrolle: Telefonie- und Mail-Funktionen nur über telvo_operator; Betreiber-CLI-Befehle sind dokumentiert
+  ---
+  duration_ms: 22.146899
+  type: 'test'
+  ...
+# Subtest: Voice-Fehlerpfade: OpenAI-Limit (429) und Ausfall (503) beim Annehmen → Anrufer wird abgewiesen statt im Klingeln gelassen; Sideband nie verbunden → aufgelegt
+ok 335 - Voice-Fehlerpfade: OpenAI-Limit (429) und Ausfall (503) beim Annehmen → Anrufer wird abgewiesen statt im Klingeln gelassen; Sideband nie verbunden → aufgelegt
+  ---
+  duration_ms: 290.75349
+  type: 'test'
+  ...
+# Subtest: Voice-Fehlerpfade: Sitzungsabbruch mitten im Gespräch (Verbindung bleibt weg) → Anruf als beendet mit unbestätigter Nutzung; pausierte Route → reject 603
+ok 336 - Voice-Fehlerpfade: Sitzungsabbruch mitten im Gespräch (Verbindung bleibt weg) → Anruf als beendet mit unbestätigter Nutzung; pausierte Route → reject 603
+  ---
+  duration_ms: 132.108695
+  type: 'test'
+  ...
+# Subtest: Vorbereitung: zwei Mandanten mit Konten und Daten
+ok 337 - Vorbereitung: zwei Mandanten mit Konten und Daten
+  ---
+  duration_ms: 274.706191
+  type: 'test'
+  ...
+# Subtest: app: fremde Mandanten-ID per set_config ohne Signatur → keine Zeilen
+ok 338 - app: fremde Mandanten-ID per set_config ohne Signatur → keine Zeilen
+  ---
+  duration_ms: 30.143499
+  type: 'test'
+  ...
+# Subtest: app: Signatur des eigenen Mandanten auf einen anderen Mandanten umgebogen → keine Zeilen
+ok 339 - app: Signatur des eigenen Mandanten auf einen anderen Mandanten umgebogen → keine Zeilen
+  ---
+  duration_ms: 19.269799
+  type: 'test'
+  ...
+# Subtest: app: mit falschem Schlüssel signiert, abgelaufen oder zu weit in der Zukunft → abgewiesen
+ok 340 - app: mit falschem Schlüssel signiert, abgelaufen oder zu weit in der Zukunft → abgewiesen
+  ---
+  duration_ms: 29.464199
+  type: 'test'
+  ...
+# Subtest: app: kein Zugriff auf Schlüsselmaterial und interne Funktionen
+ok 341 - app: kein Zugriff auf Schlüsselmaterial und interne Funktionen
+  ---
+  duration_ms: 21.415699
+  type: 'test'
+  ...
+# Subtest: prov: fremde Mandanten-ID per set_config ohne Signatur → keine Zeilen
+ok 342 - prov: fremde Mandanten-ID per set_config ohne Signatur → keine Zeilen
+  ---
+  duration_ms: 31.047799
+  type: 'test'
+  ...
+# Subtest: prov: Signatur des eigenen Mandanten auf einen anderen Mandanten umgebogen → keine Zeilen
+ok 343 - prov: Signatur des eigenen Mandanten auf einen anderen Mandanten umgebogen → keine Zeilen
+  ---
+  duration_ms: 18.485699
+  type: 'test'
+  ...
+# Subtest: prov: mit falschem Schlüssel signiert, abgelaufen oder zu weit in der Zukunft → abgewiesen
+ok 344 - prov: mit falschem Schlüssel signiert, abgelaufen oder zu weit in der Zukunft → abgewiesen
+  ---
+  duration_ms: 30.006999
+  type: 'test'
+  ...
+# Subtest: prov: kein Zugriff auf Schlüsselmaterial und interne Funktionen
+ok 345 - prov: kein Zugriff auf Schlüsselmaterial und interne Funktionen
+  ---
+  duration_ms: 21.7533
+  type: 'test'
+  ...
+# Subtest: Verbindung wiederverwenden: Kontext (auch Sitzungswerte) sickert nicht in die nächste Transaktion
+ok 346 - Verbindung wiederverwenden: Kontext (auch Sitzungswerte) sickert nicht in die nächste Transaktion
+  ---
+  duration_ms: 19.8625
+  type: 'test'
+  ...
+# Subtest: Benutzerkontext: fremde Benutzer-ID per set_config → keine fremden Mitgliedschaften
+ok 347 - Benutzerkontext: fremde Benutzer-ID per set_config → keine fremden Mitgliedschaften
+  ---
+  duration_ms: 18.182799
+  type: 'test'
+  ...
+# Subtest: Identitäts-/Mail-Tabellen: in Mandanten- und Benutzer-Transaktionen unsichtbar und unveränderbar
+ok 348 - Identitäts-/Mail-Tabellen: in Mandanten- und Benutzer-Transaktionen unsichtbar und unveränderbar
+  ---
+  duration_ms: 129.079296
+  type: 'test'
+  ...
+# Subtest: Teamliste: schmale DEFINER-Funktionen liefern nur den signierten Mandanten
+ok 349 - Teamliste: schmale DEFINER-Funktionen liefern nur den signierten Mandanten
+  ---
+  duration_ms: 25.327499
+  type: 'test'
+  ...
+# Subtest: SECURITY-DEFINER-Funktionen binden den Mandanten selbst (keine ungebundenen set_config-Aufrufe mehr); Rechte unverändert
+ok 350 - SECURITY-DEFINER-Funktionen binden den Mandanten selbst (keine ungebundenen set_config-Aufrufe mehr); Rechte unverändert
+  ---
+  duration_ms: 94.413396
+  type: 'test'
+  ...
+# Subtest: Schlüsselwechsel mit Übergangsfenster: alter Schlüssel gilt bis retire, danach nicht mehr
+ok 351 - Schlüsselwechsel mit Übergangsfenster: alter Schlüssel gilt bis retire, danach nicht mehr
+  ---
+  duration_ms: 196.916394
+  type: 'test'
+  ...
+# Subtest: Konfiguration: Produktion verlangt den Schlüssel (Länge, Stärke, keine Wiederverwendung); Entwicklung bekommt den Dev-Schlüssel
+ok 352 - Konfiguration: Produktion verlangt den Schlüssel (Länge, Stärke, keine Wiederverwendung); Entwicklung bekommt den Dev-Schlüssel
+  ---
+  duration_ms: 21.064799
+  type: 'test'
+  ...
+# Subtest: V2: fünf Dialoge, Originale unverändert (SHA-256) und vollständig erhalten
+ok 353 - V2: fünf Dialoge, Originale unverändert (SHA-256) und vollständig erhalten
+  ---
+  duration_ms: 49.816098
+  type: 'test'
+  ...
+# Subtest: V2: Arbeitsfassung = Original, einzige Abweichung sind die korrigierten Regex-Maskierungen in pruefung
+ok 354 - V2: Arbeitsfassung = Original, einzige Abweichung sind die korrigierten Regex-Maskierungen in pruefung
+  ---
+  duration_ms: 80.376897
+  type: 'test'
+  ...
+# Subtest: V2: gleiches Schema wie V1, abwechselnd, beginnt/endet mit Assistent, KI-Kennzeichnung
+ok 355 - V2: gleiches Schema wie V1, abwechselnd, beginnt/endet mit Assistent, KI-Kennzeichnung
+  ---
+  duration_ms: 2.7452
+  type: 'test'
+  ...
+# Subtest: V2: Sprecher, Stimmen und Firmen entsprechen V1 (nur Inhalt ist neu)
+ok 356 - V2: Sprecher, Stimmen und Firmen entsprechen V1 (nur Inhalt ist neu)
+  ---
+  duration_ms: 0.9972
+  type: 'test'
+  ...
+# Subtest: V2 ≠ V1: Der Assistententext ist je Branche geändert, V2 steht in keinem Manifest-Eintrag
+ok 357 - V2 ≠ V1: Der Assistententext ist je Branche geändert, V2 steht in keinem Manifest-Eintrag
+  ---
+  duration_ms: 1.5658
+  type: 'test'
+  ...
+# Subtest: Schutz: veröffentlichte Aufnahmen gehören zu V1 – Anruferzeilen im Manifest = V1-Skript, nicht V2
+ok 358 - Schutz: veröffentlichte Aufnahmen gehören zu V1 – Anruferzeilen im Manifest = V1-Skript, nicht V2
+  ---
+  duration_ms: 259.451891
+  type: 'test'
+  ...
+# Subtest: Schutz (Verhalten): site.config kombiniert Skript und Aufnahme nur passend
+ok 359 - Schutz (Verhalten): site.config kombiniert Skript und Aufnahme nur passend
+  ---
+  duration_ms: 441.663384
+  type: 'test'
+  ...
+# Subtest: V2-Prüfregeln: eigene Soll-Texte bestehen die Inhaltsprüfung (erforderlich/verboten, Rufnummern)
+ok 360 - V2-Prüfregeln: eigene Soll-Texte bestehen die Inhaltsprüfung (erforderlich/verboten, Rufnummern)
+  ---
+  duration_ms: 17.6165
+  type: 'test'
+  ...
+# Subtest: Kostenvorschau V2 ohne Netz: unter dem freigegebenen Rahmen
+ok 361 - Kostenvorschau V2 ohne Netz: unter dem freigegebenen Rahmen
+  ---
+  duration_ms: 2.1364
+  type: 'test'
+  ...
+# Subtest: V2-Läufe schützen V1: Cache-/Ausgabe-Trennung, Hash im Take, keine Veröffentlichung ohne Freigabe
+ok 362 - V2-Läufe schützen V1: Cache-/Ausgabe-Trennung, Hash im Take, keine Veröffentlichung ohne Freigabe
+  ---
+  duration_ms: 1734.284939
+  type: 'test'
+  ...
+# Subtest: Vorbereitung: Mandanten A (aktiv, Wissen), B (aktiv, Wissen), P (pausierte Route)
+ok 363 - Vorbereitung: Mandanten A (aktiv, Wissen), B (aktiv, Wissen), P (pausierte Route)
+  ---
+  duration_ms: 85.285797
+  type: 'test'
+  ...
+# Subtest: didFromHeaders: sip, tel, Spitzklammern, Fremdformate
+ok 364 - didFromHeaders: sip, tel, Spitzklammern, Fremdformate
+  ---
+  duration_ms: 1.092
+  type: 'test'
+  ...
+# Subtest: Ende-zu-Ende (Fake): Webhook → accept → Sideband → Tool aus Wissen → Ende mit bestätigter Nutzung
+ok 365 - Ende-zu-Ende (Fake): Webhook → accept → Sideband → Tool aus Wissen → Ende mit bestätigter Nutzung
+  ---
+  duration_ms: 287.60659
+  type: 'test'
+  ...
+# Subtest: Ungültige Signatur, falscher Zeitstempel und kaputtes JSON: nie accept
+ok 366 - Ungültige Signatur, falscher Zeitstempel und kaputtes JSON: nie accept
+  ---
+  duration_ms: 35.093999
+  type: 'test'
+  ...
+# Subtest: Doppelte Zustellung: nur ein accept (ein Handler je Anruf)
+ok 367 - Doppelte Zustellung: nur ein accept (ein Handler je Anruf)
+  ---
+  duration_ms: 78.317397
+  type: 'test'
+  ...
+# Subtest: Unbekannte Nummer, pausierte Route, fehlender To-Header, fremdes Ereignis, Legacy-Typ
+ok 368 - Unbekannte Nummer, pausierte Route, fehlender To-Header, fremdes Ereignis, Legacy-Typ
+  ---
+  duration_ms: 105.835396
+  type: 'test'
+  ...
+# Subtest: Parallelitätsgrenze je Mandant und Rate-Limit je Nummer → reject 486, kein accept
+ok 369 - Parallelitätsgrenze je Mandant und Rate-Limit je Nummer → reject 486, kein accept
+  ---
+  duration_ms: 80.598598
+  type: 'test'
+  ...
+# Subtest: Tagesbudget des Mandanten ausgeschöpft → reject 603
+ok 370 - Tagesbudget des Mandanten ausgeschöpft → reject 603
+  ---
+  duration_ms: 31.565198
+  type: 'test'
+  ...
+# Subtest: accept scheitert (decision_already_made): Anruf als fehlgeschlagen, kein Sideband
+ok 371 - accept scheitert (decision_already_made): Anruf als fehlgeschlagen, kein Sideband
+  ---
+  duration_ms: 35.768199
+  type: 'test'
+  ...
+# Subtest: Ohne Voice-Konfiguration: Dienst startet, /healthz nennt fehlende Variablen, Webhook-Route antwortet 503
+ok 372 - Ohne Voice-Konfiguration: Dienst startet, /healthz nennt fehlende Variablen, Webhook-Route antwortet 503
+  ---
+  duration_ms: 9.7608
+  type: 'test'
+  ...
+1..372
+# tests 372
+# suites 0
+# pass 372
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 151276.09672

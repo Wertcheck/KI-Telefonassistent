@@ -1,0 +1,42 @@
+ok   01-login mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   01-login tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   01-login desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   01b-passwort-vergessen mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   01b-passwort-vergessen tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   01b-passwort-vergessen desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   02-registrierung mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   02-registrierung tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   02-registrierung desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   03-2fa-einrichtung mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   03-2fa-einrichtung tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   03-2fa-einrichtung desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   03b-recovery-codes mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   03b-recovery-codes tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   03b-recovery-codes desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   04-uebersicht mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   04-uebersicht tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   04-uebersicht desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   05-einrichtung-cockpit mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   05-einrichtung-cockpit tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   05-einrichtung-cockpit desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   06-assistent-konfiguration mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   06-assistent-konfiguration tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   06-assistent-konfiguration desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   07-tarif mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   07-tarif tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   07-tarif desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   08-telefonie mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   08-telefonie tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   08-telefonie desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   09-anrufe-leer mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   09-anrufe-leer tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   09-anrufe-leer desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   10-team mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   10-team tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   10-team desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   11-konto-sicherheit mobile: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   11-konto-sicherheit tablet: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   11-konto-sicherheit desktop: Überlauf/Touch/Kontrast hs=0 small=0 kontrast=0
+ok   Keine Konsolenfehler (erwartetes 401 von /me vor dem Login ausgenommen) 
+
+Ergebnis: 40 bestanden, 0 fehlgeschlagen.

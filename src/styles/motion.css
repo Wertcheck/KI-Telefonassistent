@@ -11,7 +11,7 @@
 .mobile-nav a[aria-current]:not(.btn){color:var(--green-strong)}
 
 /* Nach oben */
-.totop{position:fixed;right:max(var(--gutter),env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:2.75rem;height:2.75rem;border:0;border-radius:50%;background:var(--dark);color:#fff;box-shadow:var(--shadow-md);opacity:0;visibility:hidden;transform:translateY(8px)}
+.totop{position:fixed;right:max(var(--gutter),env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:2.75rem;height:2.75rem;border:0;border-radius:50%;background:var(--dark);color:var(--fg-on-inverse);box-shadow:var(--shadow-md);opacity:0;visibility:hidden;transform:translateY(8px)}
 .totop .icon{width:1.15rem;height:1.15rem;transform:rotate(-90deg)}
 .totop.is-on{opacity:1;visibility:visible;transform:none}
 .totop:hover{background:var(--green-strong)}

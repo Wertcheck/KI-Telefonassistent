@@ -85,3 +85,35 @@ Stand: lokale Prüfung (Chrome 152 per DevTools-Protokoll, Dev-API für den Wiza
 - `node scripts/test-model.mjs`: 8 Tests bestanden. `node scripts/release-check.mjs`: weiterhin 21 Blocker, ausschließlich offene Angaben des Betreibers (Impressum, Rechtstexte, Preisbestätigung, siteUrl, Portal-/API-URL, Kontaktziel); keine technischen.
 
 **Nicht getestet:** Firefox/Safari, echte Geräte, Screenreader, Hörprüfung der Aufnahmen, Rückruf-Dialog gegen einen echten Dienst (kein Endpunkt konfiguriert), Menü-/Dialogfokus nur per Chrome-Emulation.
+
+
+---
+
+# Redesign (Telvo-Designsprache, Website)
+
+**Umfang:** gesamte öffentliche Website auf die gemeinsamen Tokens (`tokens.css`) und `tv-*`-Komponenten (`ui.css`) umgestellt. Keine Änderungen an Backend, Audio, `motion.css`, `docs/motion.md`, IDs/data-Attributen/JS-Hooks. Geändert: `src/components/{ui,sections,onboarding,legal}.mjs`, `src/styles/{components,sections,hero,responsive,onboarding}.css`, kleine Edits an `base.css`; neues Hilfsskript `scripts/qa-website-shots.mjs` (Screenshots + Überlauf/h1/Konsole).
+
+**Designentscheidungen je Bereich**
+- Navigation: weiß, Haarlinie erst beim Scrollen, Unterstreichung als Mikrointeraktion; Mobilmenü als Liste mit Haarlinien und 56-px-Zeilen.
+- Hero: weiße Fläche, Smartphone-Player auf grüner Tönung (`--bg-tint`), Button-Look `tv-btn` (Pillen, Pfeil als Geste). Alle Hook-Klassen (`.hero__cta .btn`, `[data-phone]`) unverändert.
+- Vertrauen, Funktionen, Ablauf-Konzept: Spalten mit Haarlinie oben statt Kartenraster; Icon-Kachel (`.tile`) statt Rundicon.
+- Branchen: Listenzeilen (Vorschaubild/Icon, Titel, Text, Pfeil) statt Kartenraster.
+- Beispielgespräche: dunkelgrüne Fläche (gezielt), weiße Gesprächskarte; Ergebnis als Haarlinie statt Kasten; Tabs als Pillen ohne Rahmen.
+- So starten Sie: nummerierte Liste mit Statusmarken (getönt, ohne Rahmen), Foto als ruhiger Ausschnitt.
+- Preise: drei Spalten mit Haarlinie, mittlerer Tarif dunkelgrün; „vorläufig/unbestätigt“-Kennzeichnung unverändert; Kostenerklärung als Definitionsliste; Monat/Jahr-Umschalter als Segment (nur bei konfigurierten Jahrespreisen).
+- Integrationen: Zeilen (Kategorie links, Systeme als graue Pillen), kein Raster.
+- FAQ: Akkordeon mit Haarlinien; Abschluss dunkelgrün ohne Dekor-SVG; Footer weiß.
+- Rechtsseiten: Lesetext (≈ 46 rem, Abschnitte mit Haarlinie, größere Zwischenüberschriften), Platzhalter und Entwurfsblock getönt (Warnton), Kontaktseite als zweispaltige Zeilen.
+- Wizard: kein Karten-Rahmen, schmale Spalte, Fortschritt oben (Segmente bzw. „Schritt X von 6“), untere Navigation sticky mit Safe-Area, Felder mit sichtbarem Rahmen (≥ 3:1) und 16-px-Schrift; Funktionen und Handover unverändert.
+- Dialoge/Toast/Vorschau-Banner: nur Tokens, Hinweise getönt statt umrahmt.
+
+**Prüfung:** siehe Abschlussbericht des Redesigns; Screenshots unter `artifacts/qa/telvo/redesign/nachher/website/`.
+
+
+## Nachbesserung nach unabhängiger QA (Runde 2)
+- CSS-Umfang: `ui.css` aufgeteilt in Kern (Buttons/Icons, ~2 KB; Website), `ui-app.css` (Portal) und `ui-kit.css` (nur Styleguide); der Build verkleinert CSS (`scripts/css-min.mjs`); tote Regeln entfernt. Website-CSS (Start) 66 KB → 66 KB (Vorher-Stand 66 KB), Einrichtung 83 → 82 KB; Slow-4G/CPU×4 LCP Start 1,57/1,63 s, Einrichtung 1,92 s (Ziele 1,8/2,1 s).
+- Hexwerte außerhalb `tokens.css`: 0 (neue Tokens `--error-solid-hover`, `--success-on-inverse`, `--error-on-inverse`).
+- Mobilmenü: Inhalt dahinter ist bei offenem Menü `inert` (kein Tab-Fokus auf verdeckte Elemente).
+- Wizard: Schrittüberschriften (nur programmatisch fokussiert) ohne Fokusring; interaktive Elemente behalten ihn.
+- Fußzeile: alle 15 Links gleiche Farbe (rgb 21,28,25, Kontrast > 16:1), Zielhöhe ≥ 32 px (mobil 44 px). Rechtsseiten: Rücklink 44 px.
+- Prüfungen: `qa-wizard-cdp` 152/0 (mit API), 104/0 (ohne), `qa-cdp dist` keine Probleme, `qa-links` 308 Links 0 tot, `qa-design-tokens` 50/50, `qa-link-targets` 0 Verstöße.

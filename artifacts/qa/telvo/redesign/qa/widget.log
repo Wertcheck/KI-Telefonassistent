@@ -1,0 +1,154 @@
+
+===== Website =====
+
+--- desktop 1280x800 ---
+ok   [desktop] Floating-Button vorhanden 
+ok   [desktop] Button ≥ 44 px {"r":31,"b":16,"w":111.328125,"h":48}
+ok   [desktop] Seite ohne Überlauf mit Widget (-15)
+ok   [desktop] Button überdeckt „Nach oben“ nicht 
+ok   [desktop] Öffnen 
+ok   [desktop] Fab während offen ausgeblendet/aria 
+ok   [desktop] ARIA: dialog, labelledby, aria-live 
+ok   [desktop] KI-Kennzeichnung + Datenschutzhinweis 
+ok   [desktop] Link zu Datenschutzhinweisen 
+ok   [desktop] Schnellfragen (4) 
+ok   [desktop] Fokus im Eingabefeld 
+ok   [desktop] Touch-Ziele ≥ 44 px 
+ok   [desktop] Inhalt ohne Überlauf im Panel 
+ok   [desktop] Panel schwebend {"x":849,"y":144,"w":400,"h":640,"vw":1280,"vh":800}
+ok   [desktop] Antwort (Streaming) erscheint 
+ok   [desktop] Antwort aus Wissensbasis, Preise als vorläufig 
+ok   [desktop] Simulation sichtbar gekennzeichnet 
+ok   [desktop] aria-busy nach Antwort zurückgesetzt 
+ok   [desktop] öffentliche Route genutzt 
+ok   [desktop] keine Portalroute auf der Website 
+ok   [desktop] Sprache (Server simuliert): Simulation ehrlich ausgewiesen, Start erst nach Einwilligung 
+ok   [desktop] Fokusfalle: Tab bleibt im Dialog (14 Schritte inkl. Umschalt-Tab) 
+ok   [desktop] Escape schließt 
+ok   [desktop] Fokus zurück auf den Button 
+ok   [desktop] Enter sendet 
+ok   [desktop] Verlauf mit zwei Fragen 
+ok   [desktop] Verlauf bleibt beim Wiederöffnen 
+ok   [desktop] Verlauf nach Neuladen wiederhergestellt (sessionToken) 
+ok   [desktop] Neues Gespräch leert Verlauf 
+ok   [desktop] kein horizontales Scrollen nach Schließen 
+ok   [desktop] Scroll-Sperre aufgehoben 
+
+--- tablet 768x1024 ---
+ok   [tablet] Floating-Button vorhanden 
+ok   [tablet] Button ≥ 44 px {"r":16,"b":16,"w":111.328125,"h":48}
+ok   [tablet] Seite ohne Überlauf mit Widget (0)
+ok   [tablet] Button überdeckt „Nach oben“ nicht 
+ok   [tablet] Öffnen 
+ok   [tablet] Fab während offen ausgeblendet/aria 
+ok   [tablet] ARIA: dialog, labelledby, aria-live 
+ok   [tablet] KI-Kennzeichnung + Datenschutzhinweis 
+ok   [tablet] Link zu Datenschutzhinweisen 
+ok   [tablet] Schnellfragen (4) 
+ok   [tablet] Fokus im Eingabefeld 
+ok   [tablet] Touch-Ziele ≥ 44 px 
+ok   [tablet] Inhalt ohne Überlauf im Panel 
+ok   [tablet] Panel schwebend {"x":352,"y":368,"w":400,"h":640,"vw":768,"vh":1024}
+ok   [tablet] Antwort (Streaming) erscheint 
+ok   [tablet] Antwort aus Wissensbasis, Preise als vorläufig 
+ok   [tablet] Simulation sichtbar gekennzeichnet 
+ok   [tablet] aria-busy nach Antwort zurückgesetzt 
+ok   [tablet] öffentliche Route genutzt 
+ok   [tablet] keine Portalroute auf der Website 
+ok   [tablet] kein horizontales Scrollen nach Schließen 
+ok   [tablet] Scroll-Sperre aufgehoben 
+
+--- phone 390x844 ---
+ok   [phone] Floating-Button vorhanden 
+ok   [phone] Button ≥ 44 px {"r":16,"b":16,"w":52,"h":52}
+ok   [phone] Seite ohne Überlauf mit Widget (0)
+ok   [phone] Button überdeckt „Nach oben“ nicht 
+ok   [phone] Öffnen 
+ok   [phone] Fab während offen ausgeblendet/aria 
+ok   [phone] ARIA: dialog, labelledby, aria-live 
+ok   [phone] KI-Kennzeichnung + Datenschutzhinweis 
+ok   [phone] Link zu Datenschutzhinweisen 
+ok   [phone] Schnellfragen (4) 
+ok   [phone] Fokus im Eingabefeld 
+ok   [phone] Touch-Ziele ≥ 44 px 
+ok   [phone] Inhalt ohne Überlauf im Panel 
+ok   [phone] Vollbild-Sheet {"x":0,"y":0,"w":390,"h":844,"vw":390,"vh":844}
+ok   [phone] Antwort (Streaming) erscheint 
+ok   [phone] Antwort aus Wissensbasis, Preise als vorläufig 
+ok   [phone] Simulation sichtbar gekennzeichnet 
+ok   [phone] aria-busy nach Antwort zurückgesetzt 
+ok   [phone] öffentliche Route genutzt 
+ok   [phone] keine Portalroute auf der Website 
+ok   [phone] kein horizontales Scrollen nach Schließen 
+ok   [phone] Scroll-Sperre aufgehoben 
+ok   Wizard: Widget vorhanden 
+ok   Wizard: Button verdeckt „Weiter“ nicht false
+ok   Rechtstexte: kein Widget 
+
+===== Fehlerzustände =====
+ok   XSS: kein Skript/Bild/javascript-Link, kein Ausführen 
+ok   XSS: Payload wird als sichtbarer Text dargestellt 
+ok   Quellen: Text, Status „geplant“ sichtbar 
+ok   Folgefrage als Text 
+ok   Provider-Ausfall: verständliche Meldung, Teiltext als unvollständig 
+ok   Provider-Ausfall: keine internen Codes 
+ok   Provider-Ausfall: „Erneut versuchen“ 
+ok   Kontingent erschöpft: Text 
+ok   Kontingent: Eingabe gesperrt 
+ok   Offline: verständlicher Text 
+skip Kill-Switch per Betreiberskript (QA_OPERATOR_CMD nicht gesetzt)
+ok   Sprache nicht verfügbar: kein Schalter 
+ok   Sprache nicht verfügbar: ehrlicher Hinweis 
+ok   Sprache verfügbar: Schalter sichtbar 
+ok   Sprach-Einwilligung: Hinweis (OpenAI, Transkript nur im Browser, nicht live verifiziert), Start gesperrt bis Bestätigung 
+ok   Sprach-Einwilligung: nach Bestätigung startbar 
+ok   Sprach-Hook: Status + Beenden-Knopf 
+ok   Sprach-Hook: Transkript als Text 
+ok   Zurück zu Text 
+skip Vorschau ohne API (SITE_NOAPI nicht gesetzt)
+
+===== Portal =====
+ok   Portal: Widget nach Login gemountet 
+ok   Portal Desktop: Button mit Abstand zum Rand 16
+ok   Portal: Schnellfragen passend zum Bereich Übersicht 
+ok   Portal: Antwort 
+ok   Portal: Bereich „dashboard“ (aus Route), Cookie-Anmeldung, Portalroute {"message":"Was fehlt noch bis zur Aktivierung?","stream":true,"area":"dashboard"}
+ok   Portal: Mandant nie im Request-Body 
+ok   Portal: Schnellfrage für Konfliktregeln 
+ok   Portal: Bereich „konfliktregeln“ aus Editor-Abschnitt {"message":"Welche Konfliktregeln sollte ich hinterlegen?","stream":true,"area":"konfliktregeln","conversationId":"020317ad-5c59-4ef4-a9d2-ba0349eab9a2"}
+ok   Portal: nur Bereichshinweis (und ggf. Assistenten-ID) gesendet 
+ok   Vorschlag: Vorschau mit Vorher/Nachher 
+ok   Vorschlag: Stufen Erklären/Vorschlagen/Übernehmen Erklären,Vorschlagen*,Übernehmen
+ok   Vorschlag: Buttons Übernehmen/Verwerfen 
+ok   Vorschlag allein ändert den Entwurf nicht 0→0
+ok   Übernehmen verlangt ausdrückliche Bestätigung (zweiter Schritt) 
+ok   Vor Bestätigung keine Änderung 
+ok   Übernommen: Hinweis „Entwurf, nichts veröffentlicht“ 
+ok   Entwurf serverseitig um Revision erhöht 0→1
+ok   Browser-Ereignis telvo:assist-applied ausgelöst 
+ok   Aktive Version unberührt (nur Entwurf) 
+ok   Editor zeigt die übernommene Änderung nach Neuladen Ich möchte mich über einen Auftrag besch
+ok   Editor nach Übernahme ohne Fehlermeldung 
+ok   Verwerfen: nichts geändert 
+ok   Verwerfen: Entwurf unverändert 
+ok   Testvorbereitung: Entwurf parallel geändert 200
+ok   Kritischer Vorschlag: „Ja“ erst nach ausdrücklichem Häkchen aktiv 
+ok   409: „Entwurf wurde zwischenzeitlich geändert“ 
+ok   409: Neu anfordern angeboten 
+ok   409: eigene Änderung bleibt, Vorschlag nicht angewendet 1→2
+ok   409: neuer Vorschlag angefordert 
+ok   [portal phone] Button über Tab-/Aktionsleiste {"fabBottom":612,"tabTop":784,"ab":627.828125}
+ok   [portal phone] Touch-Ziele und kein Überlauf 
+ok   [portal phone] Vollbild-Sheet 
+ok   [portal phone] Vorschlagskarte: Touch-Ziele, kein Überlauf  over=0
+ok   [portal phone] Bestätigung: Touch-Ziele, kein Überlauf 
+ok   [portal tablet] Button über Tab-/Aktionsleiste {"fabBottom":848,"tabTop":964,"ab":863.828125}
+ok   [portal tablet] Touch-Ziele und kein Überlauf 
+ok   [portal tablet] Vorschlagskarte: Touch-Ziele, kein Überlauf  over=0
+ok   [portal tablet] Bestätigung: Touch-Ziele, kein Überlauf 
+ok   Abmelden: Widget entfernt 
+ok   Abmelden: Unterhaltungsverweis entfernt 
+ok   Keine JS-Fehler in der Konsole 
+
+Ergebnis: 137 bestanden, 0 fehlgeschlagen, 2 übersprungen
+EXIT 0

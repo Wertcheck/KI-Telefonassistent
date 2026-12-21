@@ -23,6 +23,8 @@ const setMenu = (open) => {
   toggle.setAttribute('aria-expanded', String(open));
   toggle.querySelector('.sr-only').textContent = open ? 'Menü schließen' : 'Menü öffnen';
   mnav.hidden = !open;
+  /* Offenes Menü überdeckt die Seite: Inhalt dahinter ist nicht erreichbar (Tab/Screenreader) – kein Fokus auf verdeckten Elementen (WCAG 2.4.11) */
+  document.querySelectorAll('main, footer, .tva, .totop').forEach((el) => { el.inert = open; });
 };
 toggle?.addEventListener('click', () => setMenu(toggle.getAttribute('aria-expanded') !== 'true'));
 mnav?.addEventListener('click', (e) => e.target.closest('a') && setMenu(false));

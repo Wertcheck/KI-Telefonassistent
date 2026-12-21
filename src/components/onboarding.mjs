@@ -85,7 +85,7 @@ export const wizardPage = (c) => {
         ${sect('Häufige Fragen', `<fieldset class="faq-b"><legend class="sr-only">Häufige Fragen</legend>
           <div class="wchips wchips--sugg" data-sugg role="group" aria-label="Häufige Fragen per Klick hinzufügen"></div>
           <div class="acc" data-faq-list></div>
-          <button type="button" class="btn btn--secondary btn--sm" data-faq-add><span class="btn__text"><span class="btn__label">+ Eigene Frage</span></span></button>
+          <button type="button" class="btn tv-btn tv-btn--secondary btn--sm" data-faq-add><span class="btn__text"><span class="btn__label">+ Eigene Frage</span></span></button>
         </fieldset>`, { id: 'sect-faq', val: 'data-faq-count', opt: true })}
         ${sect('Dokumente', `<p class="hint">Dokumente (z. B. Preislisten, Leistungsbeschreibungen) laden Sie nach der Registrierung sicher im Portal hoch. Hier werden keine Dateien übertragen.</p>`, { id: 'more-docs', val: 'data-doc-count', opt: true })}
         </div>
@@ -135,8 +135,8 @@ export const wizardPage = (c) => {
       </section>
 
       <div class="wiz__nav">
-        <button type="button" class="btn btn--secondary" data-back hidden><span class="btn__text"><span class="btn__label">Zurück</span></span></button>
-        <button type="button" class="btn btn--primary" data-next><span class="btn__text"><span class="btn__label">Weiter</span></span></button>
+        <button type="button" class="btn tv-btn tv-btn--secondary" data-back hidden><span class="btn__text"><span class="btn__label">Zurück</span></span></button>
+        <button type="button" class="btn tv-btn tv-btn--primary" data-next><span class="btn__text"><span class="btn__label">Weiter</span></span>${icon('arrow', 'tv-btn__arrow')}</button>
       </div>
       <p class="wiz__draft"><span data-draft-note>Entwurf nur in diesem Browser gespeichert.</span> <button type="button" class="linklike" data-reset>Löschen</button></p>
     </form>

@@ -1,5 +1,5 @@
 /* Mein Telefonassistent: Name, Konfiguration (TelvoModel), Entwurf speichern (If-Match), Veröffentlichen, Versionen/Rollback, Textvorschau. */
-import { onLeave, h, clear, state, api, get, post, ApiError, can, banner, errorBox, textField, selectField, groupField, button, busy, toast, dialog, confirmDialog, loading, dt, nextId, wrapField, icon, errText } from './core.js';
+import { pageHead, pillCls, onLeave, h, clear, state, api, get, post, ApiError, can, banner, errorBox, textField, selectField, groupField, button, busy, toast, dialog, confirmDialog, loading, dt, nextId, wrapField, icon, errText } from './core.js';
 
 const TM = () => window.TelvoModel;
 export const STATUS = {
@@ -21,7 +21,7 @@ export async function loadAssistant() {
 }
 
 export function assistantPage() {
-  const root = h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Mein Telefonassistent' }));
+  const root = h('main', { class: 'page tv-main', id: 'main', tabindex: '-1' }, pageHead('Mein Telefonassistent'));
   const body = h('div', null, loading()); root.append(body);
   const start = async () => {
     clear(body).append(loading());
@@ -45,12 +45,14 @@ function editor(host, a, reload) {
   let showErr = false, lastErrors = {};
   let autoAt = '', autoTimer = null, inflight = null, conflicted = false;
   const status = h('p', { class: 'actionbar__st', 'aria-live': 'polite' });
+  new MutationObserver(() => { status.title = status.textContent; }).observe(status, { childList: true, characterData: true, subtree: true });   // vollständiger Status auch bei gekürzter Einzeiler-Anzeige (mobil)
   const summary = h('div', { class: 'formmsg', 'aria-live': 'assertive' });
   const upd = () => { state.dirty = JSON.stringify(model) !== snapshot; status.textContent = readOnly ? 'Nur Lesezugriff.' : state.dirty ? 'Ungespeicherte Änderungen.' : rev != null ? (autoAt ? `Automatisch gespeichert um ${autoAt} (Revision ${rev}).` : `Entwurf gespeichert (Revision ${rev}).`) : 'Keine ungespeicherten Änderungen.'; status.classList.toggle('dirty', state.dirty); };
   const errs = () => T.validate(T.normalize(model), 'all');
   const applyErrors = (e, focus) => {
     lastErrors = e; const keys = Object.keys(reg);
     keys.forEach((k) => reg[k].setError(e[k] || ''));
+    host.querySelectorAll('details.sect').forEach((d) => { if (d.querySelector('[aria-invalid="true"], .field--bad')) d.open = true; });
     const other = Object.keys(e).filter((k) => !reg[k]);
     clear(summary);
     const n = Object.keys(e).length;
@@ -64,7 +66,10 @@ function editor(host, a, reload) {
 
   /* Abschnitte */
   const sections = [];
-  const sect = (key, title, intro, ...kids) => { const s = h('section', { class: 'card sect', id: `sec-${key}`, 'aria-labelledby': `h-${key}` }, h('h2', { id: `h-${key}`, text: title }), intro && h('p', { class: 'muted', text: intro }), ...kids); sections.push([key, title, s]); return s; };
+  /* Abschnitte als aufklappbare Gruppen (progressive Offenlegung): zu Beginn ist nur „Unternehmen“ offen; Fehler, Sprungleiste und Deep-Links öffnen den betroffenen Abschnitt. */
+  const sect = (key, title, intro, ...kids) => { const s = h('details', { class: 'card sect', id: `sec-${key}`, role: 'group', 'aria-labelledby': `h-${key}`, open: key === 'unternehmen' },
+    h('summary', { class: 'sect__sum' }, h('span', { class: 'sect__t' }, h('h2', { id: `h-${key}`, text: title }), intro && h('span', { class: 'sect__i', text: intro })), icon('chevron')), h('div', { class: 'sect__body' }, ...kids)); sections.push([key, title, s]); return s; };
+  const openFor = (el) => { for (let d = el?.closest?.('details'); d; d = d.parentElement?.closest('details')) d.open = true; };
 
   // Name
   const nameF = textField({ label: 'Name des Assistenten', value: a.name, max: 120, disabled: !can.edit, hint: 'Nur für Sie sichtbar; wird nicht am Telefon genannt.' });
@@ -87,10 +92,10 @@ function editor(host, a, reload) {
   // Leistungen + Zeiten + FAQ
   const hours = h('div', { class: 'hours' }, model.oeffnungszeiten.map((o, i) => {
     const cb = h('input', { type: 'checkbox', id: nextId('hd'), checked: o.geoeffnet, disabled: readOnly });
-    const von = h('input', { type: 'time', value: o.von, 'aria-label': `${o.tag}: von`, disabled: readOnly, required: false });
-    const bis = h('input', { type: 'time', value: o.bis, 'aria-label': `${o.tag}: bis`, disabled: readOnly });
-    const err = h('p', { class: 'field__err', id: `h${i}-err`, 'aria-live': 'polite' });
-    const row = h('div', { class: 'hours__row', role: 'group', 'aria-label': o.tag }, h('label', { class: 'choice hours__day', for: cb.id }, cb, h('span', { text: o.tag })), h('div', { class: 'hours__t' }, von, h('span', { 'aria-hidden': 'true', text: '–' }), bis), err);
+    const von = h('input', { type: 'time', class: 'tv-input', value: o.von, 'aria-label': `${o.tag}: von`, disabled: readOnly, required: false });
+    const bis = h('input', { type: 'time', class: 'tv-input', value: o.bis, 'aria-label': `${o.tag}: bis`, disabled: readOnly });
+    const err = h('p', { class: 'field__err tv-field__error', id: `h${i}-err`, 'aria-live': 'polite' });
+    const row = h('div', { class: 'hours__row', role: 'group', 'aria-label': o.tag }, h('label', { class: 'choice tv-check hours__day', for: cb.id }, cb, h('span', { text: o.tag })), h('div', { class: 'hours__t' }, von, h('span', { 'aria-hidden': 'true', text: '–' }), bis), err);
     const sync = () => { von.disabled = bis.disabled = readOnly || !cb.checked; };
     cb.addEventListener('change', () => { model.oeffnungszeiten[i].geoeffnet = cb.checked; sync(); change(); });
     von.addEventListener('input', () => { if (von.value) { model.oeffnungszeiten[i].von = von.value; change(); } });
@@ -129,7 +134,7 @@ function editor(host, a, reload) {
   const rec = h('input', { type: 'checkbox', id: nextId('rec'), checked: model.verhalten.aufzeichnung, disabled: readOnly }); rec.addEventListener('change', () => set(['verhalten', 'aufzeichnung'], rec.checked));
   greet.el.id = 'sec-begruessung'; aufg.el.id = 'sec-aufgaben'; ton.el.id = 'sec-ton'; anr.el.id = 'sec-anrede';   // Ankerpunkte für Telvo Assist (sec-<Schlüssel>); sec-regeln = Gesprächsregeln (Aufgaben)
   sect('verhalten', 'Verhalten', 'So klingt Ihr Assistent und was er für Anrufer tut.', greet.el, h('div', { class: 'row' }, sugg), gprev, h('div', { id: 'sec-regeln' }, aufg.el), ton.el, anr.el,
-    h('div', { class: 'field' }, h('label', { class: 'choice', for: rec.id }, rec, h('span', { text: 'Aufzeichnung wünschen' })), h('p', { class: 'field__hint', text: 'Dies ist ein Wunsch, der mit Ihrer Konfiguration gespeichert wird. Ob und wie Gespräche aufgezeichnet werden dürfen, klären wir vor der Aktivierung mit Ihnen (Hinweispflichten gegenüber Anrufern).' })));
+    h('div', { class: 'field tv-field' }, h('label', { class: 'choice tv-check', for: rec.id }, rec, h('span', { text: 'Aufzeichnung wünschen' })), h('p', { class: 'field__hint tv-field__hint', text: 'Dies ist ein Wunsch, der mit Ihrer Konfiguration gespeichert wird. Ob und wie Gespräche aufgezeichnet werden dürfen, klären wir vor der Aktivierung mit Ihnen (Hinweispflichten gegenüber Anrufern).' })));
 
   /* ---- Konfigurationsmodell v4: Verabschiedung, Konfliktregeln, Rückrufregeln, Abläufe (gleiche Mechanismen: change() → Autosave/If-Match, Validierung über TelvoModel) ---- */
   const bye = field('verabschiedung', ['verhalten', 'verabschiedung'], { label: 'Verabschiedung', area: 2, max: 400, optional: true, hint: 'Der letzte Satz am Ende des Gesprächs (höchstens 400 Zeichen). Leer lassen, wenn der Assistent sich frei verabschieden soll.' });
@@ -147,7 +152,7 @@ function editor(host, a, reload) {
       const sit = textField({ label: `Situation ${i + 1}`, value: k.situation, max: 160, disabled: readOnly, hint: i === 0 ? 'z. B. „Anrufer ist verärgert“ oder „Anrufer droht mit rechtlichen Schritten“.' : undefined, onInput: (v) => { k.situation = v; change(); } });
       const rea = textField({ label: `Reaktion ${i + 1}`, value: k.reaktion, area: 2, max: 400, disabled: readOnly, hint: 'Wie soll der Assistent reagieren?', onInput: (v) => { k.reaktion = v; change(); } }); reg[`konflikt_${i}`] = rea;
       const esc = h('input', { type: 'checkbox', id: nextId('ke'), checked: k.eskalieren, disabled: readOnly }); esc.addEventListener('change', () => { k.eskalieren = esc.checked; change(); });
-      konfHost.append(h('div', { class: 'rule' }, sit.el, rea.el, h('div', { class: 'field' }, h('label', { class: 'choice', for: esc.id }, esc, h('span', { text: 'Zusätzlich an die Eskalation übergeben (siehe „Weiterleitung und Eskalation“)' }))),
+      konfHost.append(h('div', { class: 'rule' }, sit.el, rea.el, h('div', { class: 'field tv-field' }, h('label', { class: 'choice tv-check', for: esc.id }, esc, h('span', { text: 'Zusätzlich an die Eskalation übergeben (siehe „Weiterleitung und Eskalation“)' }))),
         !readOnly && abtn('Entfernen', `Konfliktregel ${i + 1} entfernen`, { variant: 'ghost', sm: true, onclick: () => { list.splice(i, 1); renderKonflikt(); change(); } })));
     });
     if (!list.length) konfHost.append(h('p', { class: 'muted', text: 'Noch keine Konfliktregeln hinterlegt.' }));
@@ -214,8 +219,8 @@ function editor(host, a, reload) {
       const { versions } = await get(`/assistants/${id}/versions`); clear(vers);
       if (!versions.length) { vers.append(h('p', { class: 'muted', text: 'Noch keine veröffentlichte Version.' })); return; }
       vers.append(h('ul', { class: 'vlist' }, versions.map((v) => h('li', { class: v.active ? 'is-active' : '' },
-        h('div', null, h('strong', { text: `Version ${v.version}` }), ' ', h('span', { class: `pill ${v.active ? 'pill--ok' : ''}`, text: v.active ? 'Aktiv' : VSTATE[v.state] || v.state }), h('p', { class: 'muted', text: `${dt(v.publishedAt || v.createdAt)}${v.note ? ` · ${v.note}` : ''}` })),
-        can.manage && !v.active && h('button', { class: 'btn btn--secondary btn--sm', type: 'button', text: 'Wiederherstellen', 'aria-label': `Version ${v.version} wiederherstellen`, onclick: () => rollback(v.version) })))));
+        h('div', null, h('strong', { text: `Version ${v.version}` }), ' ', h('span', { class: pillCls(v.active ? 'ok' : ''), text: v.active ? 'Aktiv' : VSTATE[v.state] || v.state }), h('p', { class: 'muted', text: `${dt(v.publishedAt || v.createdAt)}${v.note ? ` · ${v.note}` : ''}` })),
+        can.manage && !v.active && h('button', { class: 'tv-btn tv-btn--secondary tv-btn--sm', type: 'button', text: 'Wiederherstellen', 'aria-label': `Version ${v.version} wiederherstellen`, onclick: () => rollback(v.version) })))));
     } catch (e) { clear(vers).append(errorBox(e, loadVersions)); }
   };
   async function rollback(v) {
@@ -228,7 +233,7 @@ function editor(host, a, reload) {
   /* Aktionen */
   async function conflict(cur) {
     const r = await dialog({ title: 'Der Entwurf wurde zwischenzeitlich geändert', body: h('p', { text: 'Jemand hat den Entwurf in der Zwischenzeit gespeichert (z. B. in einem anderen Fenster). Sie können die neue Fassung laden (Ihre ungespeicherten Änderungen gehen verloren) oder Ihre Fassung behalten und beim nächsten Speichern die andere überschreiben.' }),
-      actions: [{ label: 'Meine Änderungen behalten', value: 'keep' }, { label: 'Neu laden', value: 'reload', cls: 'btn--primary' }] });
+      actions: [{ label: 'Meine Änderungen behalten', value: 'keep' }, { label: 'Neu laden', value: 'reload', cls: 'tv-btn--primary' }] });
     if (r === 'keep') { if (cur?.rev != null) rev = cur.rev; toast('Beim nächsten Speichern wird die andere Fassung überschrieben.', 'ok'); }
     else if (r === 'reload') { state.dirty = false; reload(); }
   }
@@ -262,12 +267,12 @@ function editor(host, a, reload) {
     if (Object.keys(e0).length) { toast('Bitte vervollständigen Sie die markierten Angaben.', 'err'); return; }
     const note = textField({ label: 'Notiz zur Version (optional)', area: 2, max: 300, hint: 'z. B. „Öffnungszeiten ergänzt“' });
     const body = h('div', { class: 'stack' }, h('p', { text: 'Die Konfiguration wird als neue Version veröffentlicht. Der Assistent nimmt erst Anrufe an, wenn Sie ihn nach der automatischen Einrichtung und dem Test freigegeben haben (siehe „Einrichtung“). Eine gerade laufende Einrichtung wird dadurch abgebrochen und muss erneut gestartet werden.' }), note.el);
-    const r = await dialog({ title: 'Konfiguration veröffentlichen?', body, actions: [{ label: 'Abbrechen', value: false }, { label: 'Veröffentlichen', value: true, cls: 'btn--primary' }] });
+    const r = await dialog({ title: 'Konfiguration veröffentlichen?', body, actions: [{ label: 'Abbrechen', value: false }, { label: 'Veröffentlichen', value: true, cls: 'tv-btn--primary' }] });
     if (!r) return;
     if (state.dirty || rev == null) { if (!(await save())) return; }
     let hadJob = false; try { const ob = await get(`/assistants/${id}/onboarding`, { quiet: true }); hadJob = !!ob.job && !['active', 'sandbox_complete', 'canceled'].includes(ob.job.stage); } catch { /* nur Hinweis */ }
     try { const out = await post(`/assistants/${id}/publish`, { note: note.input.value }); state.dirty = false; toast(`Version ${out.version} ist veröffentlicht.`);
-      if (hadJob) { const go = await dialog({ title: 'Laufende Einrichtung abgebrochen', body: h('p', { text: 'Weil Sie die Konfiguration geändert haben, wurde die laufende Einrichtung abgebrochen. Ihr Assistent ist wieder „bereit“. Starten Sie die Einrichtung erneut, damit die neue Version geprüft und getestet wird.' }), actions: [{ label: 'Später', value: false }, { label: 'Einrichtung erneut starten', value: true, cls: 'btn--primary' }] }); reload(); if (go) location.hash = '#/einrichtung'; return; }
+      if (hadJob) { const go = await dialog({ title: 'Laufende Einrichtung abgebrochen', body: h('p', { text: 'Weil Sie die Konfiguration geändert haben, wurde die laufende Einrichtung abgebrochen. Ihr Assistent ist wieder „bereit“. Starten Sie die Einrichtung erneut, damit die neue Version geprüft und getestet wird.' }), actions: [{ label: 'Später', value: false }, { label: 'Einrichtung erneut starten', value: true, cls: 'tv-btn--primary' }] }); reload(); if (go) location.hash = '#/einrichtung'; return; }
       reload(); }
     catch (e) {
       if (e instanceof ApiError && e.code === 'validierung' && e.details?.errors) { applyErrors(e.details.errors, true); toast('Die Konfiguration ist noch nicht vollständig.', 'err'); }
@@ -282,13 +287,15 @@ function editor(host, a, reload) {
   const bar = h('div', { class: 'actionbar' }, status, h('div', { class: 'actionbar__b' }, !readOnly && saveBtn, can.manage && pubBtn));
 
   const [stLabel, stText] = STATUS[a.status] || [a.status, ''];
-  const nav = h('nav', { class: 'subnav', 'aria-label': 'Abschnitte' }, sections.map(([k, t, el]) => h('button', { type: 'button', class: 'chip', text: t, onclick: () => { el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.querySelector('h2').setAttribute('tabindex', '-1'); el.querySelector('h2').focus({ preventScroll: true }); } })));
+  const nav = h('nav', { class: 'subnav', 'aria-label': 'Abschnitte' }, sections.map(([k, t, el]) => h('button', { type: 'button', class: 'chip', text: t, onclick: () => { el.open = true; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.querySelector('h2').setAttribute('tabindex', '-1'); el.querySelector('h2').focus({ preventScroll: true }); } })), h('button', { type: 'button', class: 'chip chip--all', text: 'Alle öffnen', onclick: (ev) => { const all = sections.some(([, , el]) => !el.open); sections.forEach(([, , el]) => { el.open = all; }); ev.currentTarget.textContent = all ? 'Alle schließen' : 'Alle öffnen'; } }));
+  /* Chrome scrollt teilweise sichtbare Chips beim Tab-Fokus nicht in den Sichtbereich der waagerecht scrollenden Leiste (WCAG 2.4.11). */
+  nav.addEventListener('focusin', (e) => { if (e.target.scrollIntoView) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   host.append(
-    h('p', { class: 'lead' }, h('span', { class: 'pill', text: stLabel }), ' ', stText, ' ', h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' })),
+    h('p', { class: 'lead assistant-status' }, h('span', { class: pillCls(), text: stLabel }), ' ', stText, ' ', h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' })),
     readOnly && banner('info', h('p', { text: 'Mit Ihrer Rolle können Sie die Konfiguration nur ansehen.' })),
     can.edit && !can.manage && banner('info', h('p', { text: 'Sie können Entwürfe speichern. Veröffentlichen, Zurücksetzen auf frühere Versionen sowie Start und Freigabe der Einrichtung sind Inhabern und Administratoren vorbehalten.' })),
     a.draft ? banner('info', h('p', { text: `Sie bearbeiten den gespeicherten Entwurf (Revision ${a.draft.rev}). Er ist noch nicht veröffentlicht.` })) : a.active ? banner('info', h('p', { text: `Sie sehen die aktive Version ${a.active.version}. Änderungen werden als neuer Entwurf gespeichert.` })) : null,
-    nav, summary, h('form', { class: 'stack', novalidate: true, onsubmit: (e) => e.preventDefault() }, sections.map(([, , s]) => s)), bar);
+    nav, summary, h('form', { class: 'stack editor', novalidate: true, onsubmit: (e) => e.preventDefault() }, sections.map(([, , s]) => s)), bar);
   upd(); loadVersions();
   if (showErr) applyErrors(errs());
 
@@ -316,5 +323,5 @@ function editor(host, a, reload) {
   onLeave(() => { state.editorApi = null; });
   /* Deep-Link: #/assistant?abschnitt=<Schlüssel> springt zum Abschnitt bzw. Ankerpunkt (sec-<Schlüssel>) */
   const want = new URLSearchParams((location.hash.split('?')[1] || '')).get('abschnitt');
-  if (want && /^[a-z]+$/.test(want)) requestAnimationFrame(() => { const el = document.getElementById(`sec-${want}`); if (el) { el.scrollIntoView({ block: 'start' }); (el.querySelector('h2') || el).setAttribute('tabindex', '-1'); (el.querySelector('h2') || el).focus({ preventScroll: true }); } });
+  if (want && /^[a-z]+$/.test(want)) requestAnimationFrame(() => { const el = document.getElementById(`sec-${want}`); if (el) { openFor(el); el.scrollIntoView({ block: 'start' }); (el.querySelector('h2') || el).setAttribute('tabindex', '-1'); (el.querySelector('h2') || el).focus({ preventScroll: true }); } });
 }

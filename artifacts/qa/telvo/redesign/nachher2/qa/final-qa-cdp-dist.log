@@ -1,0 +1,19 @@
+Browser: Chrome/152.0.7977.76 | Seite:  http://localhost:4323 | Modus: final
+
+Hinweise:
+  360: h1="KI-Telefonassistent für Ihr Unternehmen."
+  390: h1="KI-Telefonassistent für Ihr Unternehmen."
+  412: h1="KI-Telefonassistent für Ihr Unternehmen."
+  768: h1="KI-Telefonassistent für Ihr Unternehmen."
+  1280: h1="KI-Telefonassistent für Ihr Unternehmen."
+  360x640: CTAs enden bei y=437/505, Phone-Ausschnitt top=559 h=304
+  360: Player ok (Zeit 00:02, Hinweis „Beispielgespräch (Aufnahme)“)
+  390x844: CTAs enden bei y=442/510, Phone-Ausschnitt top=565 h=304
+  390: Player ok (Zeit 00:03, Hinweis „Beispielgespräch (Aufnahme)“)
+  1280x800: CTAs enden bei y=537/537, Phone-Ausschnitt top=167 h=393
+  1280: Player ok (Zeit 00:03, Hinweis „Beispielgespräch (Aufnahme)“)
+  Interne Links geprüft: 22 (davon 8 verschiedene Seiten)
+  /robots.txt: HTTP 200 → User-agent: * | Allow: / | 
+  /sitemap.xml: HTTP 404
+
+Keine Probleme.

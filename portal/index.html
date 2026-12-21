@@ -5,24 +5,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<!--ASSIST-VOICE-->
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0B3025">
 <title>Telvo Kundenportal</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/core.js">
+<link rel="modulepreload" href="js/icons.js">
+<link rel="modulepreload" href="js/auth.js">
+<link rel="modulepreload" href="js/team.js">
+<link rel="modulepreload" href="js/assistant.js">
+<link rel="modulepreload" href="js/pages.js">
+<link rel="modulepreload" href="js/onboarding.js">
+<link rel="modulepreload" href="js/calls.js">
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="ui-app.css">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="assist-widget.css">
 </head>
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <div id="app" aria-busy="true"><p class="boot">Portal wird geladen …</p></div>
-<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<div id="toasts" class="tv-toasts" role="status" aria-live="polite"></div>
 <noscript><p class="boot">Für das Kundenportal wird JavaScript benötigt.</p></noscript>
 <script src="config.js"></script>
 <script src="telvo-model.js"></script>
-<script src="assist-core.js"></script>
-<script src="assist-widget.js"></script>
-<!--ASSIST-VOICE-->
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

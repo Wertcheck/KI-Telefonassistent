@@ -1,11 +1,11 @@
 /* Anrufe: echte Liste (Karten mobil, Tabelle am Desktop), Filter, „Mehr laden“, Detail mit Rückrufstatus; Kennzahlen/„Letzte Anrufe“ für die Übersicht.
    Daten ausschließlich vom Server (/calls, /calls/summary); es werden keine Zahlen erfunden. Alle Texte per textContent. Die Rufnummer wird nie angezeigt, nur die maskierte Form. */
-import { h, clear, api, get, can, banner, errorBox, selectField, button, busy, toast, dialog, loading, dt, durText, errText, ApiError, nextId } from './core.js';
+import { pageHead, pillCls, h, clear, api, get, can, banner, errorBox, selectField, button, busy, toast, dialog, loading, dt, durText, errText, ApiError, nextId } from './core.js';
 
 export const STATUS = { klingelt: 'Klingelt', aktiv: 'Läuft', beendet: 'Beendet', fehlgeschlagen: 'Fehlgeschlagen', abgewiesen: 'Abgewiesen' };
 export const CALLBACK = { none: 'Kein Rückruf nötig', offen: 'Rückruf offen', erledigt: 'Rückruf erledigt', nicht_erreichbar: 'Nicht erreichbar' };
-const STATUS_PILL = { beendet: 'pill pill--ok', aktiv: 'pill pill--current', klingelt: 'pill pill--current', fehlgeschlagen: 'pill pill--bad', abgewiesen: 'pill pill--blocked' };
-const CB_PILL = { offen: 'pill pill--blocked', erledigt: 'pill pill--ok', nicht_erreichbar: 'pill pill--bad', none: 'pill' };
+const STATUS_PILL = { beendet: pillCls('ok'), aktiv: pillCls('current'), klingelt: pillCls('current'), fehlgeschlagen: pillCls('bad'), abgewiesen: pillCls('blocked') };
+const CB_PILL = { offen: pillCls('blocked'), erledigt: pillCls('ok'), nicht_erreichbar: pillCls('bad'), none: pillCls() };
 const callerText = (c) => (c.callerDisplay === 'unterdrückt' ? 'Nummer unterdrückt' : c.callerDisplay === 'unbekannt' ? 'Unbekannt' : `Rufnummer ${c.callerDisplay}`);
 const q = (o) => Object.entries(o).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 
@@ -23,7 +23,7 @@ async function showDetail(c, onChange) {
   }));
   const kv = h('dl', { class: 'kv' },
     h('dt', { text: 'Beginn' }), h('dd', { text: dt(c.startedAt) }), h('dt', { text: 'Ende' }), h('dd', { text: c.endedAt ? dt(c.endedAt) : 'noch nicht beendet' }),
-    h('dt', { text: 'Dauer' }), h('dd', { text: durText(c.durationSeconds) }), h('dt', { text: 'Status' }), h('dd', null, h('span', { class: STATUS_PILL[c.status] || 'pill', text: STATUS[c.status] || c.status })),
+    h('dt', { text: 'Dauer' }), h('dd', { text: durText(c.durationSeconds) }), h('dt', { text: 'Status' }), h('dd', null, h('span', { class: STATUS_PILL[c.status] || pillCls(), text: STATUS[c.status] || c.status })),
     h('dt', { text: 'Anrufer' }), h('dd', { text: callerText(c) }), h('dt', { text: 'Zusammenfassung' }), h('dd', { text: c.summary || 'Für diesen Anruf liegt keine Zusammenfassung vor.' }));
   const tbtn = c.transcriptAvailable && can.manage ? button('Transkript anzeigen', { variant: 'secondary', sm: true }) : null;
   if (tbtn) tbtn.addEventListener('click', busy(tbtn, async () => {
@@ -32,7 +32,7 @@ async function showDetail(c, onChange) {
   }));
   const tinfo = c.transcriptAvailable ? (can.manage ? null : h('p', { class: 'muted', text: 'Ein Transkript ist vorhanden; ansehen können es Inhaber und Administratoren.' })) : h('p', { class: 'muted', text: 'Kein Transkript vorhanden. Gespräche werden derzeit nicht aufgezeichnet oder transkribiert.' });
   const body = h('div', { class: 'stack' }, kv, sel.el, save, h('h3', { text: 'Transkript' }), tinfo, tbtn, tr);
-  await dialog({ title: 'Anruf im Detail', body, actions: [{ label: 'Schließen', value: true, cls: 'btn--primary' }] });
+  await dialog({ title: 'Anruf im Detail', body, actions: [{ label: 'Schließen', value: true, cls: 'tv-btn--primary' }] });
   return current;
 }
 
@@ -41,13 +41,13 @@ function row(c, open) {
   const td = (label, ...kids) => h('td', { role: 'cell', 'data-label': label }, ...kids);
   return h('tr', { role: 'row', 'data-call': c.id },
     td('Zeitpunkt', h('span', { text: dt(c.startedAt) })), td('Anrufer', h('span', { text: callerText(c) })), td('Dauer', h('span', { text: durText(c.durationSeconds) })),
-    td('Status', h('span', { class: STATUS_PILL[c.status] || 'pill', text: STATUS[c.status] || c.status })),
-    td('Rückruf', c.callbackStatus === 'none' ? h('span', { class: 'muted', text: 'Kein Rückruf nötig' }) : h('span', { class: CB_PILL[c.callbackStatus] || 'pill', text: CALLBACK[c.callbackStatus] || c.callbackStatus })),
-    h('td', { role: 'cell', class: 'calls__act' }, h('button', { type: 'button', class: 'btn btn--secondary btn--sm', text: 'Details', 'aria-label': `Details zum Anruf vom ${dt(c.startedAt)}`, onclick: () => open(c) })));
+    td('Status', h('span', { class: STATUS_PILL[c.status] || pillCls(), text: STATUS[c.status] || c.status })),
+    td('Rückruf', c.callbackStatus === 'none' ? h('span', { class: 'muted', text: 'Kein Rückruf nötig' }) : h('span', { class: CB_PILL[c.callbackStatus] || pillCls(), text: CALLBACK[c.callbackStatus] || c.callbackStatus })),
+    h('td', { role: 'cell', class: 'calls__act' }, h('button', { type: 'button', class: 'tv-btn tv-btn--ghost tv-btn--sm', text: 'Details', 'aria-label': `Details zum Anruf vom ${dt(c.startedAt)}`, onclick: () => open(c) })));
 }
 
 export function callsPage() {
-  const root = h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Anrufe' }), h('p', { class: 'lead', text: 'Alle Anrufe Ihres Telefonassistenten. Rufnummern werden aus Datenschutzgründen nur verkürzt angezeigt.' }));
+  const root = h('main', { class: 'page tv-main', id: 'main', tabindex: '-1' }, pageHead('Anrufe', 'Alle Anrufe Ihres Telefonassistenten. Rufnummern werden aus Datenschutzgründen nur verkürzt angezeigt.'));
   const status = selectField({ label: 'Status', value: '', options: [['', 'Alle'], ...Object.entries(STATUS)], onInput: () => reload() });
   const cb = selectField({ label: 'Rückruf', value: '', options: [['', 'Alle'], ['offen', CALLBACK.offen], ['erledigt', CALLBACK.erledigt], ['nicht_erreichbar', CALLBACK.nicht_erreichbar]], onInput: () => reload() });
   const stats = h('div', { 'aria-live': 'polite' });
@@ -60,7 +60,7 @@ export function callsPage() {
   const open = async (c) => { const upd = await showDetail(c, (n) => { const i = rows.findIndex((x) => x.id === n.id); if (i >= 0) rows[i] = n; render(); loadStats(); }); void upd; };
   function render() {
     clear(list); clear(more);
-    if (!rows.length) { list.append(banner('info', h('p', { text: status.input.value || cb.input.value ? 'Keine Anrufe für diesen Filter.' : EMPTY_TEXT }), !(status.input.value || cb.input.value) && h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' }))); return; }
+    if (!rows.length) { list.append(banner('info', h('p', { text: status.input.value || cb.input.value ? 'Keine Anrufe für diesen Filter.' : EMPTY_TEXT }), !(status.input.value || cb.input.value) && h('a', { class: 'textlink', href: '#/einrichtung', text: 'Zur Einrichtung' }))); return; }
     tbody = h('tbody', { role: 'rowgroup' }, rows.map((c) => row(c, open)));
     list.append(h('table', { class: 'calls', role: 'table', 'aria-label': 'Anrufe' }, h('caption', { class: 'sr', text: 'Anrufe, neueste zuerst' }),
       h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, ['Zeitpunkt', 'Anrufer', 'Dauer', 'Status', 'Rückruf', 'Aktion'].map((t) => h('th', { scope: 'col', role: 'columnheader', text: t })))), tbody));
@@ -87,11 +87,11 @@ export function callsPage() {
 /** Kennzahlen-Block: echte Zahlen oder ehrlicher Leerzustand. */
 export function statBlock(s, zeitraum) {
   if (!s.total) return h('p', { class: 'muted', text: `In den letzten ${zeitraum} gab es keine Anrufe.${s.openCallbacks ? ` Offene Rückrufe: ${s.openCallbacks}.` : ''}` });
-  return h('div', { class: 'stats' },
+  return h('div', { class: 'stats tv-stats' },
     stat(String(s.total), s.total === 1 ? 'Anruf' : 'Anrufe'), stat(durText(s.totalDurationSeconds), 'Gesamtdauer'),
     stat(String(s.byStatus.beendet), 'beendet'), stat(String(s.byStatus.fehlgeschlagen + s.byStatus.abgewiesen), 'nicht angenommen'), stat(String(s.openCallbacks), 'offene Rückrufe'));
 }
-const stat = (value, label) => h('div', { class: 'stat' }, h('b', { text: value }), h('span', { text: label }));
+const stat = (value, label) => h('div', { class: 'stat tv-stat' }, h('b', { class: 'tv-stat__value', text: value }), h('span', { class: 'tv-stat__label', text: label }));
 
 /** Karte „Anrufe“ der Übersicht: Kennzahlen 7/30 Tage + letzte Anrufe. Fehler bleiben in der Karte (die Übersicht lädt trotzdem). */
 export async function dashboardCallsCard() {
@@ -102,9 +102,9 @@ export async function dashboardCallsCard() {
     if (s30.total !== s7.total || !s7.total) card.append(h('h3', { text: 'Letzte 30 Tage' }), statBlock(s30, '30 Tagen'));
     card.append(h('h3', { text: 'Letzte Anrufe' }));
     if (!last.calls.length) card.append(h('p', { class: 'muted', text: EMPTY_TEXT }));
-    else card.append(h('ul', { class: 'vlist' }, last.calls.map((c) => h('li', null, h('div', null, h('strong', { text: dt(c.startedAt) }), ' ', h('span', { class: STATUS_PILL[c.status] || 'pill', text: STATUS[c.status] || c.status }), h('p', { class: 'muted', text: `${callerText(c)} · ${durText(c.durationSeconds)}${c.callbackStatus === 'offen' ? ' · Rückruf offen' : ''}` }))))));
+    else card.append(h('ul', { class: 'vlist' }, last.calls.map((c) => h('li', null, h('div', null, h('strong', { text: dt(c.startedAt) }), ' ', h('span', { class: STATUS_PILL[c.status] || pillCls(), text: STATUS[c.status] || c.status }), h('p', { class: 'muted', text: `${callerText(c)} · ${durText(c.durationSeconds)}${c.callbackStatus === 'offen' ? ' · Rückruf offen' : ''}` }))))));
   } catch (e) { card.append(e instanceof ApiError ? errorBox(e) : h('p', { class: 'muted', text: 'Die Anrufdaten konnten nicht geladen werden.' })); }
-  card.append(h('a', { href: '#/calls', text: 'Alle Anrufe ansehen' }));
+  card.append(h('a', { class: 'textlink', href: '#/calls', text: 'Alle Anrufe ansehen' }));
   return card;
 }
 void nextId;

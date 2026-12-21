@@ -1,0 +1,20 @@
+[bootstrap] rollen bereit
+[bootstrap] migration angewendet: 0001_core.sql
+[bootstrap] migration angewendet: 0002_identity_config_billing.sql
+[bootstrap] migration angewendet: 0003_hardening_billing_invites.sql
+[bootstrap] migration angewendet: 0004_operator_role_erasure.sql
+[bootstrap] migration angewendet: 0005_provisioning_onboarding.sql
+[bootstrap] migration angewendet: 0006_security_retention.sql
+[bootstrap] migration angewendet: 0007_billing_config.sql
+[bootstrap] migration angewendet: 0008_telephony_mail.sql
+[bootstrap] migration angewendet: 0009_document_extraction.sql
+[bootstrap] migration angewendet: 0010_security_fixes.sql
+[bootstrap] migration angewendet: 0011_signed_tenant_context.sql
+[bootstrap] migration angewendet: 0012_assist.sql
+[bootstrap] migration angewendet: 0013_platform_clients.sql
+[bootstrap] migration angewendet: 0014_calls_history.sql
+[bootstrap] migration angewendet: 0015_security_round3.sql
+[bootstrap] Mandantenkontext-Schlüssel installiert
+[bootstrap] migrationen: 15 neu angewendet
+[bootstrap] cleanup: 0 Demo-Mandanten, 0 verwaiste Konten entfernt (älter als 7 Tage)
+[bootstrap] FEHLER: Unsichere Geheimnis-Konfiguration in Produktion: TELVO_DATABASE_URL: keine gültige Verbindungs-URL; TELVO_PROVISIONER_DATABASE_URL: keine gültige Verbindungs-URL

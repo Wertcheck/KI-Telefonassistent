@@ -1,11 +1,11 @@
 /* Übersicht, Telefonie/Aktivierung, Tarif & Abo, Konto & Sicherheit (Anrufe: calls.js). */
-import { planName, h, clear, state, api, get, post, ApiError, can, role, membership, selectTenant, ROLE_LABEL, banner, errorBox, textField, button, busy, toast, confirmDialog, loading, dt, eur, icon, pwMessage, errText } from './core.js';
+import { pillCls, pageHead, planName, h, clear, state, api, get, post, ApiError, can, role, membership, selectTenant, ROLE_LABEL, banner, errorBox, textField, button, busy, toast, confirmDialog, loading, dt, eur, icon, pwMessage, errText } from './core.js';
 import { loadAssistant, STATUS, statusLabel } from './assistant.js';
 import { mfa, go } from './auth.js';
 import { STAGE_PILL } from './onboarding.js';
 import { callsPage, dashboardCallsCard } from './calls.js';
 
-const page = (title, lead) => h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: title }), lead && h('p', { class: 'lead', text: lead }));
+const page = (title, lead, actions) => h('main', { class: 'page tv-main', id: 'main', tabindex: '-1' }, pageHead(title, lead, actions));
 /** Lädt asynchron in einen Container; bei Fehler „Erneut versuchen“. */
 function load(host, fn) { const run = async () => { clear(host).append(loading()); try { clear(host); await fn(host); } catch (e) { clear(host).append(errorBox(e, run)); } }; run(); return run; }
 const NO_BILLING_READ = 'Tarif- und Vertragsdaten sehen nur Inhaber, Administratoren und die Rolle „Abrechnung“.';
@@ -29,27 +29,32 @@ const money = (p) => `${eur(p.monthlyCents)} pro Monat`;
 const setup = (p) => `${p.setupFrom ? 'ab ' : ''}${eur(p.setupCents)} einmalig`;
 
 /* ---------- Übersicht ---------- */
+const ROWS = (items) => h('ul', { class: 'tv-list' }, items.filter(Boolean).map(([href, title, meta, ic, onclick]) => h('li', null,
+  h('a', { class: 'tv-row', href, onclick }, h('span', { class: 'tv-row__lead tv-row__lead--brand', 'aria-hidden': 'true' }, icon(ic)), h('span', { class: 'tv-row__main' }, h('span', { class: 'tv-row__title', text: title }), h('span', { class: 'tv-row__meta', text: meta })), h('span', { class: 'tv-row__end' }, icon('chevron-right'))))));
 export function dashboard() {
-  const root = page('Übersicht', `Willkommen${state.me?.user?.name ? ', ' + state.me.user.name : ''}.`); const host = h('div', { class: 'grid' }); root.append(host);
+  const root = page('Übersicht', `Willkommen${state.me?.user?.name ? ', ' + state.me.user.name : ''}.`); const host = h('div', { class: 'grid dash' }); root.append(host);
   load(host, async (el) => {
     const a = await loadAssistant();
-    if (!a) { el.append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), h('a', { class: 'btn btn--primary', href: '#/assistant', text: 'Zum Assistenten' })); return; }
-    const [ob, sub, callsCard] = await Promise.all([get(`/assistants/${a.id}/onboarding`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null), dashboardCallsCard()]);
+    if (!a) { el.append(banner('info', h('p', { text: 'Es ist noch kein Assistent angelegt.' })), h('a', { class: 'tv-btn tv-btn--primary', href: '#/assistant', text: 'Zum Assistenten' })); return; }
+    const [ob, sub, callsCard, tel] = await Promise.all([get(`/assistants/${a.id}/onboarding`), can.billingRead ? get('/billing/subscription') : Promise.resolve(null), dashboardCallsCard(), get('/telephony/status').catch(() => null)]);
     const [stL, stT] = STATUS[a.status] || [a.status, ''];
     const job = ob.job, running = job && !['active', 'sandbox_complete', 'canceled'].includes(job.stage);
     const done = ob.steps.filter((x) => x.state === 'done').length;
+    const cta = running ? 'Fortschritt ansehen' : ob.canSubmit ? 'Einrichtung starten' : 'Zur Einrichtung';
+    const planTxt = !sub ? null : sub.subscription ? `${planName(sub.subscription.planId)} · ${SUB[sub.subscription.status] || sub.subscription.status}${sub.subscription.simulated ? ' (Test)' : ''}` : 'Noch kein Tarif gewählt.';
+    const item = (href, label, value) => h('a', { class: 'statusline__item', href }, h('span', { class: 'statusline__l', text: label }), h('strong', { text: value }));
     el.append(
-      h('section', { class: 'card card--hero', 'aria-labelledby': 'dash-onb' }, h('h2', { id: 'dash-onb', text: 'Einrichtung Ihres Assistenten' }),
-        h('p', null, h('strong', { text: a.name }), ' ', h('span', { class: STAGE_PILL(job?.stage), text: job ? job.label : stL })), h('p', { text: job ? job.description : stT }),
+      h('section', { class: 'card card--hero hero', 'aria-labelledby': 'dash-onb' }, h('p', { class: 'tv-eyebrow', text: 'Nächster Schritt' }), h('h2', { id: 'dash-onb', text: 'Einrichtung Ihres Assistenten' }),
+        h('p', { class: 'hero__who' }, h('strong', { text: a.name }), ' ', h('span', { class: STAGE_PILL(job?.stage), text: job ? job.label : stL })), h('p', { class: 'hero__text', text: job ? job.description : stT }),
         job?.simulated && job.stage !== 'canceled' && h('p', { class: 'muted', text: 'Testmodus – der Assistent wird nicht aktiviert.' }),
-        h('p', { class: 'muted', text: `${done} von ${ob.steps.length} Schritten erledigt` }), h('progress', { class: 'meter', max: ob.steps.length, value: done, 'aria-label': 'Fortschritt der Einrichtung', text: `${done} von ${ob.steps.length}` }),
-        h('a', { class: 'btn btn--primary', href: '#/einrichtung', text: running ? 'Fortschritt ansehen' : ob.canSubmit ? 'Einrichtung starten' : 'Zur Einrichtung' })),
-      openSteps(ob),
-      h('section', { class: 'card' }, h('h2', { text: 'Tarif' }), !sub ? h('p', { class: 'muted', text: NO_BILLING_READ }) : h('p', { text: sub.subscription ? `${SUB[sub.subscription.status] || sub.subscription.status}: ${planName(sub.subscription.planId)}${sub.subscription.simulated ? ' (Testmodus, keine echte Zahlung)' : ''}` : 'Noch kein Tarif gewählt.' }), h('a', { href: '#/plan', text: 'Tarif & Abo' })),
-      h('section', { class: 'card' }, h('h2', { text: 'Telefonie' }), h('p', { text: 'Rufnummer, Weiterleitung und die Anleitung für Ihren Telefonanbieter.' }), h('a', { href: '#/telephony', text: 'Zur Telefonie' })),
+        h('p', { class: 'muted hero__count', text: `${done} von ${ob.steps.length} Schritten erledigt` }), h('progress', { class: 'meter', max: ob.steps.length, value: done, 'aria-label': 'Fortschritt der Einrichtung', text: `${done} von ${ob.steps.length}` }),
+        h('div', { class: 'hero__act' }, h('a', { class: 'tv-btn tv-btn--primary', href: '#/einrichtung' }, cta, icon('arrow')))),
+      h('nav', { class: 'statusline card-free', 'aria-label': 'Status auf einen Blick' }, item('#/assistant', 'Assistent', stL), item('#/telephony', 'Telefonie', tel ? tel.label : 'Details ansehen'), planTxt && item('#/plan', 'Tarif', planTxt)),
       callsCard,
-      h('section', { class: 'card', 'aria-labelledby': 'dash-set' }, h('h2', { id: 'dash-set', text: 'Einstellungen' }), h('p', { text: 'Begrüßung, Verabschiedung, Regeln und Rufnummer Ihres Assistenten ändern.' }), h('a', { class: 'btn btn--secondary', href: '#/assistant', text: 'Assistent einstellen' })),
-      can.manage && h('section', { class: 'card' }, h('h2', { text: 'Team' }), h('p', { text: 'Personen einladen und Rollen verwalten.' }), h('a', { href: '#/team', text: 'Zum Team' })));
+      h('div', { class: 'stack dash__side' }, openSteps(ob),
+        h('section', { class: 'card', 'aria-labelledby': 'dash-set' }, h('h2', { id: 'dash-set', text: 'Schnellzugriff' }),
+          ROWS([['#/assistant', 'Assistent einstellen', 'Begrüßung, Verabschiedung, Regeln und Rufnummer Ihres Assistenten ändern', 'sliders'], ['#/telephony', 'Telefonie', 'Rufnummer, Weiterleitung und die Anleitung für Ihren Telefonanbieter', 'phone'], ['#/plan', 'Tarif & Abo', 'Plan, Nutzung und Rechnungen', 'card'], can.manage && ['#/team', 'Team', 'Personen einladen und Rollen verwalten', 'users'],
+            ['#/', 'Telvo Assist fragen', 'Hilfe zur Konfiguration, direkt im Gespräch', 'spark', (e) => { e.preventDefault(); document.querySelector('.tva-fab')?.click(); }]]))));
   });
   return root;
 }
@@ -58,8 +63,8 @@ export function dashboard() {
 function openSteps(ob) {
   const open = ob.steps.filter((x) => !['done', 'optional'].includes(x.state));
   return h('section', { class: 'card', 'aria-labelledby': 'dash-open' }, h('h2', { id: 'dash-open', text: 'Offene Konfigurationsschritte' }),
-    open.length ? h('ul', { class: 'gates' }, open.slice(0, 5).map((x) => h('li', { class: 'is-open' }, h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon('alert')), h('div', null, h('strong', { text: x.label }), x.hint && h('p', { class: 'muted', text: x.hint }), h('a', { href: /^#\//.test(x.href || '') ? x.href : '#/einrichtung', text: 'Zum Schritt' })))))
-      : h('p', { text: 'Aktuell ist nichts weiter zu tun.' }));
+    open.length ? h('ul', { class: 'gates checklist' }, open.slice(0, 5).map((x) => h('li', { class: 'is-open' }, h('span', { class: 'gate__i', 'aria-hidden': 'true' }, icon('chevron-right')), h('div', null, h('strong', { text: x.label }), x.hint && h('p', { class: 'muted', text: x.hint }), h('a', { class: 'textlink', href: /^#\//.test(x.href || '') ? x.href : '#/einrichtung', text: 'Zum Schritt' })))))
+      : h('p', { class: 'muted', text: 'Aktuell ist nichts weiter zu tun.' }));
 }
 
 /* ---------- Telefonie / Aktivierung ---------- */
@@ -73,10 +78,10 @@ export function telephony() {
     const nr = (a.active || a.draft)?.model?.rufnummer; const NUM = { weiterleitung: 'Bestehende Nummer weiterleiten', neu: 'Neue Nummer', unklar: 'Noch unklar' };
     const [stL, stT] = STATUS[a.status] || [a.status, ''];
     el.append(
-      h('section', { class: 'card' }, h('h2', { text: 'Status' }), h('p', null, h('span', { class: `pill ${a.status === 'aktiv' ? 'pill--ok' : ''}`, text: stL })), h('p', { text: stT })),
+      h('section', { class: 'card' }, h('h2', { text: 'Status' }), h('p', null, h('span', { class: pillCls(a.status === 'aktiv' ? 'ok' : ''), text: stL })), h('p', { text: stT })),
       h('section', { class: 'card' }, h('h2', { text: 'Rufnummer' }),
         nr ? h('dl', { class: 'kv' }, h('dt', { text: 'Variante' }), h('dd', { text: NUM[nr.variante] || nr.variante }), nr.variante === 'weiterleitung' && [h('dt', { text: 'Ihre bestehende Nummer' }), h('dd', { text: nr.bestehendeNummer || '–' })]) : h('p', { class: 'muted', text: 'Noch keine Angaben.' }),
-        h('p', { class: 'muted', text: 'Rufnummer und Weiterleitung richtet die automatische Einrichtung für Sie ein. Den aktuellen Stand und Hinweise zur Weiterleitung sehen Sie unter „Einrichtung“.' }), h('a', { href: '#/einrichtung', text: 'Zur Einrichtung' }), ' · ', h('a', { href: '#/assistant', text: 'Rufnummer-Angaben ändern' })),
+        h('p', { class: 'muted', text: 'Rufnummer und Weiterleitung richtet die automatische Einrichtung für Sie ein. Den aktuellen Stand und Hinweise zur Weiterleitung sehen Sie unter „Einrichtung“.' }), h('a', { class: 'textlink', href: '#/einrichtung', text: 'Zur Einrichtung' }), ' · ', h('a', { class: 'textlink', href: '#/assistant', text: 'Rufnummer-Angaben ändern' })),
       telephonyCard(ts, sys),
       h('section', { class: 'card' }, h('h2', { text: 'Voraussetzungen' }), gateList(r.gates), h('ul', { class: 'info' }, r.info.map((t) => h('li', { text: t })))),
       h('section', { class: 'card' }, h('h2', { id: 'act-h', tabindex: '-1', text: 'Aktivierung und Betrieb' }), activation(a, r, run)));
@@ -86,15 +91,15 @@ export function telephony() {
 /** Telefonie-Status mit Weiterleitungsanleitung; kennzeichnet Testmodus (Sandbox) und den E-Mail-Platzhaltermodus ausdrücklich. */
 function telephonyCard(ts, sys) {
   if (!ts) return null;
-  const ROUTING_PILL = { ok: 'pill--ok', degraded: 'pill--blocked', unreachable: 'pill--bad' };
+  const ROUTING_PILL = { ok: 'ok', degraded: 'blocked', unreachable: 'bad' };
   const ins = ts.instructions;
   return h('section', { class: 'card', 'aria-labelledby': 'tel-status-h' }, h('h2', { id: 'tel-status-h', text: 'Telefonie-Status' }),
     ts.simulated && banner('warn', h('p', null, h('strong', { text: 'Testmodus (Sandbox): ' }), 'Es ist keine echte Rufnummer geschaltet. Nichts davon ist live und der Assistent nimmt keine Anrufe an.')),
-    h('p', null, h('span', { class: `pill ${ts.state === 'aktiv' ? 'pill--ok' : ''}`, text: ts.label }), ' ', ts.hint),
+    h('p', null, h('span', { class: pillCls(ts.state === 'aktiv' ? 'ok' : ''), text: ts.label }), ' ', ts.hint),
     h('dl', { class: 'kv' },
       h('dt', { text: 'Rufnummer' }), h('dd', { text: ts.number || (ts.simulatedNumber ? `${ts.simulatedNumber} (simuliert, keine echte Nummer)` : 'Noch nicht zugeteilt') }),
       ts.route && [h('dt', { text: 'Annahme von Anrufen' }), h('dd', { text: ts.route.status === 'aktiv' ? 'Aktiv' : 'Angehalten' })],
-      h('dt', { text: 'Erreichbarkeit der Telefonie' }), h('dd', null, h('span', { class: `pill ${ROUTING_PILL[ts.routing.state] || ''}`, text: ts.routing.label }), ts.routing.detail ? ` ${ts.routing.detail}` : '')),
+      h('dt', { text: 'Erreichbarkeit der Telefonie' }), h('dd', null, h('span', { class: pillCls(ROUTING_PILL[ts.routing.state] || ''), text: ts.routing.label }), ts.routing.detail ? ` ${ts.routing.detail}` : '')),
     ins && h('details', { class: 'stack' }, h('summary', { text: ins.title }), h('ol', null, ins.steps.map((t) => h('li', { text: t }))), h('ul', { class: 'info' }, ins.notes.map((t) => h('li', { text: t })))),
     sys?.mail && !sys.mail.live && banner('info', h('p', null, h('strong', { text: 'E-Mail-Benachrichtigungen (Platzhalter): ' }), 'Der E-Mail-Versand ist noch nicht eingerichtet; Statusmeldungen werden vorerst nicht per E-Mail verschickt. Den aktuellen Stand sehen Sie hier im Portal.')));
 }
@@ -106,7 +111,7 @@ function activation(a, r, rerun) {
     catch (e) { toast(e instanceof ApiError && e.status === 409 ? `${errText(e)} Die Ansicht wurde aktualisiert.` : errText(e), 'err'); if (e instanceof ApiError && e.status === 409) await rerun(); }
     document.getElementById('act-h')?.focus();
   };
-  if (a.status !== 'aktiv' && a.status !== 'pausiert') box.append(h('p', { text: a.status === 'aktivierung_angefragt' ? 'Ihr Assistent wird gerade eingerichtet. Fortschritt, Test und Freigabe finden Sie unter „Einrichtung“.' : 'Die Aktivierung läuft vollständig über die Einrichtung: starten, testen, freigeben.' }), h('a', { class: 'btn btn--primary', href: '#/einrichtung', text: 'Zur Einrichtung' }));
+  if (a.status !== 'aktiv' && a.status !== 'pausiert') box.append(h('p', { text: a.status === 'aktivierung_angefragt' ? 'Ihr Assistent wird gerade eingerichtet. Fortschritt, Test und Freigabe finden Sie unter „Einrichtung“.' : 'Die Aktivierung läuft vollständig über die Einrichtung: starten, testen, freigeben.' }), h('a', { class: 'tv-btn tv-btn--primary', href: '#/einrichtung', text: 'Zur Einrichtung' }));
   else if (a.status === 'aktiv' || a.status === 'pausiert') {
     const pause = a.status === 'aktiv';
     const b = can.manage ? button(pause ? 'Assistent pausieren' : 'Assistent fortsetzen', { variant: pause ? 'secondary' : 'primary' }) : null;
@@ -138,7 +143,7 @@ export function plan() {
     if (s) {
       const cur = pl.plans.find((p) => p.id === s.planId);
       el.append(h('section', { class: 'card' }, h('h2', { text: 'Ihr aktueller Stand' }),
-        h('dl', { class: 'kv' }, h('dt', { text: 'Tarif' }), h('dd', { text: cur?.name || planName(s.planId) }), h('dt', { text: 'Abrechnung' }), h('dd', { text: s.billingInterval === 'yearly' ? 'Jährlich' : 'Monatlich' }), h('dt', { text: 'Status' }), h('dd', { text: `${SUB[s.status] || s.status}${s.simulated ? ' (Testmodus)' : ''}` }), h('dt', { text: 'Zahlung' }), h('dd', null, h('span', { class: `pill${s.paymentState === 'aktiv' ? ' pill--ok' : s.paymentState === 'problem' || s.paymentState === 'abweichend' ? ' pill--blocked' : ''}`, text: PAYSTATE[s.paymentState]?.[0] || '–' }), ' ', PAYSTATE[s.paymentState]?.[1](s) || ''),
+        h('dl', { class: 'kv' }, h('dt', { text: 'Tarif' }), h('dd', { text: cur?.name || planName(s.planId) }), h('dt', { text: 'Abrechnung' }), h('dd', { text: s.billingInterval === 'yearly' ? 'Jährlich' : 'Monatlich' }), h('dt', { text: 'Status' }), h('dd', { text: `${SUB[s.status] || s.status}${s.simulated ? ' (Testmodus)' : ''}` }), h('dt', { text: 'Zahlung' }), h('dd', null, h('span', { class: pillCls(s.paymentState === 'aktiv' ? 'ok' : s.paymentState === 'problem' || s.paymentState === 'abweichend' ? 'blocked' : ''), text: PAYSTATE[s.paymentState]?.[0] || '–' }), ' ', PAYSTATE[s.paymentState]?.[1](s) || ''),
           s.priceCents != null && [h('dt', { text: 'Preis' }), h('dd', { text: `${eur(s.priceCents)} ${s.billingInterval === 'yearly' ? 'pro Jahr' : 'pro Monat'}${s.priceConfirmed === false ? ' (vorläufig)' : ''}` })],
           s.periodEnd && [h('dt', { text: 'Laufzeit bis' }), h('dd', { text: dt(s.periodEnd) })], (s.pendingPlan || s.pendingPlanId) && [h('dt', { text: 'Vorgemerkter Wechsel' }), h('dd', { text: `${s.pendingPlan?.name || planName(s.pendingPlan?.id || s.pendingPlanId)}, gilt ab ${dt(s.pendingPlan?.effectiveFrom || s.effectiveFrom || s.periodEnd)}. Bis dahin bleibt Ihr bisheriger Tarif bestehen; bis dahin wird nichts abgerechnet.` })]),
         can.billing && s.status === 'gekuendigt' && button('Kündigung zurücknehmen', { variant: 'primary', onclick: async () => { try { await post('/billing/subscription', { planId: s.planId, interval: s.billingInterval }); toast('Tarif fortgesetzt.'); run(); } catch (e) { toast(errText(e), 'err'); } } }),
@@ -165,7 +170,7 @@ export function plan() {
     /* Abrechnungsintervall */
     const sw = h('fieldset', { class: 'field group seg' }, h('legend', { text: 'Abrechnungsintervall' }), h('div', { class: 'choices choices--row' }, [['monthly', 'Monatlich'], ['yearly', 'Jährlich']].map(([v, l]) => {
       const id = `iv-${v}`; const i = h('input', { type: 'radio', id, name: 'interval', value: v, checked: interval === v, disabled: ivLocked && v !== interval });
-      i.addEventListener('change', () => { interval = v; paint(); }); return h('label', { class: 'choice', for: id }, i, h('span', { text: l + (v === 'yearly' ? ' (günstiger)' : '') })); })));
+      i.addEventListener('change', () => { interval = v; paint(); }); return h('label', { class: 'choice tv-radio', for: id }, i, h('span', { text: l + (v === 'yearly' ? ' (günstiger)' : '') })); })));
     el.append(sw);
     if (ivLocked) el.append(h('p', { class: 'muted', text: `Ihr Tarif wird ${s.billingInterval === 'yearly' ? 'jährlich' : 'monatlich'} abgerechnet. Das Intervall können Sie erst zur Verlängerung${s.periodEnd ? ` am ${dt(s.periodEnd)}` : ''} ändern; bei Fragen hilft Ihnen unser Support.` }));
     const grid = h('div', { class: 'plans' }); el.append(grid);
@@ -176,12 +181,12 @@ export function plan() {
         const curPlan = s && s.planId === p.id && s.status !== 'beendet';
         const pend = s?.pendingPlan || (s?.pendingPlanId ? { id: s.pendingPlanId } : null); const isPend = pend && pend.id === p.id; const canUndo = isCur && pend && s.status !== 'gekuendigt';
         const label = isPend ? `Vorgemerkt${(pend.effectiveFrom || s.periodEnd) ? ' ab ' + dt(pend.effectiveFrom || s.periodEnd) : ''}` : canUndo ? 'Wechsel zurücknehmen' : isCur ? (s.status === 'gekuendigt' ? 'Fortsetzen' : 'Aktueller Tarif') : curPlan ? 'Intervall wechseln' : 'Diesen Tarif wählen';
-        const b = p.selectable ? button(label, { variant: (isCur && s.status !== 'gekuendigt' && !canUndo) || isPend ? 'secondary' : 'primary', block: true, disabled: !can.billing || isPend || (isCur && s.status !== 'gekuendigt' && !canUndo) }) : h('a', { class: 'btn btn--secondary btn--block', href: '../kontakt.html', text: 'Auf Anfrage – Kontakt aufnehmen' });
+        const b = p.selectable ? button(label, { variant: (isCur && s.status !== 'gekuendigt' && !canUndo) || isPend ? 'secondary' : 'primary', block: true, disabled: !can.billing || isPend || (isCur && s.status !== 'gekuendigt' && !canUndo) }) : h('a', { class: 'tv-btn tv-btn--secondary tv-btn--block', href: '../kontakt.html', text: 'Auf Anfrage – Kontakt aufnehmen' });
         if (p.selectable) b.addEventListener('click', busy(b, async () => { try { const r = await post('/billing/subscription', { planId: p.id, interval }); if (r.checkoutUrl && /^https:\/\//.test(r.checkoutUrl)) { location.href = r.checkoutUrl; return; } const m = { neu: pay.driver === 'none' ? 'Tarifwahl vorgemerkt. Es wurde nichts abgerechnet.' : pay.driver === 'sandbox' ? 'Testmodus: Bezahlvorgang vorbereitet. Simulieren Sie unten die Zahlung.' : 'Tarif gewählt.', intervall_geaendert: 'Abrechnungsintervall geändert.', gewechselt: 'Tarif gewechselt.', upgrade_vorgemerkt: 'Tarifwechsel vorgemerkt. Er gilt erst ab dem Ende des laufenden Zeitraums; bis dahin bleibt Ihr bisheriger Tarif aktiv. Es wurde nichts abgerechnet.', downgrade_vorgemerkt: 'Tarifwechsel vorgemerkt. Er gilt erst ab dem Ende des laufenden Zeitraums; bis dahin bleibt Ihr bisheriger Tarif aktiv.', wechsel_zurueckgenommen: 'Der vorgemerkte Wechsel wurde zurückgenommen. Ihr Tarif bleibt unverändert.', fortgesetzt: 'Tarif fortgesetzt.', unveraendert: 'Dieser Tarif ist bereits gewählt.' }; toast(m[r.change] || 'Gespeichert.'); host.dataset.ivSet = ''; run(); } catch (e) { toast(errText(e), 'err'); } }));
         const y = p.yearly;
-        return h('article', { class: `card plan${curPlan ? ' plan--cur' : ''}`, 'aria-labelledby': `pl-${p.id}` }, h('h2', { id: `pl-${p.id}`, text: p.name }),
+        return h('article', { class: `card plan${curPlan ? ' plan--cur' : ''}${p.id === 'business' && p.selectable ? ' plan--rec' : ''}`, 'aria-labelledby': `pl-${p.id}` }, h('div', { class: 'plan__top' }, h('h2', { id: `pl-${p.id}`, text: p.name }), curPlan ? h('span', { class: pillCls('ok'), text: 'Ihr Tarif' }) : p.id === 'business' && p.selectable ? h('span', { class: 'tv-badge tv-badge--brand', text: 'Empfohlen' }) : null),
           !p.selectable ? h('p', { class: 'price' }, h('strong', { text: 'Auf Anfrage' }))
-            : interval === 'yearly' && y ? [h('p', { class: 'price' }, h('strong', { text: eur(y.perMonthCents) }), ' pro Monat bei jährlicher Zahlung'), h('p', null, h('span', { class: 'pill pill--ok', text: `${y.discountPct} % Rabatt` }), ` Jahrespreis: ${eur(y.totalCents)} (statt ${eur(p.monthlyCents * 12)})`)]
+            : interval === 'yearly' && y ? [h('p', { class: 'price' }, h('strong', { text: eur(y.perMonthCents) }), ' pro Monat bei jährlicher Zahlung'), h('p', null, h('span', { class: pillCls('ok'), text: `${y.discountPct} % Rabatt` }), ` Jahrespreis: ${eur(y.totalCents)} (statt ${eur(p.monthlyCents * 12)})`)]
               : h('p', { class: 'price' }, h('strong', { text: eur(p.monthlyCents) }), ' pro Monat'),
           p.selectable && p.priceConfirmed === false && h('p', { class: 'muted', text: 'Preis vorläufig, noch nicht bestätigt' }),
           p.selectable && h('p', { class: 'muted', text: `Einrichtung: ${setup(p)}` }), p.includedMinutes && h('p', { class: 'muted', text: `${p.includedMinutes} Minuten inklusive` }),
@@ -190,7 +195,7 @@ export function plan() {
     }
     paint();
     if (inv) el.append(h('section', { class: 'card', 'aria-labelledby': 'inv-h' }, h('h2', { id: 'inv-h', text: 'Rechnungen' }),
-      inv.invoices.length ? h('ul', { class: 'vlist' }, inv.invoices.map((i) => h('li', null, h('div', null, h('strong', { text: `Rechnung ${i.number}` }), ' ', h('span', { class: 'pill', text: { offen: 'Offen', bezahlt: 'Bezahlt', storniert: 'Storniert' }[i.status] || i.status }), i.simulated && [' ', h('span', { class: 'pill pill--blocked', text: 'Testbeleg' })], h('p', { class: 'muted', text: `${dt(i.issuedAt)} · ${(i.amountCents / 100).toLocaleString('de-DE', { style: 'currency', currency: i.currency || 'EUR' })}` })), i.url && h('a', { class: 'btn btn--secondary btn--sm', href: i.url, target: '_blank', rel: 'noopener', text: 'Ansehen', 'aria-label': `Rechnung ${i.number} ansehen` }))))
+      inv.invoices.length ? h('ul', { class: 'vlist' }, inv.invoices.map((i) => h('li', null, h('div', null, h('strong', { text: `Rechnung ${i.number}` }), ' ', h('span', { class: pillCls(), text: { offen: 'Offen', bezahlt: 'Bezahlt', storniert: 'Storniert' }[i.status] || i.status }), i.simulated && [' ', h('span', { class: pillCls('blocked'), text: 'Testbeleg' })], h('p', { class: 'muted', text: `${dt(i.issuedAt)} · ${(i.amountCents / 100).toLocaleString('de-DE', { style: 'currency', currency: i.currency || 'EUR' })}` })), i.url && h('a', { class: 'tv-btn tv-btn--secondary tv-btn--sm', href: i.url, target: '_blank', rel: 'noopener', text: 'Ansehen', 'aria-label': `Rechnung ${i.number} ansehen` }))))
         : h('p', { class: 'muted', text: 'Keine Rechnungen.' })));
   });
   return root;
@@ -208,7 +213,7 @@ export function account(refreshMe, rerender) {
   const nb = button('Name speichern', { variant: 'secondary', sm: true });
   nb.addEventListener('click', busy(nb, async () => { if (!name.input.value.trim()) { name.setError('Bitte geben Sie einen Namen an.'); return; } name.setError(''); try { await api('PATCH', '/me', { body: { name: name.input.value.trim() } }); await refreshMe(); toast('Name gespeichert.'); } catch (e) { name.setError(errText(e)); } }));
   root.append(h('section', { class: 'card' }, h('h2', { text: 'Profil' }), h('dl', { class: 'kv' }, h('dt', { text: 'E-Mail-Adresse' }), h('dd', { text: u.email }), h('dt', { text: 'Rolle' }), h('dd', { text: ROLE_LABEL[role()] || role() }), h('dt', { text: 'Firma' }), h('dd', { text: membership()?.name || '–' }), h('dt', { text: 'E-Mail bestätigt' }), h('dd', { text: u.emailVerified ? 'Ja' : 'Nein' })), name.el, nb));
-  if (can.manage) root.append(h('section', { class: 'card' }, h('h2', { text: 'Team' }), h('p', { text: 'Teammitglieder einladen, Rollen ändern und Zugänge entfernen.' }), h('a', { class: 'btn btn--secondary', href: '#/team', text: 'Team verwalten' })));
+  if (can.manage) root.append(h('section', { class: 'card' }, h('h2', { text: 'Team' }), h('p', { text: 'Teammitglieder einladen, Rollen ändern und Zugänge entfernen.' }), h('a', { class: 'tv-btn tv-btn--secondary', href: '#/team', text: 'Team verwalten' })));
   /* Passwort */
   const cur = textField({ label: 'Aktuelles Passwort', type: 'password', autocomplete: 'current-password' });
   const nw = textField({ label: 'Neues Passwort', type: 'password', autocomplete: 'new-password', hint: 'Mindestens 10 Zeichen. Danach werden Ihre anderen Sitzungen beendet.' });
@@ -228,19 +233,19 @@ export function account(refreshMe, rerender) {
     while (mfaBox.children.length > 1) mfaBox.lastChild.remove();
     const required = m.memberships.some((x) => ['owner', 'admin', 'billing'].includes(x.role));
     if (u.mfaEnabled) {
-      mfaBox.append(h('p', null, h('span', { class: 'pill pill--ok', text: 'Aktiv' }), ' Ihr Konto ist mit einer Authenticator-App geschützt.'));
+      mfaBox.append(h('p', null, h('span', { class: pillCls('ok'), text: 'Aktiv' }), ' Ihr Konto ist mit einer Authenticator-App geschützt.'));
       if (required) mfaBox.append(h('p', { class: 'muted', text: 'Für Ihre Rolle ist sie verpflichtend und kann nicht deaktiviert werden.' }));
       else { const pw = textField({ label: 'Passwort', type: 'password', autocomplete: 'current-password' }), cd = textField({ label: 'Aktueller Code', inputmode: 'numeric', max: 8 }); const b = button('Deaktivieren', { variant: 'danger', sm: true });
         b.addEventListener('click', busy(b, async () => { try { await post('/me/mfa/disable', { password: pw.input.value, code: cd.input.value.trim() }); await refreshMe(); toast('Zwei-Faktor-Anmeldung deaktiviert.'); rerender(); } catch (e) { (e.code === 'passwort_falsch' ? pw : cd).setError(errText(e)); } }));
         mfaBox.append(pw.el, cd.el, b); }
     } else {
-      mfaBox.append(h('p', null, h('span', { class: 'pill', text: 'Nicht aktiv' }), ' Wir empfehlen die Zwei-Faktor-Anmeldung.'), button('Jetzt einrichten', { onclick: () => { while (mfaBox.children.length > 1) mfaBox.lastChild.remove(); mfaBox.append(mfa(async () => { await refreshMe(); toast('Zwei-Faktor-Anmeldung aktiv.'); rerender(); }, { embedded: true })); } }));
+      mfaBox.append(h('p', null, h('span', { class: pillCls(), text: 'Nicht aktiv' }), ' Wir empfehlen die Zwei-Faktor-Anmeldung.'), button('Jetzt einrichten', { onclick: () => { while (mfaBox.children.length > 1) mfaBox.lastChild.remove(); mfaBox.append(mfa(async () => { await refreshMe(); toast('Zwei-Faktor-Anmeldung aktiv.'); rerender(); }, { embedded: true })); } }));
     }
   };
   renderMfa();
   /* Produktinformationen (Double-Opt-In, unabhängig von Vertrags-E-Mails) */
   const nlMail = textField({ label: 'E-Mail-Adresse für Produktinformationen', type: 'email', value: u.email, autocomplete: 'email', name: 'nl-email' });
-  const nlBox = h('input', { type: 'checkbox', id: 'nl-consent' }); const nlErr = h('p', { class: 'field__err', id: 'nl-consent-err', 'aria-live': 'polite' }); nlBox.setAttribute('aria-describedby', 'nl-consent-err');
+  const nlBox = h('input', { type: 'checkbox', id: 'nl-consent' }); const nlErr = h('p', { class: 'field__err tv-field__error', id: 'nl-consent-err', 'aria-live': 'polite' }); nlBox.setAttribute('aria-describedby', 'nl-consent-err');
   const nlOut = h('div', { 'aria-live': 'polite' }); const nlBtn = button('Anmeldung anfordern', { variant: 'secondary', sm: true });
   nlBtn.addEventListener('click', busy(nlBtn, async () => {
     clear(nlOut); nlErr.textContent = '';
@@ -253,15 +258,15 @@ export function account(refreshMe, rerender) {
   }));
   root.append(h('section', { class: 'card' }, h('h2', { text: 'Produktinformationen per E-Mail' }),
     h('p', { text: 'Optional. Diese Einwilligung ist unabhängig von Ihrem Vertrag: Vertrags-, Sicherheits- und Systemnachrichten erhalten Sie in jedem Fall.' }), nlMail.el,
-    h('div', { class: 'field' }, h('label', { class: 'choice', for: 'nl-consent' }, nlBox, h('span', { text: 'Ich möchte Produktinformationen von Telvo per E-Mail erhalten und kann das jederzeit widerrufen.' })), nlErr),
+    h('div', { class: 'field tv-field' }, h('label', { class: 'choice tv-check', for: 'nl-consent' }, nlBox, h('span', { text: 'Ich möchte Produktinformationen von Telvo per E-Mail erhalten und kann das jederzeit widerrufen.' })), nlErr),
     nlBtn, nlOut, h('p', { class: 'muted', text: 'Sie erhalten zuerst eine Bestätigungs-E-Mail (Double-Opt-In). Abmelden können Sie sich jederzeit über den Abmeldelink am Ende jeder dieser E-Mails, ohne Anmeldung im Portal.' })));
   /* Sitzungen */
   const sh = h('div', null, loading()); root.append(h('section', { class: 'card' }, h('h2', { text: 'Aktive Sitzungen' }), sh));
   async function loadSessions() {
     try {
       const { sessions } = await get('/me/sessions'); clear(sh);
-      sh.append(h('ul', { class: 'vlist' }, sessions.map((s) => h('li', null, h('div', null, h('strong', { text: (s.userAgent || 'Unbekanntes Gerät').slice(0, 90) }), s.current && [' ', h('span', { class: 'pill pill--ok', text: 'Dieses Gerät' })], h('p', { class: 'muted', text: `Angemeldet ${dt(s.createdAt)} · zuletzt aktiv ${dt(s.lastSeenAt)}` })),
-        h('button', { class: 'btn btn--secondary btn--sm', type: 'button', text: s.current ? 'Abmelden' : 'Beenden', 'aria-label': s.current ? 'Auf diesem Gerät abmelden' : 'Sitzung beenden', onclick: async () => { if (s.current) return logout(); try { await api('DELETE', `/me/sessions/${s.id}`); toast('Sitzung beendet.'); loadSessions(); } catch (e) { toast(errText(e), 'err'); } } })))));
+      sh.append(h('ul', { class: 'vlist' }, sessions.map((s) => h('li', null, h('div', null, h('strong', { text: (s.userAgent || 'Unbekanntes Gerät').slice(0, 90) }), s.current && [' ', h('span', { class: pillCls('ok'), text: 'Dieses Gerät' })], h('p', { class: 'muted', text: `Angemeldet ${dt(s.createdAt)} · zuletzt aktiv ${dt(s.lastSeenAt)}` })),
+        h('button', { class: 'tv-btn tv-btn--secondary tv-btn--sm', type: 'button', text: s.current ? 'Abmelden' : 'Beenden', 'aria-label': s.current ? 'Auf diesem Gerät abmelden' : 'Sitzung beenden', onclick: async () => { if (s.current) return logout(); try { await api('DELETE', `/me/sessions/${s.id}`); toast('Sitzung beendet.'); loadSessions(); } catch (e) { toast(errText(e), 'err'); } } })))));
     } catch (e) { clear(sh).append(errorBox(e, loadSessions)); }
   }
   loadSessions();

@@ -1,0 +1,14 @@
+ok create liefert Schema v4
+ok migrate v2 → v4 erhält Daten und ergänzt Einzugsgebiet
+ok Branche Gastronomie vorhanden, Einzugsgebiet wird begrenzt
+ok normalize kappt Länge, Typen, Enums
+ok migrate v1 → v2
+ok validate meldet Pflichtfelder je Schritt
+ok Patch: kritische Pfade nur mit Bestätigung
+ok previewScript enthält kein HTML-Escaping-Bedarf (reiner Text)
+ok v4: v3-Daten laden unverändert, neue Felder erhalten Standardwerte
+ok v4: Felder werden validiert, begrenzt und von Steuerzeichen befreit
+ok v4: validate verlangt Reaktion bzw. Eskalation und mindestens einen Schritt je Eintrag
+ok v4: Patch-Pfade – kritische Pfade (Rückrufmodus, Konflikt mit Eskalation) brauchen Bestätigung, Rest nicht
+ok v4: previewScript und Wissensbasis berücksichtigen die neuen Felder als reinen Text
+13 Tests bestanden

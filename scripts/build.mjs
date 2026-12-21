@@ -1,3 +1,4 @@
+import { minifyCss } from './css-min.mjs';
 import { mkdir, rm, cp, readFile, writeFile, readdir, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -6,6 +7,8 @@ import config from '../site.config.mjs';
 import { esc, icon, minMonthly } from '../src/components/ui.mjs';
 import * as S from '../src/components/sections.mjs';
 import { wizardPage } from '../src/components/onboarding.mjs';
+import { spriteSvg } from '../src/components/icons.mjs';
+import { styleguideBody, styleguideCss } from '../src/components/styleguide.mjs';
 import { renderLegal, LEGAL_PAGES } from '../src/components/legal.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,7 +66,7 @@ const head = ({ title, description, path: pth = '/', noindex = false, og = true,
 <meta name="viewport" content="width=device-width, initial-scale=1${cover ? ', viewport-fit=cover' : ''}">
 <title>${esc(title + TITLE_SUFFIX)}</title>
 <meta name="description" content="${esc(description)}">
-<meta name="theme-color" content="#F7F4EE">
+<meta name="theme-color" content="#FFFFFF">
 ${preview ? '<meta name="robots" content="noindex,nofollow">' : noindex ? '<meta name="robots" content="noindex">' : ''}
 ${c.siteUrl ? `<link rel="canonical" href="${esc(abs(pth))}">` : ''}
 <meta property="og:type" content="website"><meta property="og:locale" content="de_DE"><meta property="og:site_name" content="Telvo">
@@ -128,8 +131,9 @@ await mkdir(dist, { recursive: true });
 for (const e of await readdir(dist)) if (e !== 'portal') await rm(path.join(dist, e), { recursive: true, force: true });
 await cp(path.join(root, 'public'), dist, { recursive: true });
 const css = [];
-for (const f of ['tokens', 'base', 'components', 'sections', 'hero', 'responsive', 'motion']) css.push(await readFile(path.join(root, 'src/styles', `${f}.css`), 'utf8'));
-await writeFile(path.join(dist, 'styles.css'), css.join('\n').replaceAll('url(/fonts/', `url(${base}/fonts/`));
+for (const f of ['tokens', 'base', 'components', 'ui', 'sections', 'hero', 'responsive', 'motion']) css.push(await readFile(path.join(root, 'src/styles', `${f}.css`), 'utf8'));
+await writeFile(path.join(dist, 'styles.css'), minifyCss(css.join('\n').replaceAll('url(/fonts/', `url(${base}/fonts/`)));
+await writeFile(path.join(dist, 'icons.svg'), spriteSvg());   // Icon-Sprite (gleiche Quelle wie icon() in ui.mjs und Portal)
 await cp(path.join(root, 'src/js/main.js'), path.join(dist, 'main.js'));
 await cp(path.join(root, 'src/js/motion.js'), path.join(dist, 'motion.js'));
 await cp(path.join(root, 'src/js/onboarding.js'), path.join(dist, 'onboarding.js'));
@@ -137,7 +141,7 @@ await cp(path.join(root, 'src/js/telvo-model.js'), path.join(dist, 'telvo-model.
 for (const f of ['assist-core.js', 'assist-widget.js', ...(hasVoice ? ['assist-voice.js'] : [])]) await cp(path.join(root, 'src/assist', f), path.join(dist, f));
 await cp(path.join(root, 'src/assist/assist-widget.css'), path.join(dist, 'assist-widget.css'));
 for (const f of ['telvo-phone.js', 'callback.js', 'hero-demo.js']) await cp(path.join(root, 'src/js', f), path.join(dist, f));
-await cp(path.join(root, 'src/styles/onboarding.css'), path.join(dist, 'onboarding.css'));
+await writeFile(path.join(dist, 'onboarding.css'), minifyCss(await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8')));
 // Cache-Busting: Inhalts-Hash an CSS/JS, damit neue Deployments sofort greifen.
 const js = (await readFile(path.join(root, 'src/js/main.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/motion.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/onboarding.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-model.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/telvo-phone.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/callback.js'), 'utf8')) + (await readFile(path.join(root, 'src/js/hero-demo.js'), 'utf8')) + (await readFile(path.join(root, 'src/styles/onboarding.css'), 'utf8')) + (await readFile(path.join(root, 'src/assist/assist-core.js'), 'utf8')) + (await readFile(path.join(root, 'src/assist/assist-widget.js'), 'utf8')) + (await readFile(path.join(root, 'src/assist/assist-widget.css'), 'utf8')) + (hasVoice ? await readFile(path.join(root, 'src/assist/assist-voice.js'), 'utf8') : '');
 const v = createHash('sha1').update(css.join('') + js).digest('hex').slice(0, 8);
@@ -149,6 +153,16 @@ for (const key of Object.keys(LEGAL_PAGES)) await writeFile(path.join(dist, LEGA
 if (!preview && c.siteUrl) {
   const urls = ['/', '/einrichtung.html', '/kontakt.html', ...(c.operator.rechtstexteFreigegeben ? Object.values(LEGAL_PAGES).map((d) => '/' + d.file).filter((u) => u !== '/kontakt.html') : [])];
   await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
+}
+/* Styleguide: nur im Vorschau-Build, noindex, nirgends verlinkt (docs/design-system.md). */
+if (preview) {
+  const sg = await styleguideBody(root);
+  await cp(path.join(root, 'src/js/styleguide.js'), path.join(dist, 'styleguide.js'));
+  for (const f of ['ui-app.css', 'ui-kit.css']) await writeFile(path.join(dist, f), minifyCss(await readFile(path.join(root, 'src/styles', f), 'utf8')));   // App-/Kit-Komponenten (Website lädt sie nicht)
+  await writeFile(path.join(dist, 'styleguide.html'), rebase(ver(`<!doctype html>
+<html lang="${c.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Styleguide – Telvo (Vorschau)</title>
+<meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ui-app.css"><link rel="stylesheet" href="/ui-kit.css"><style>${sg.style}${styleguideCss}</style></head>
+<body>${sg.html}<script src="/styleguide.js" defer></script></body></html>`)));
 }
 await writeFile(path.join(dist, 'robots.txt'), preview ? `User-agent: *\nDisallow: /\n` : `User-agent: *\nAllow: /\n${c.siteUrl ? `Sitemap: ${c.siteUrl}/sitemap.xml\n` : ''}`);
 console.log(`Modus: ${preview ? 'VORSCHAU (nicht produktiv)' : 'Produktion'} | Rechtsseiten: ${legalReport.join(', ')}`);

@@ -1,0 +1,216 @@
+
+===== QA Portal-Onboarding, Modus live, Hauptbreite 390x844 =====
+ok   API erreichbar 
+ok   Übergabe-Token vom Server erhalten (201)
+ok   Übergabe-Token sofort aus der URL entfernt 
+ok   Hinweis „Angaben werden übernommen“ sichtbar 
+ok   Registrierung → „Postfach prüfen“ 
+ok   Register-Request enthält handover und nicht zusätzlich draft 
+ok   E-Mail-Link aus Outbox bestätigt 
+ok   Anmeldung → MFA-Einrichtung (Pflicht für Inhaber) 
+ok   MFA aktiviert 
+ok   Übersicht zeigt Einrichtungsstatus 
+ok   Übersicht: keine ZIP-/„Aktivierung anfragen“-Texte 
+ok   Navigation enthält „Einrichtung“ 
+ok   [360] Übersicht (neu): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Übersicht (neu): kein „false/null/undefined“-Text 
+ok   [360] Übersicht (neu): Touch-Ziele ≥44px 
+ok   [360] Übersicht (neu): Kontrast AA 
+ok   [390] Übersicht (neu): kein horizontales Scrollen (Überstand 0px)
+ok   [390] Übersicht (neu): kein „false/null/undefined“-Text 
+ok   [390] Übersicht (neu): Touch-Ziele ≥44px 
+ok   [390] Übersicht (neu): Kontrast AA 
+ok   [768] Übersicht (neu): kein horizontales Scrollen (Überstand -15px)
+ok   [768] Übersicht (neu): kein „false/null/undefined“-Text 
+ok   [768] Übersicht (neu): Touch-Ziele ≥44px 
+ok   [768] Übersicht (neu): Kontrast AA 
+ok   [1280] Übersicht (neu): kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Übersicht (neu): kein „false/null/undefined“-Text 
+ok   [1280] Übersicht (neu): Touch-Ziele ≥44px 
+ok   [1280] Übersicht (neu): Kontrast AA 
+ok   Einrichtungsseite: „Noch nicht gestartet“ 
+ok   Offene Schritte werden benannt 
+ok   Ohne Voraussetzungen kein „Einrichtung starten“-Button 
+ok   [360] Einrichtung (vor Start): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Einrichtung (vor Start): kein „false/null/undefined“-Text 
+ok   [360] Einrichtung (vor Start): Touch-Ziele ≥44px 
+ok   [360] Einrichtung (vor Start): Kontrast AA 
+ok   [390] Einrichtung (vor Start): kein horizontales Scrollen (Überstand 0px)
+ok   [390] Einrichtung (vor Start): kein „false/null/undefined“-Text 
+ok   [390] Einrichtung (vor Start): Touch-Ziele ≥44px 
+ok   [390] Einrichtung (vor Start): Kontrast AA 
+ok   [768] Einrichtung (vor Start): kein horizontales Scrollen (Überstand -15px)
+ok   [768] Einrichtung (vor Start): kein „false/null/undefined“-Text 
+ok   [768] Einrichtung (vor Start): Touch-Ziele ≥44px 
+ok   [768] Einrichtung (vor Start): Kontrast AA 
+ok   [1280] Einrichtung (vor Start): kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Einrichtung (vor Start): kein „false/null/undefined“-Text 
+ok   [1280] Einrichtung (vor Start): Touch-Ziele ≥44px 
+ok   [1280] Einrichtung (vor Start): Kontrast AA 
+ok   Tarif: Hinweis „Preise vorläufig“ 
+ok   Tarif: monatlich zeigt keinen Rabatt 
+ok   Tarif: jährlich zeigt Rabatt, Monatspreis und Jahrespreis 
+ok   Tarif ohne Abo: keine Nutzungsanzeige mit falschen Daten (oder Kontingent n/a) 
+ok   Tarifwahl sendet interval=yearly {"planId":"starter","interval":"yearly"}
+ok   Tarif: aktueller Stand zeigt „Jährlich“ 
+ok   Nutzung: Balken mit Kontingent 500 
+ok   Nutzung: Text zusätzlich zum Balken 
+ok   Rechnungen: ehrlicher Leerzustand 
+ok   [360] Tarif (jährlich): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Tarif (jährlich): kein „false/null/undefined“-Text 
+ok   [360] Tarif (jährlich): Touch-Ziele ≥44px 
+ok   [360] Tarif (jährlich): Kontrast AA 
+ok   [390] Tarif (jährlich): kein horizontales Scrollen (Überstand 0px)
+ok   [390] Tarif (jährlich): kein „false/null/undefined“-Text 
+ok   [390] Tarif (jährlich): Touch-Ziele ≥44px 
+ok   [390] Tarif (jährlich): Kontrast AA 
+ok   [768] Tarif (jährlich): kein horizontales Scrollen (Überstand -15px)
+ok   [768] Tarif (jährlich): kein „false/null/undefined“-Text 
+ok   [768] Tarif (jährlich): Touch-Ziele ≥44px 
+ok   [768] Tarif (jährlich): Kontrast AA 
+ok   [1280] Tarif (jährlich): kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Tarif (jährlich): kein „false/null/undefined“-Text 
+ok   [1280] Tarif (jährlich): Touch-Ziele ≥44px 
+ok   [1280] Tarif (jährlich): Kontrast AA 
+ok   Übergabe-Angaben im Editor vorbelegt 
+ok   Editor: Änderung → „Ungespeicherte Änderungen“ 
+ok   Editor: nach ~2 s „Automatisch gespeichert“ 
+ok   Auto-Speichern: Entwurf serverseitig aktualisiert 
+ok   [360] Assistent: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Assistent: kein „false/null/undefined“-Text 
+ok   [360] Assistent: Touch-Ziele ≥44px 
+ok   [360] Assistent: Kontrast AA 
+ok   [390] Assistent: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Assistent: kein „false/null/undefined“-Text 
+ok   [390] Assistent: Touch-Ziele ≥44px 
+ok   [390] Assistent: Kontrast AA 
+ok   [768] Assistent: kein horizontales Scrollen (Überstand -15px)
+ok   [768] Assistent: kein „false/null/undefined“-Text 
+ok   [768] Assistent: Touch-Ziele ≥44px 
+ok   [768] Assistent: Kontrast AA 
+ok   [1280] Assistent: kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Assistent: kein „false/null/undefined“-Text 
+ok   [1280] Assistent: Touch-Ziele ≥44px 
+ok   [1280] Assistent: Kontrast AA 
+ok   Nach Veröffentlichung: Status „Bereit zur Einrichtung“ 
+ok   Assistentenseite: keine veralteten Aktivierungs-Texte 
+ok   „Einrichtung starten“ erscheint, sobald Voraussetzungen erfüllt sind 
+ok   Pool-Nummer (Testnummer) angelegt 200
+ok   Upload: TXT in Liste 
+ok   Upload: PDF und DOCX akzeptiert, .exe clientseitig abgelehnt 
+ok   Server hat genau 3 Dokumente (TXT, PDF, DOCX) 3
+ok   [360] Einrichtung (Dokumente, bereit): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Einrichtung (Dokumente, bereit): kein „false/null/undefined“-Text 
+ok   [360] Einrichtung (Dokumente, bereit): Touch-Ziele ≥44px 
+ok   [360] Einrichtung (Dokumente, bereit): Kontrast AA 
+ok   [390] Einrichtung (Dokumente, bereit): kein horizontales Scrollen (Überstand 0px)
+ok   [390] Einrichtung (Dokumente, bereit): kein „false/null/undefined“-Text 
+ok   [390] Einrichtung (Dokumente, bereit): Touch-Ziele ≥44px 
+ok   [390] Einrichtung (Dokumente, bereit): Kontrast AA 
+ok   [768] Einrichtung (Dokumente, bereit): kein horizontales Scrollen (Überstand -15px)
+ok   [768] Einrichtung (Dokumente, bereit): kein „false/null/undefined“-Text 
+ok   [768] Einrichtung (Dokumente, bereit): Touch-Ziele ≥44px 
+ok   [768] Einrichtung (Dokumente, bereit): Kontrast AA 
+ok   [1280] Einrichtung (Dokumente, bereit): kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Einrichtung (Dokumente, bereit): kein „false/null/undefined“-Text 
+ok   [1280] Einrichtung (Dokumente, bereit): Touch-Ziele ≥44px 
+ok   [1280] Einrichtung (Dokumente, bereit): Kontrast AA 
+ok   Verlaufsabschnitt vorhanden (leer vor Start) 
+Tab-Reihenfolge (390px): button:Einrichtung starten > a:Dokumente > button:preise.txt löschen > button:leistungen.pdf löschen > button:angebot.docx löschen > input:f102 > button:Hochladen > a:Tarif ansehen > a:Übersicht > a:Einrichtung > a:Assistent > a:Tarif > button:Mehr > button:Telvo Assist öffnen
+ok   Start → laufender Auftrag sichtbar 
+ok   Status schreitet automatisch fort bis „Bereit zur Prüfung und Freigabe“ (ohne Neuladen) 
+Polling-Anfragen während des Fortschritts: 1
+ok   Polling hat mindestens einmal automatisch nachgeladen 1
+ok   aria-live-Region meldet Statusänderung "Status geändert: Bereit zur Prüfung und Freigabe. Bitte prüfen Sie das Testgespr"
+ok   Testmodus-Hinweis nur im Live-Lauf sichtbar 
+ok   Testergebnisse mit Kennzeichnung „simuliert“ 
+ok   PDF und DOCX: Text echt ausgelesen und übernommen 
+ok   TXT: in Wissensbasis übernommen 
+ok   Telefonieabschnitt vorhanden forwardingTarget=+4930627384
+ok   [360] Einrichtung (bereit zur Prüfung): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Einrichtung (bereit zur Prüfung): kein „false/null/undefined“-Text 
+ok   [360] Einrichtung (bereit zur Prüfung): Touch-Ziele ≥44px 
+ok   [360] Einrichtung (bereit zur Prüfung): Kontrast AA 
+ok   [390] Einrichtung (bereit zur Prüfung): kein horizontales Scrollen (Überstand 0px)
+ok   [390] Einrichtung (bereit zur Prüfung): kein „false/null/undefined“-Text 
+ok   [390] Einrichtung (bereit zur Prüfung): Touch-Ziele ≥44px 
+ok   [390] Einrichtung (bereit zur Prüfung): Kontrast AA 
+ok   [768] Einrichtung (bereit zur Prüfung): kein horizontales Scrollen (Überstand -15px)
+ok   [768] Einrichtung (bereit zur Prüfung): kein „false/null/undefined“-Text 
+ok   [768] Einrichtung (bereit zur Prüfung): Touch-Ziele ≥44px 
+ok   [768] Einrichtung (bereit zur Prüfung): Kontrast AA 
+ok   [1280] Einrichtung (bereit zur Prüfung): kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Einrichtung (bereit zur Prüfung): kein „false/null/undefined“-Text 
+ok   [1280] Einrichtung (bereit zur Prüfung): Touch-Ziele ≥44px 
+ok   [1280] Einrichtung (bereit zur Prüfung): Kontrast AA 
+ok   Testgespräch: „Simulation – kein echter Anruf“ 
+ok   Testgespräch zeigt Skript 
+ok   Freigabe-Dialog offen 
+ok   Dialog: Testmodus-Hinweis passend zum Modus 
+ok   [390] Freigabe-Dialog: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Freigabe-Dialog: kein „false/null/undefined“-Text 
+ok   [390] Freigabe-Dialog: Touch-Ziele ≥44px 
+ok   [390] Freigabe-Dialog: Kontrast AA 
+ok   Dialog: ohne Haken Fehlermeldung 
+ok   Dialog: ohne Passwort Fehlermeldung 
+ok   Falsches Passwort: Dialog bleibt offen, Zustand unverändert 
+ok   Richtiges Passwort: Dialog schließt 
+ok   Nach Freigabe: „Aktivierung läuft“ 
+ok   Live-Voraussetzung „Vertrag“ als offen angezeigt (ohne bestätigtes Abo) 
+ok   Vertrag (Dev-Betreiber) bestätigt 200
+ok   Status wird automatisch „Aktiv“ (ohne Neuladen) 
+ok   Assistent serverseitig aktiv 
+ok   Live: kein Testmodus-Hinweis 
+ok   [360] Einrichtung (aktiv): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Einrichtung (aktiv): kein „false/null/undefined“-Text 
+ok   [360] Einrichtung (aktiv): Touch-Ziele ≥44px 
+ok   [360] Einrichtung (aktiv): Kontrast AA 
+ok   [390] Einrichtung (aktiv): kein horizontales Scrollen (Überstand 0px)
+ok   [390] Einrichtung (aktiv): kein „false/null/undefined“-Text 
+ok   [390] Einrichtung (aktiv): Touch-Ziele ≥44px 
+ok   [390] Einrichtung (aktiv): Kontrast AA 
+ok   [768] Einrichtung (aktiv): kein horizontales Scrollen (Überstand -15px)
+ok   [768] Einrichtung (aktiv): kein „false/null/undefined“-Text 
+ok   [768] Einrichtung (aktiv): Touch-Ziele ≥44px 
+ok   [768] Einrichtung (aktiv): Kontrast AA 
+ok   [1280] Einrichtung (aktiv): kein horizontales Scrollen (Überstand -15px)
+ok   [1280] Einrichtung (aktiv): kein „false/null/undefined“-Text 
+ok   [1280] Einrichtung (aktiv): Touch-Ziele ≥44px 
+ok   [1280] Einrichtung (aktiv): Kontrast AA 
+ok   Verlauf zeigt mehrere Einträge 
+ok   Kein Polling mehr nach Seitenwechsel 
+ok   Regression: Übersicht lädt 
+ok   [390] Regression Übersicht: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Regression Übersicht: kein „false/null/undefined“-Text 
+ok   [390] Regression Übersicht: Touch-Ziele ≥44px 
+ok   [390] Regression Übersicht: Kontrast AA 
+ok   Regression: Telefonie lädt 
+ok   [390] Regression Telefonie: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Regression Telefonie: kein „false/null/undefined“-Text 
+ok   [390] Regression Telefonie: Touch-Ziele ≥44px 
+ok   [390] Regression Telefonie: Kontrast AA 
+ok   Regression: Konto lädt 
+ok   [390] Regression Konto: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Regression Konto: kein „false/null/undefined“-Text 
+ok   [390] Regression Konto: Touch-Ziele ≥44px 
+ok   [390] Regression Konto: Kontrast AA 
+ok   Regression: Team lädt 
+ok   [390] Regression Team: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Regression Team: kein „false/null/undefined“-Text 
+ok   [390] Regression Team: Touch-Ziele ≥44px 
+ok   [390] Regression Team: Kontrast AA 
+ok   Regression: Assistent lädt 
+ok   [390] Regression Assistent: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Regression Assistent: kein „false/null/undefined“-Text 
+ok   [390] Regression Assistent: Touch-Ziele ≥44px 
+ok   [390] Regression Assistent: Kontrast AA 
+ok   Regression: Anrufe lädt 
+ok   [390] Regression Anrufe: kein horizontales Scrollen (Überstand 0px)
+ok   [390] Regression Anrufe: kein „false/null/undefined“-Text 
+ok   [390] Regression Anrufe: Touch-Ziele ≥44px 
+ok   [390] Regression Anrufe: Kontrast AA 
+ok   Telefonie: Pausieren-Aktion bei aktivem Assistenten 
+Konsolenfehler/Warnungen: 0
+ok   Keine Konsolenfehler/-warnungen im gesamten Lauf (0)
+
+Ergebnis (live): 209 bestanden, 0 fehlgeschlagen. Audits: 35; Überlauf 0, Touch 0, Kontrast 0, Junk 0.

@@ -1,5 +1,5 @@
 /* Team: Mitglieder, Rollen, Einladungen (nur Inhaber und Administratoren; der Server prüft jede Aktion erneut). */
-import { h, clear, state, api, get, post, ApiError, can, role, ROLE_LABEL, banner, errorBox, textField, selectField, button, busy, toast, confirmDialog, loading, dt, selectTenant, errText } from './core.js';
+import { pageHead, pillCls, h, clear, state, api, get, post, ApiError, can, role, ROLE_LABEL, banner, errorBox, textField, selectField, button, busy, toast, confirmDialog, loading, dt, selectTenant, errText } from './core.js';
 
 const MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 /** Rollen, die die eigene Rolle vergeben darf (Spiegel von GRANTABLE im Server). */
@@ -7,12 +7,11 @@ const grantable = () => (role() === 'owner' ? ['admin', 'editor', 'viewer', 'bil
 const ROLE_HELP = { admin: 'verwaltet Assistent, Telefonie und Team', editor: 'bearbeitet Entwürfe, veröffentlicht nicht', viewer: 'nur lesen', billing: 'Tarif und Abrechnung' };
 
 export function team(refreshMe, navigate) {
-  const root = h('main', { class: 'page', id: 'main', tabindex: '-1' }, h('h1', { text: 'Team' }));
+  const root = h('main', { class: 'page tv-main', id: 'main', tabindex: '-1' }, pageHead('Team', can.manage ? 'Wer hat Zugriff auf diesen Mandanten, und mit welcher Rolle?' : null));
   if (!can.manage) {
-    root.append(banner('info', h('p', { text: 'Das Team verwalten können nur Inhaber und Administratoren.' })), h('a', { href: '#/', text: 'Zur Übersicht' }));
+    root.append(banner('info', h('p', { text: 'Das Team verwalten können nur Inhaber und Administratoren.' })), h('a', { class: 'textlink', href: '#/', text: 'Zur Übersicht' }));
     return root;
   }
-  root.append(h('p', { class: 'lead', text: 'Wer hat Zugriff auf diesen Mandanten, und mit welcher Rolle?' }));
   const host = h('div', { class: 'stack' }); root.append(host);
   const status = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite' }); root.append(status);
   const say = (t) => { status.textContent = ''; setTimeout(() => { status.textContent = t; }, 30); };
@@ -32,7 +31,7 @@ export function team(refreshMe, navigate) {
       const self = m.userId === me, isOwner = m.role === 'owner';
       const canChange = !self && !isOwner && mine.includes(m.role);
       const label = `${m.name || m.email}${self ? ' (Sie)' : ''}`;
-      const left = h('div', null, h('strong', { text: label }), h('p', { class: 'muted', text: `${m.email} · seit ${dt(m.since)}` }), !canChange && h('p', null, h('span', { class: `pill ${isOwner ? 'pill--ok' : ''}`, text: ROLE_LABEL[m.role] || m.role })));
+      const left = h('div', null, h('strong', { text: label }), h('p', { class: 'muted', text: `${m.email} · seit ${dt(m.since)}` }), !canChange && h('p', null, h('span', { class: pillCls(isOwner ? 'ok' : ''), text: ROLE_LABEL[m.role] || m.role })));
       const acts = h('div', { class: 'row row--tight' });
       if (canChange) {
         const sel = selectField({ label: `Rolle von ${m.name || m.email}`, value: m.role, options: opts(m.role) });

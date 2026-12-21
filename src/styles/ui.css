@@ -1,0 +1,29 @@
+/* ==========================================================================================
+   TELVO UI – gemeinsame Komponenten-Basis (Präfix tv-) für Website, Portal, Wizard.
+   Nutzt ausschließlich Tokens aus tokens.css. Kein Framework, keine Inline-Styles nötig (CSP: style-src 'self').
+   Regeln: Weiß als Fläche · Trennung per Weißraum/Haarlinie/Tönung statt Rahmen-in-Rahmen · max. eine Schattenstufe je Element.
+   Verwendung und Do/Don't: docs/design-system.md · Live-Ansicht: /styleguide.html (Vorschau-Build)
+   ========================================================================================== */
+
+/* ---------- Icons ---------- */
+.icon{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Buttons ---------- */
+.tv-btn{--_bg:var(--brand-900);--_fg:var(--fg-on-inverse);--_bd:transparent;--_bgh:var(--brand-800);
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);min-height:var(--ctl-h);padding:.65rem 1.4rem;border-radius:var(--r-pill);border:1.5px solid var(--_bd);background:var(--_bg);color:var(--_fg);
+  font:var(--fw-semibold) 1rem/1.2 var(--font-sans);letter-spacing:var(--track-ui);text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease),box-shadow var(--dur) var(--ease)}
+.tv-btn:hover{background:var(--_bgh);color:var(--_fg)}
+.tv-btn:active{transform:scale(.98)}
+.tv-btn:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.tv-btn--primary:hover .tv-btn__arrow,.tv-btn:hover .tv-btn__arrow{transform:translateX(3px)}
+.tv-btn--secondary{--_bg:var(--bg);--_fg:var(--brand-900);--_bd:var(--border-strong);--_bgh:var(--bg-subtle)}
+.tv-btn--secondary:hover{border-color:var(--brand-900)}
+.tv-btn--inverse{--_bg:var(--neutral-0);--_fg:var(--brand-900);--_bgh:var(--brand-50)}
+.tv-btn[disabled],.tv-btn[aria-disabled=true]{--_bg:var(--bg-muted);--_fg:var(--fg-subtle);--_bd:transparent;cursor:not-allowed;transform:none}
+.tv-btn.is-loading,.tv-btn[aria-busy=true]{color:transparent!important;pointer-events:none}
+.tv-btn.is-loading::after,.tv-btn[aria-busy=true]::after{content:"";position:absolute;width:1.15rem;height:1.15rem;border-radius:50%;border:2px solid var(--_fg-spin,var(--fg-on-inverse));border-right-color:transparent;animation:tv-spin .7s linear infinite}
+.tv-btn--secondary.is-loading,.tv-btn--ghost.is-loading,.tv-btn--soft.is-loading,.tv-btn--inverse.is-loading{--_fg-spin:var(--brand-700)}
+@media (forced-colors:active){.tv-btn,.tv-input,.tv-select,.tv-textarea,.tv-badge{border:1px solid ButtonText}}
+@media (prefers-reduced-motion:reduce){.tv-btn.is-loading::after,.tv-btn[aria-busy=true]::after{animation-duration:1.6s}}
+@keyframes tv-spin{to{transform:rotate(360deg)}}

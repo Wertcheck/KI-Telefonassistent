@@ -1,0 +1,126 @@
+migration angewendet: 0001_core.sql
+migration angewendet: 0002_identity_config_billing.sql
+migration angewendet: 0003_hardening_billing_invites.sql
+migration angewendet: 0004_operator_role_erasure.sql
+migration angewendet: 0005_provisioning_onboarding.sql
+migration angewendet: 0006_security_retention.sql
+migration angewendet: 0007_billing_config.sql
+migration angewendet: 0008_telephony_mail.sql
+migration angewendet: 0009_document_extraction.sql
+migration angewendet: 0010_security_fixes.sql
+migration angewendet: 0011_signed_tenant_context.sql
+migration angewendet: 0012_assist.sql
+migration angewendet: 0013_platform_clients.sql
+migration angewendet: 0014_calls_history.sql
+migration angewendet: 0015_security_round3.sql
+Mandantenkontext-Schlüssel installiert
+{"t":"2026-12-21T07:36:03.213Z","level":"info","evt":"konto_api.bereit","zahlung":"none","mail":"outbox"}
+{"t":"2026-12-21T07:36:03.214Z","level":"info","evt":"voice.nicht_konfiguriert","fehlt":"OPENAI_API_KEY,OPENAI_WEBHOOK_SECRET"}
+{"t":"2026-12-21T07:36:03.227Z","level":"vorbereitet","evt":"integration","id":"email","detail":"Nachrichten werden nur in der Outbox abgelegt (kein Versand).","missing":["TELVO_MAIL_DRIVER=smtp","TELVO_SMTP_HOST","TELVO_MAIL_FROM_INFO","TELVO_MAIL_DOMAIN_VERIFIED=1"]}
+{"t":"2026-12-21T07:36:03.228Z","level":"vorbereitet","evt":"integration","id":"zahlung","detail":"Tarif wird nur vorgemerkt; keine Zahlung.","missing":["TELVO_PAYMENT_DRIVER=checkout","TELVO_PAYMENT_CHECKOUT_URL","TELVO_PAYMENT_API_KEY","TELVO_PAYMENT_WEBHOOK_SECRET","TELVO_PAYMENT_RETURN_BASE"]}
+{"t":"2026-12-21T07:36:03.228Z","level":"simuliert","evt":"integration","id":"telefonie","detail":"Treiber test-live: nichts wird geschaltet bzw. nur Test","missing":[]}
+{"t":"2026-12-21T07:36:03.228Z","level":"aus","evt":"integration","id":"telefonie_webhook","detail":"Provider-Webhook nicht aktiv","missing":["TELVO_TELEPHONY_WEBHOOK_SECRET (mind. 32 Zeichen)"]}
+{"t":"2026-12-21T07:36:03.228Z","level":"simuliert","evt":"integration","id":"telefonie_sandbox_modus","detail":"Sandbox-Modus: ok","missing":[]}
+{"t":"2026-12-21T07:36:03.229Z","level":"aus","evt":"integration","id":"mail_rueckblaeufer","detail":"Rückläufer werden nur manuell über die Unterdrückungsliste verarbeitet","missing":["TELVO_MAIL_WEBHOOK_SECRET (mind. 32 Zeichen)"]}
+{"t":"2026-12-21T07:36:03.229Z","level":"vorbereitet","evt":"integration","id":"voice","detail":"Voice-Dienst nicht konfiguriert","missing":["OPENAI_API_KEY","OPENAI_WEBHOOK_SECRET"]}
+{"t":"2026-12-21T07:36:03.231Z","level":"aus","evt":"integration","id":"push","detail":"Push-Benachrichtigungen für Apps: nicht konfiguriert (Versand-Treiber „none“; nur Geräteregistrierung und Ereignisfeed sind vorbereitet).","missing":["APNs-/FCM-Zugang und Versand-Treiber (nicht implementiert)"]}
+{"t":"2026-12-21T07:36:03.231Z","level":"simuliert","evt":"integration","id":"assist","detail":"SIMULIERT: regelbasierter Treiber (kein KI-Modell), nur Entwicklung/Test.","missing":[]}
+{"t":"2026-12-21T07:36:03.231Z","level":"aus","evt":"integration","id":"bot_schutz","detail":"aus (nur lokal/Test; in Produktion Pflicht)","missing":["TELVO_BOTCHECK=basic|turnstile"]}
+{"t":"2026-12-21T07:36:03.231Z","level":"live","evt":"integration","id":"betreiber_db","detail":"Betreiberrolle konfiguriert (Aktivierung möglich)","missing":[]}
+{"t":"2026-12-21T07:36:03.231Z","level":"vorbereitet","evt":"integration","id":"betreiberdaten","detail":"Firmendaten unvollständig (Platzhalter)","missing":["TELVO_OPERATOR_NAME","TELVO_OPERATOR_ADDRESS","TELVO_OPERATOR_EMAIL"]}
+{"t":"2026-12-21T07:36:03.232Z","level":"live","evt":"integration","id":"provisionierungs_worker","detail":"läuft im Dienst","missing":[]}
+{"t":"2026-12-21T07:36:03.232Z","level":"simuliert","evt":"integration","id":"worker_rolle","detail":"Nur Entwicklung: Worker nutzt die App-Rolle (Einzelprozess).","missing":["TELVO_PROVISIONER_DATABASE_URL"]}
+{"t":"2026-12-21T07:36:03.232Z","level":"vorbereitet","evt":"integration","id":"db_transport","detail":"Datenbankverbindung ohne sslmode=require/verify-full zu einem entfernten Host: TLS ist Sache der Infrastruktur.","missing":["sslmode=verify-full in den Verbindungs-URLs"]}
+{"t":"2026-12-21T07:36:03.232Z","level":"simuliert","evt":"integration","id":"mandantenkontext","detail":"Nur Entwicklung: öffentlicher Entwicklungsschlüssel für den signierten Mandantenkontext (in Produktion Pflicht: TELVO_TENANT_CTX_KEY).","missing":["TELVO_TENANT_CTX_KEY"]}
+{"t":"2026-12-21T07:36:03.232Z","level":"vorbereitet","evt":"integration","id":"rate_limits","detail":"Rate-Limits liegen im Prozessspeicher je Instanz (Mehrinstanzbetrieb: je Instanz getrennt). Bot-Token-Zähler und Übergabe-Kontingente liegen dagegen in der Datenbank. Gemeinsamer Speicher (z. B. Redis) ist nicht angebunden.","missing":["gemeinsamer Rate-Limit-Speicher (Infrastruktur) für Mehrinstanzbetrieb"]}
+{"t":"2026-12-21T07:36:03.295Z","level":"info","evt":"server.start","port":8787,"provider":"mock","mode":"simulation"}
+{"t":"2026-12-21T07:36:07.912Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}
+{"t":"2026-12-21T07:36:15.708Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:36:18.744Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:36:44.570Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:36:54.999Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:37:02.950Z","level":"warn","evt":"telefonie.pool_niedrig","frei":0,"schwelle":3,"hinweis":"TELVO_OPERATOR_EMAIL fehlt: keine Warnmail"}
+{"t":"2026-12-21T07:37:07.550Z","level":"info","evt":"mail.queued","template":"password_reset","stream":"transactional"}
+{"t":"2026-12-21T07:37:09.219Z","level":"info","evt":"mail.queued","template":"password_changed","stream":"transactional"}
+{"t":"2026-12-21T07:37:14.374Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:37:17.386Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:37:38.793Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:37:40.909Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:37:41.884Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:37:43.759Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:37:55.711Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:38:08.352Z","level":"info","evt":"mail.queued","template":"password_reset","stream":"transactional"}
+{"t":"2026-12-21T07:38:09.998Z","level":"info","evt":"mail.queued","template":"password_changed","stream":"transactional"}
+{"t":"2026-12-21T07:38:15.011Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:38:17.920Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:38:43.595Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:38:53.840Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:39:05.223Z","level":"info","evt":"mail.queued","template":"password_reset","stream":"transactional"}
+{"t":"2026-12-21T07:39:06.765Z","level":"info","evt":"mail.queued","template":"password_changed","stream":"transactional"}
+{"t":"2026-12-21T07:39:11.293Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:39:14.229Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:39:35.785Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:39:38.373Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:39:39.903Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:39:41.344Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:39:51.157Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:40:04.308Z","level":"info","evt":"mail.queued","template":"password_reset","stream":"transactional"}
+{"t":"2026-12-21T07:40:06.189Z","level":"info","evt":"mail.queued","template":"password_changed","stream":"transactional"}
+{"t":"2026-12-21T07:41:08.020Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}
+{"t":"2026-12-21T07:44:07.253Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:44:08.919Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:44:17.110Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:44:33.724Z","level":"info","evt":"mail.queued","template":"activation_requested","stream":"transactional"}
+{"t":"2026-12-21T07:44:38.334Z","level":"info","evt":"mail.queued","template":"onboarding_ready","stream":"transactional"}
+{"t":"2026-12-21T07:45:53.240Z","level":"info","evt":"mail.queued","template":"assistant_activated","stream":"transactional"}
+{"t":"2026-12-21T07:46:08.217Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}
+{"t":"2026-12-21T07:46:20.654Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:46:22.038Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:46:39.284Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:47:10.850Z","level":"info","evt":"mail.queued","template":"deletion_requested","stream":"transactional"}
+{"t":"2026-12-21T07:47:15.691Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:47:17.331Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:47:19.865Z","level":"info","evt":"mail.queued","template":"activation_requested","stream":"transactional"}
+{"t":"2026-12-21T07:47:23.297Z","level":"info","evt":"mail.queued","template":"onboarding_blocked","stream":"transactional"}
+{"t":"2026-12-21T07:47:25.839Z","level":"info","evt":"mail.queued","template":"activation_requested","stream":"transactional"}
+{"t":"2026-12-21T07:47:28.267Z","level":"error","evt":"Provisionierungsschritt fehlgeschlagen","job":"8bd442ca-606c-489e-a9c3-d5bba990d818","stage":"provisioning","err":"Zeitüberschreitung beim Telefonieanbieter"}
+{"t":"2026-12-21T07:47:38.294Z","level":"info","evt":"mail.queued","template":"onboarding_ready","stream":"transactional"}
+{"t":"2026-12-21T07:47:43.585Z","level":"info","evt":"mail.queued","template":"invitation","stream":"transactional"}
+{"t":"2026-12-21T07:47:43.825Z","level":"info","evt":"mail.queued","template":"invitation","stream":"transactional"}
+{"t":"2026-12-21T07:47:47.080Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:47:49.834Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:47:50.001Z","level":"info","evt":"mail.queued","template":"team_member_added","stream":"transactional"}
+{"t":"2026-12-21T07:48:07.787Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:48:10.293Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:48:10.468Z","level":"info","evt":"mail.queued","template":"team_member_added","stream":"transactional"}
+{"t":"2026-12-21T07:48:55.869Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:48:57.685Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:48:58.543Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:50:46.957Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:50:47.620Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:50:48.118Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:50:48.887Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:51:08.317Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}
+{"t":"2026-12-21T07:51:13.390Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:51:14.048Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:51:14.483Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:51:15.239Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:51:39.770Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:51:40.274Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:51:40.571Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:51:41.187Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:52:05.471Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:52:06.176Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:52:06.437Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:52:07.146Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:56:08.496Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}
+{"t":"2026-12-21T07:56:52.885Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:56:54.475Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:56:55.269Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T07:58:22.166Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T07:58:23.378Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T07:58:24.158Z","level":"info","evt":"mail.queued","template":"subscription_changed","stream":"transactional"}
+{"t":"2026-12-21T08:00:30.296Z","level":"info","evt":"mail.queued","template":"verify_email","stream":"transactional"}
+{"t":"2026-12-21T08:00:31.645Z","level":"info","evt":"mail.queued","template":"mfa_enabled","stream":"transactional"}
+{"t":"2026-12-21T08:01:08.644Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}
+{"t":"2026-12-21T08:06:08.705Z","level":"error","evt":"Bereinigung fehlgeschlagen","err":"permission denied for function platform_housekeeping"}

@@ -7,10 +7,12 @@ let pendingEmail = '';   // nur im Arbeitsspeicher
 
 const inviteHint = () => pendingInvite() && banner('info', h('p', { text: 'Sie wurden zu einem Team eingeladen. Melden Sie sich mit der eingeladenen E-Mail-Adresse an oder legen Sie ein Konto mit dieser Adresse an (und bestätigen Sie sie). Danach nehmen wir die Einladung an.' }));
 function layout(title, lead, ...kids) {
+  const logo = (cls) => h('a', { class: `auth__logo ${cls}`, href: '../', 'aria-label': 'Telvo – zur Website' }, logoMark(), h('span', { text: 'Telvo' }));
   return h('main', { class: 'auth', id: 'main', tabindex: '-1' },
-    h('a', { class: 'auth__logo', href: '../', 'aria-label': 'Telvo – zur Website' }, logoMark(), h('span', { text: 'Telvo' })),
-    h('section', { class: 'card auth__card' }, h('h1', { text: title }), lead && h('p', { class: 'lead', text: lead }), ...kids),
-    h('p', { class: 'auth__foot' }, h('a', { href: '../impressum.html', text: 'Impressum' }), ' · ', h('a', { href: '../datenschutz.html', text: 'Datenschutz' }), ' · ', h('a', { href: '../agb.html', text: 'AGB' })));
+    h('aside', { class: 'auth__side' }, logo('auth__logo--side'), h('div', { class: 'auth__claim' }, h('p', { class: 'auth__claim-t', text: 'Ihr Telefonassistent. Klar eingerichtet.' }), h('p', { text: 'Konfiguration, Anrufe und Tarif an einem Ort – mit Prüfung und Freigabe, bevor etwas live geht.' }))),
+    h('div', { class: 'auth__main' }, logo('auth__logo--top'),
+      h('section', { class: 'card auth__card' }, h('h1', { text: title }), lead && h('p', { class: 'lead', text: lead }), ...kids),
+      h('p', { class: 'auth__foot' }, h('a', { href: '../impressum.html', text: 'Impressum' }), ' · ', h('a', { href: '../datenschutz.html', text: 'Datenschutz' }), ' · ', h('a', { href: '../agb.html', text: 'AGB' }))));
 }
 /** Formular mit Zusammenfassungs-Alert und Absende-Schutz. */
 function form(fields, submitLabel, onSubmit, { extra } = {}) {
@@ -41,11 +43,11 @@ export function register(handoverParam = '') {
   const name = textField({ label: 'Ihr Name', value: u.ansprechpartner || '', autocomplete: 'name', name: 'name' });
   const company = textField({ label: 'Firma', value: u.name || '', autocomplete: 'organization', name: 'company' });
   const terms = h('input', { type: 'checkbox', id: 'terms' });
-  const termsErr = h('p', { class: 'field__err', id: 'terms-err', 'aria-live': 'polite' });
+  const termsErr = h('p', { class: 'field__err tv-field__error', id: 'terms-err', 'aria-live': 'polite' });
   terms.setAttribute('aria-describedby', 'terms-err');
   const mk = h('input', { type: 'checkbox', id: 'mk' });
-  const termsRow = h('div', { class: 'field' }, h('label', { class: 'choice', for: 'terms' }, terms, h('span', null, 'Ich habe die ', h('a', { href: '../agb.html', target: '_blank', rel: 'noopener', text: 'AGB' }), ' und die ', h('a', { href: '../datenschutz.html', target: '_blank', rel: 'noopener', text: 'Datenschutzerklärung' }), ' gelesen und stimme ihnen zu.')), termsErr);
-  const mkRow = h('div', { class: 'field' }, h('label', { class: 'choice', for: 'mk' }, mk, h('span', { text: 'Ich möchte Produktinformationen von Telvo per E-Mail erhalten (optional, jederzeit widerrufbar; Sie erhalten zuerst eine Bestätigungs-E-Mail).' })));
+  const termsRow = h('div', { class: 'field tv-field' }, h('label', { class: 'choice tv-check', for: 'terms' }, terms, h('span', null, 'Ich habe die ', h('a', { href: '../agb.html', target: '_blank', rel: 'noopener', text: 'AGB' }), ' und die ', h('a', { href: '../datenschutz.html', target: '_blank', rel: 'noopener', text: 'Datenschutzerklärung' }), ' gelesen und stimme ihnen zu.')), termsErr);
+  const mkRow = h('div', { class: 'field tv-field' }, h('label', { class: 'choice tv-check', for: 'mk' }, mk, h('span', { text: 'Ich möchte Produktinformationen von Telvo per E-Mail erhalten (optional, jederzeit widerrufbar; Sie erhalten zuerst eine Bestätigungs-E-Mail).' })));
   const f = form([email, pw, name, company], 'Konto anlegen', async () => {
     let bad = false; const chk = (fld, msg) => { fld.setError(msg); if (msg) bad = true; };
     chk(email, MAIL.test(email.input.value.trim()) ? '' : 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
@@ -90,7 +92,7 @@ export function checkEmail() {
   }));
   out.append(em.el, btn, msg);
   return layout('Bitte prüfen Sie Ihr Postfach', 'Wir haben Ihnen eine E-Mail mit einem Bestätigungslink gesendet, sofern die Adresse noch nicht registriert war. Der Link ist 24 Stunden gültig.',
-    h('p', { class: 'muted', text: 'Tipp: Schauen Sie auch im Spam-Ordner nach.' }), out, h('p', { class: 'alt' }, h('a', { href: '#/login', text: 'Zur Anmeldung' })));
+    h('p', { class: 'muted', text: 'Tipp: Schauen Sie auch im Spam-Ordner nach.' }), out, h('p', { class: 'alt' }, h('a', { class: 'textlink', href: '#/login', text: 'Zur Anmeldung' })));
 }
 
 /* ---------- E-Mail-Bestätigung ---------- */
@@ -99,7 +101,7 @@ export function verify(token) {
   const page = layout('E-Mail-Adresse bestätigen', null, box);
   (async () => {
     if (!token) { clear(box).append(banner('err', h('p', { text: 'Der Link ist unvollständig. Bitte öffnen Sie den Link aus der E-Mail erneut.' })), h('p', { class: 'alt' }, h('a', { href: '#/check-email', text: 'Bestätigungs-E-Mail erneut anfordern' }))); return; }
-    try { await post('/auth/verify-email', { token }, { quiet: true }); clear(box).append(banner('ok', h('p', { text: 'Ihre E-Mail-Adresse ist bestätigt.' })), h('a', { class: 'btn btn--primary btn--block', href: '#/login', text: 'Weiter zur Anmeldung' }));
+    try { await post('/auth/verify-email', { token }, { quiet: true }); clear(box).append(banner('ok', h('p', { text: 'Ihre E-Mail-Adresse ist bestätigt.' })), h('a', { class: 'tv-btn tv-btn--primary tv-btn--block', href: '#/login', text: 'Weiter zur Anmeldung' }));
     } catch (e) { clear(box).append(errorBox(e), h('p', { class: 'alt' }, h('a', { href: '#/check-email', text: 'Neuen Bestätigungslink anfordern' }))); }
   })();
   return page;
@@ -136,7 +138,7 @@ export function login(onDone) {
     state.me = { user: r.user, memberships: r.memberships, mfaRestricted: r.mfaRestricted };
     onDone(r);
   }, { extra: mfaBox });
-  return layout('Anmelden', null, inviteHint(), f, h('p', { class: 'alt' }, h('a', { href: '#/forgot', text: 'Passwort vergessen?' })), h('p', { class: 'alt' }, 'Noch kein Konto? ', h('a', { href: '#/register', text: 'Konto anlegen' })));
+  return layout('Anmelden', null, inviteHint(), f, h('p', { class: 'alt' }, h('a', { class: 'textlink', href: '#/forgot', text: 'Passwort vergessen?' })), h('p', { class: 'alt' }, 'Noch kein Konto? ', h('a', { href: '#/register', text: 'Konto anlegen' })));
 }
 
 /* ---------- Passwort vergessen / zurücksetzen ---------- */
@@ -148,10 +150,10 @@ export function forgot() {
     const r = await post('/auth/forgot-password', { email: email.input.value.trim() });
     clear(done).append(banner('ok', h('p', { text: r.message || 'Wenn die Adresse bekannt ist, haben wir eine E-Mail gesendet.' })));
   });
-  return layout('Passwort vergessen', 'Wir senden Ihnen einen Link zum Zurücksetzen. Er ist eine Stunde gültig.', f, done, h('p', { class: 'alt' }, h('a', { href: '#/login', text: 'Zur Anmeldung' })));
+  return layout('Passwort vergessen', 'Wir senden Ihnen einen Link zum Zurücksetzen. Er ist eine Stunde gültig.', f, done, h('p', { class: 'alt' }, h('a', { class: 'textlink', href: '#/login', text: 'Zur Anmeldung' })));
 }
 export function reset(token) {
-  if (!token) return layout('Passwort zurücksetzen', null, banner('err', h('p', { text: 'Der Link ist unvollständig oder wurde bereits geöffnet. Bitte fordern Sie einen neuen Link an.' })), h('a', { class: 'btn btn--primary btn--block', href: '#/forgot', text: 'Neuen Link anfordern' }));
+  if (!token) return layout('Passwort zurücksetzen', null, banner('err', h('p', { text: 'Der Link ist unvollständig oder wurde bereits geöffnet. Bitte fordern Sie einen neuen Link an.' })), h('a', { class: 'tv-btn tv-btn--primary tv-btn--block', href: '#/forgot', text: 'Neuen Link anfordern' }));
   const pw = textField({ label: 'Neues Passwort', type: 'password', autocomplete: 'new-password', hint: pwHint });
   const pw2 = textField({ label: 'Neues Passwort wiederholen', type: 'password', autocomplete: 'new-password' });
   const f = form([pw, pw2], 'Passwort speichern', async () => {
@@ -172,20 +174,20 @@ export function invite(onDone) {
   const box = h('div', { 'aria-live': 'polite' }, loading('Einladung wird geprüft …'));
   const page = layout('Einladung zu einem Team', null, box);
   const token = pendingInvite();
-  const fin = (...kids) => { clear(box).append(...kids); box.querySelector('a.btn, button')?.focus(); };
+  const fin = (...kids) => { clear(box).append(...kids); box.querySelector('a.tv-btn, button')?.focus(); };
   (async () => {
-    if (!token) { fin(banner('err', h('p', { text: 'Es liegt keine Einladung vor. Bitte öffnen Sie den Link aus der Einladungs-E-Mail erneut.' })), h('a', { class: 'btn btn--secondary btn--block', href: '#/', text: 'Zur Übersicht' })); return; }
+    if (!token) { fin(banner('err', h('p', { text: 'Es liegt keine Einladung vor. Bitte öffnen Sie den Link aus der Einladungs-E-Mail erneut.' })), h('a', { class: 'tv-btn tv-btn--secondary tv-btn--block', href: '#/', text: 'Zur Übersicht' })); return; }
     try {
       const r = await (inviteCall ||= post('/me/invitations/accept', { token }, { quiet: true }).finally(() => { setTimeout(() => { inviteCall = null; }, 0); }));
       setPendingInvite('');
       fin(banner('ok', h('p', { text: `Sie sind dem Team beigetreten (Rolle: ${ROLE_LABEL[r.role] || r.role}).` })), button('Weiter zum Portal', { block: true, onclick: () => onDone(r) }));
     } catch (e) {
       const bad = e instanceof ApiError ? e : null;
-      if (bad && bad.status === 401) { fin(banner('err', h('p', { text: 'Bitte melden Sie sich an, um die Einladung anzunehmen.' })), h('a', { class: 'btn btn--primary btn--block', href: '#/login', text: 'Zur Anmeldung' })); return; }
-      if (bad && bad.status === 403 && bad.code === 'email_unbestaetigt') { fin(banner('err', h('p', { text: 'Ihre E-Mail-Adresse ist noch nicht bestätigt. Bitte bestätigen Sie sie über den Link in Ihrer Bestätigungs-E-Mail und öffnen Sie danach den Einladungslink erneut.' })), h('a', { class: 'btn btn--secondary btn--block', href: '#/check-email', text: 'Bestätigungs-E-Mail erneut anfordern' })); return; }
-      if (bad && bad.status === 429) { fin(errorBox(e), h('a', { class: 'btn btn--secondary btn--block', href: '#/', text: 'Zur Übersicht' })); return; }
+      if (bad && bad.status === 401) { fin(banner('err', h('p', { text: 'Bitte melden Sie sich an, um die Einladung anzunehmen.' })), h('a', { class: 'tv-btn tv-btn--primary tv-btn--block', href: '#/login', text: 'Zur Anmeldung' })); return; }
+      if (bad && bad.status === 403 && bad.code === 'email_unbestaetigt') { fin(banner('err', h('p', { text: 'Ihre E-Mail-Adresse ist noch nicht bestätigt. Bitte bestätigen Sie sie über den Link in Ihrer Bestätigungs-E-Mail und öffnen Sie danach den Einladungslink erneut.' })), h('a', { class: 'tv-btn tv-btn--secondary tv-btn--block', href: '#/check-email', text: 'Bestätigungs-E-Mail erneut anfordern' })); return; }
+      if (bad && bad.status === 429) { fin(errorBox(e), h('a', { class: 'tv-btn tv-btn--secondary tv-btn--block', href: '#/', text: 'Zur Übersicht' })); return; }
       if (bad && (bad.status === 400 || bad.status === 409)) setPendingInvite('');
-      fin(bad && bad.status === 409 ? banner('warn', h('p', { text: bad.message })) : errorBox(e), bad && bad.status === 400 && h('p', { class: 'muted', text: 'Prüfen Sie, ob Sie mit der Adresse angemeldet sind, an die die Einladung gesendet wurde, und ob der Link nicht älter als 7 Tage ist. Bei Bedarf bitten Sie um eine neue Einladung.' }), h('a', { class: 'btn btn--secondary btn--block', href: '#/', text: 'Zur Übersicht' }));
+      fin(bad && bad.status === 409 ? banner('warn', h('p', { text: bad.message })) : errorBox(e), bad && bad.status === 400 && h('p', { class: 'muted', text: 'Prüfen Sie, ob Sie mit der Adresse angemeldet sind, an die die Einladung gesendet wurde, und ob der Link nicht älter als 7 Tage ist. Bei Bedarf bitten Sie um eine neue Einladung.' }), h('a', { class: 'tv-btn tv-btn--secondary tv-btn--block', href: '#/', text: 'Zur Übersicht' }));
     }
   })();
   return page;
@@ -241,7 +243,7 @@ export function mfa(onDone, { embedded } = {}) {
     clear(root).append(banner('ok', h('p', { text: 'Die Zwei-Faktor-Anmeldung ist aktiv.' })),
       h('h2', { text: 'Ihre Recovery-Codes' }),
       h('p', { text: 'Mit diesen Codes können Sie sich anmelden, falls Sie keinen Zugriff auf Ihre Authenticator-App haben. Jeder Code funktioniert nur einmal. Wir zeigen sie Ihnen nur jetzt. Bewahren Sie sie sicher auf, z. B. in einem Passwortmanager.' }),
-      list, h('div', { class: 'row' }, cpb), h('label', { class: 'choice', for: 'saved' }, cb, h('span', { text: 'Ich habe die Recovery-Codes gesichert.' })), next);
+      list, h('div', { class: 'row' }, cpb), h('label', { class: 'choice tv-check', for: 'saved' }, cb, h('span', { text: 'Ich habe die Recovery-Codes gesichert.' })), next);
     root.querySelector('h2').setAttribute('tabindex', '-1'); root.querySelector('h2').focus();
   }
   rerun();

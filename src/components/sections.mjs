@@ -141,15 +141,14 @@ export const trust = () => `
 
 /* 3 – Ablauf der Einrichtung (ein Weg: Assistent → Portal) */
 export const ways = () => `
-<section class="section ways-sec" id="wege" aria-labelledby="ways-title">
+<section class="section section--subtle ways-sec" id="wege" aria-labelledby="ways-title">
   <div class="container">
     <h2 id="ways-title" class="h2">So richten Sie ein.</h2>
     <ul class="routes routes--one">
       <li class="route route--main">
-        <span class="roundicon roundicon--sm">${icon('bolt')}</span>
         <h3 class="h4">Geführt, ohne Papierkram</h3>
         <ul class="ticks"><li>Angaben zu Unternehmen, Wissen, Ton und Aufgaben im Assistenten in sechs kurzen Schritten</li><li>Danach Konto im Kundenportal, Tarifwahl und sicherer Dokumenten-Upload</li><li>Automatische Einrichtung und Test, Ihre Freigabe, dann die Aktivierung</li></ul>
-        ${button({ label: 'Jetzt einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow', className: 'btn--block' })}
+        ${button({ label: 'Jetzt einrichten', href: '/einrichtung.html', variant: 'primary', ic: 'arrow' })}
       </li>
     </ul>
   </div>
@@ -157,7 +156,7 @@ export const ways = () => `
 
 /* 3b – Nach dem Gespräch (Konzept, noch nicht verfügbar) */
 export const followup = () => `
-<section class="section followup" id="nachbearbeitung" aria-labelledby="fu-title">
+<section class="section section--subtle followup" id="nachbearbeitung" aria-labelledby="fu-title">
   <div class="container">
     <p class="eyebrow">In Entwicklung · noch nicht verfügbar</p>
     <h2 id="fu-title" class="h2">Künftig: Nach dem Anruf geht es weiter.</h2>
@@ -183,14 +182,14 @@ export const features = () => `
   <div class="container">
     <h2 id="features-title" class="sr-only">Funktionen</h2>
     <ul class="features__grid">
-      ${FEATURES.map((f) => `<li class="feature"><span class="roundicon">${icon(f.icon)}</span><h3 class="h4">${f.t}</h3><ul class="ticks">${f.d.map((x) => `<li>${x}</li>`).join('')}</ul></li>`).join('')}
+      ${FEATURES.map((f) => `<li class="feature"><span class="tile">${icon(f.icon)}</span><h3 class="h4">${f.t}</h3><ul class="ticks">${f.d.map((x) => `<li>${x}</li>`).join('')}</ul></li>`).join('')}
     </ul>
   </div>
 </section>`;
 
 /* 5 – Branchen */
 export const industries = (c) => `
-<section class="section section--sand" id="branchen" aria-labelledby="ind-title">
+<section class="section" id="branchen" aria-labelledby="ind-title">
   <div class="container">
     <div class="split-head">
       ${sectionHead({ eyebrow: 'Für viele Branchen – sofort einsetzbar', title: 'Ein Assistent.<br>Viele Möglichkeiten.', id: 'ind-title' })}
@@ -228,7 +227,7 @@ export const demo = (c) => {
       <p class="eyebrow">Live erleben</p>
       <h2 id="demo-title" class="h2">Testen Sie Telvo selbst.</h2>
       <ul class="ticks ticks--lg"><li>Fünf Branchen zur Auswahl</li><li>Gespräch anhören und mitlesen</li><li>Telefon-Demo selbst anrufen</li></ul>
-      <div class="stack">${demoCall(c, { variant: 'primary' })}${demoListen(c, { variant: 'secondary' })}</div>
+      <div class="stack">${demoCall(c, { variant: 'inverse' })}${demoListen(c, { variant: 'glass' })}</div>
       <p class="demo__status" role="status" aria-live="polite" data-demo-status>${audio ? '' : 'Die Aufnahme wird noch bereitgestellt.'}</p>
       ${c.demo.transcript ? `<details class="transcript"><summary>Transkript anzeigen</summary><p>${esc(c.demo.transcript)}</p></details>` : ''}
     </div>
@@ -287,7 +286,7 @@ export const pricing = (c) => {
     ? `<div class="toggle" role="group" aria-label="Abrechnungszeitraum"><button type="button" class="is-on" aria-pressed="true" data-billing="monthly">Monatlich</button><button type="button" aria-pressed="false" data-billing="annual">Jährlich <small>${esc(p.annual.hint || '')}</small></button></div>`
     : '';
   return `
-<section class="section section--sand" id="preise" aria-labelledby="price-title">
+<section class="section section--subtle" id="preise" aria-labelledby="price-title">
   <div class="container">
     <div class="split-head">
       ${sectionHead({ eyebrow: 'Einfach. Transparent. Planbar.', title: 'Unsere Pakete.', id: 'price-title' })}
@@ -298,14 +297,14 @@ export const pricing = (c) => {
       ${p.plans.map((pl) => `
       <li class="plan ${pl.featured ? 'plan--featured' : ''}">
         ${pl.badge ? `<span class="plan__badge">${pl.badge}</span>` : ''}
-        <div class="plan__head"><span class="roundicon roundicon--sm">${icon(pl.icon)}</span><div><h3 class="h4">${pl.name}</h3><p>${pl.tagline}</p></div></div>
+        <div class="plan__head"><h3 class="h4">${pl.name}</h3><p>${pl.tagline}</p></div>
         <p class="plan__price">${pl.from ? '<span class="plan__from">ab</span> ' : ''}<strong data-price-monthly="${pl.monthly}"${p.annual?.prices?.[pl.id] ? ` data-price-annual="${p.annual.prices[pl.id]}"` : ''}>${pl.monthly}</strong> ${p.currency} <span class="plan__per">/ Monat</span></p>
-        <p class="plan__setup"><span>Einrichtung</span> ${pl.setup}</p>
+        <p class="plan__setup"><span>Einrichtung</span> <strong>${pl.setup}</strong></p>
         <p class="plan__limit">${icon('clock')}${pl.limit}</p>
-        <ul class="plan__features">${pl.features.map((f) => `<li>${icon('arrow')}${f}</li>`).join('')}</ul>
+        <ul class="plan__features">${pl.features.map((f) => `<li>${icon('check')}<span>${f}</span></li>`).join('')}</ul>
         ${hasPortal(c) && pl.id !== 'enterprise'
-          ? button({ label: pl.name + ' starten', href: signupHref(c, '?plan=' + pl.id), variant: pl.featured ? 'primary' : 'secondary', ic: null, className: 'btn--block' })
-          : button({ label: pl.cta, variant: pl.featured ? 'primary' : 'secondary', ic: null, attrs: `data-open-contact="${pl.id}"`, className: 'btn--block' })}
+          ? button({ label: pl.name + ' starten', href: signupHref(c, '?plan=' + pl.id), variant: pl.featured ? 'inverse' : 'secondary', ic: null, className: 'btn--block' })
+          : button({ label: pl.cta, variant: pl.featured ? 'inverse' : 'secondary', ic: null, attrs: `data-open-contact="${pl.id}"`, className: 'btn--block' })}
       </li>`).join('')}
     </ul>
     <div class="pricing-explain">
@@ -370,7 +369,7 @@ export const faqItems = (c) => {
 export const faq = (c) => {
   const items = faqItems(c);
   return `
-<section class="section section--sand" id="faq" aria-labelledby="faq-title">
+<section class="section section--subtle" id="faq" aria-labelledby="faq-title">
   <div class="container faq__grid">
     <div class="faq__intro">
       ${sectionHead({ eyebrow: 'FAQ', title: 'Alles, was Sie wissen müssen.', id: 'faq-title' })}
@@ -391,18 +390,13 @@ export const faq = (c) => {
 /* 11 – Final CTA */
 export const finalCta = (c) => `
 <section class="final" aria-labelledby="final-title">
-  <svg class="final__botanic" viewBox="0 0 320 420" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
-    <path d="M60 420C70 300 90 200 150 20"/>
-    <path d="M78 330c-40-10-60-40-62-80 40 6 62 34 62 80zM92 270c40-14 62-46 60-90-42 10-62 44-60 90zM108 205c-36-14-50-44-48-80 36 8 50 38 48 80zM124 150c34-12 52-40 52-76-36 8-52 36-52 76zM140 90c-22-14-30-34-28-56 24 6 32 26 28 56z"/>
-    <path d="M200 420c8-80 30-150 70-230"/>
-    <path d="M214 340c34-8 52-34 52-66-34 6-52 30-52 66zM232 270c-30-8-42-32-40-60 30 6 42 28 40 60zM250 220c28-10 42-34 42-62-30 8-42 30-42 62z"/>
-  </svg>
   <div class="container final__inner">
     <div class="final__copy">
+      <p class="eyebrow eyebrow--light">Jetzt starten</p>
       <h2 id="final-title" class="h2">Ihr nächster Anruf könnte schon von Telvo übernommen werden.</h2>
       <p class="lead">Starten Sie mit dem Einrichtungsassistenten, hören Sie vorher ein Beispielgespräch oder sprechen Sie mit uns über Ihren Einsatz.</p>
       <div class="stack">
-        ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'green' })}
+        ${button({ label: startCta(c).label, href: startCta(c).href, variant: 'inverse', ic: 'arrow' })}
         ${button({ label: 'Beispielgespräch anhören', href: '/#demo', variant: 'glass' })}
         ${button({ label: 'Beratung anfragen', variant: 'glass', attrs: 'data-open-contact="beratung"' })}
       </div>

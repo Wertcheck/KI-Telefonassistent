@@ -1,0 +1,32 @@
+Skip-Link erster Stop: {
+  t: 'A:Zum Inhalt springen',
+  ring: true,
+  ow: '3px solid',
+  cov: false,
+  inview: true
+}
+## Website Startseite desktop: 45 Stops; erste: A:Telvo | A:Produkt | A:Branchen | A:Preise | A:Beispielgespräche
+   Mängel (0): 
+Wizard erster Stop: {"t":"A:Zum Inhalt springen","ring":true,"ow":"3px solid","cov":false,"inview":true}
+## Wizard Schritt 1: 25 Stops; erste: A:Telvo | A:Produkt | A:Branchen | A:Preise | A:Beispielgespräche
+   Mängel (0): 
+## Portal Login: 9 Stops; erste: A:Telvo | INPUT#f1:email | INPUT#f2:password | BUTTON:Anmelden | A:Passwort vergessen?
+   Mängel (1): Fokus verloren @9
+## Dashboard desktop: 29 Stops; erste: A:Zur Einrichtung | A:AssistentEntwurf | A:TelefonieNoch nicht ei | A:TarifNoch kein Tarif g | A:Alle Anrufe ansehen
+   Mängel (1): Fokus verloren @16
+## Assistent-Editor desktop: 59 Stops; erste: A:Zur Einrichtung | BUTTON:Name | BUTTON:Unternehmen | BUTTON:Leistungen und Öffnung | BUTTON:Verhalten
+   Mängel (5): verdeckt: INPUT#f19:f19 ; ausserhalb Viewport: INPUT#f19:f19 ; verdeckt: INPUT#f23:f23 ; verdeckt: SUMMARY:AbläufeFeste Schrittfo ; Fokus verloren @37
+## Assistent-Editor mobil 390: 49 Stops; erste: BUTTON:Textvorschau | BUTTON:Versionen | BUTTON:Alle öffnen | SUMMARY:Name | SUMMARY:UnternehmenDiese Angab
+   Mängel (10): verdeckt: INPUT#f17:f17 ; verdeckt: SELECT#f16:Bitte wählenHandwerkAr ; verdeckt: INPUT#f21:f21 ; verdeckt: SUMMARY:Leistungen und Öffnung ; verdeckt: SUMMARY:VerhaltenSo klingt Ihr ; verdeckt: SUMMARY:RückrufregelnWann biet ; verdeckt: SUMMARY:AbläufeFeste Schrittfo ; verdeckt: SUMMARY:Weiterleitung und Eska ; verdeckt: SUMMARY:VersionenJede Veröffen ; Fokus verloren @31
+Mehr-Sheet offen: true Fokus im Sheet: true
+## Mehr-Sheet: Fokus blieb im Dialog bei 10/12 Tabs; Escape schliesst: true
+Fokus nach Escape zurück auf Mehr: Mehr
+Löschen-Dialog geöffnet: true
+## Konto-löschen-Dialog: Fokus blieb im Dialog bei 0/12 Tabs; Escape schliesst: true
+Fokus nach Escape: Telefonie
+## Assist-Widget (Website): Fokus blieb im Dialog bei 0/15 Tabs; Escape schliesst: true
+Fokus nach Escape (Widget): 
+Mobilmenü: menu-toggle
+## Mobilmenü offen: 14 Stops; erste: A:Produkt | A:Branchen | A:Preise | A:Beispielgespräche | A:So starten Sie
+   Mängel (2): verdeckt: A:Jetzt einrichten ; verdeckt: BUTTON:Jetzt Anruf erhalten
+Konsole: ["log: Failed to load resource: the server responded with a status of 401 (Unauthorized) http://localhost:8787/api/v1/me","log: Failed to load resource: the server responded with a status of 401 (Unauthorized) http://localhost:8787/api/v1/me","log: Failed to load resource: the server responded with a status of 401 (Unauthorized) http://localhost:8787/api/v1/me","log: Failed to load resource: the server responded with a status of 401 (Unauthorized) http://localhost:8787/api/v1/me","log: Failed to load resource: the server responded with a status of 428 (Precondition Required) http://localhost:8787/api/v1/assistants/576f1152-2009-4b83-b344-09239fced430/draft"]

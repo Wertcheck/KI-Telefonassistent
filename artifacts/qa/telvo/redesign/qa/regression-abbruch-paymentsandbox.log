@@ -1,0 +1,172 @@
+
+===== Viewport 360x740 =====
+ok   [360] Start ohne Sitzung → #/login 
+ok   [360] Login: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Login: kein „false/null/undefined“-Text 
+ok   [360] Login: Touch-Ziele ≥44px 
+ok   [360] Login: Kontrast AA 
+ok   [360] Tastatur: Tab erreicht Element mit sichtbarem Fokusring 
+ok   [360] Wizard-Entwurf: Firma vorbelegt 
+ok   [360] Hinweis zur Entwurfsübernahme 
+ok   [360] Registrierung: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Registrierung: kein „false/null/undefined“-Text 
+ok   [360] Registrierung: Touch-Ziele ≥44px 
+ok   [360] Registrierung: Kontrast AA 
+ok   [360] Registrierung: Feldfehler bei leerem Absenden 
+ok   [360] Fehler: aria-invalid + aria-describedby + aria-live 
+ok   [360] Marketing-Checkbox standardmäßig nicht angekreuzt 
+ok   [360] Kurzes Passwort wird abgewiesen 
+ok   [360] Registrierung → „E-Mail prüfen“ 
+ok   [360] Entwurf erst nach 202 gelöscht 
+ok   [360] E-Mail prüfen: kein horizontales Scrollen (Überstand 0px)
+ok   [360] E-Mail prüfen: kein „false/null/undefined“-Text 
+ok   [360] E-Mail prüfen: Touch-Ziele ≥44px 
+ok   [360] E-Mail prüfen: Kontrast AA 
+ok   [360] Token nach Verify aus der URL entfernt 
+ok   [360] Verify erfolgreich 
+ok   [360] Verify-Token ist nur einmal nutzbar 
+ok   [360] Falsches Passwort → verständliche Meldung 
+ok   [360] Owner ohne MFA → #/mfa 
+ok   [360] Gesperrte Bereiche leiten auf MFA um 
+ok   [360] MFA-Einrichtung: kein horizontales Scrollen (Überstand 0px)
+ok   [360] MFA-Einrichtung: kein „false/null/undefined“-Text 
+ok   [360] MFA-Einrichtung: Touch-Ziele ≥44px 
+ok   [360] MFA-Einrichtung: Kontrast AA 
+ok   [360] Secret als Text angezeigt (Base32) 32 Zeichen
+ok   [360] otpauth-URI vorhanden 
+ok   [360] Secret nicht in Web-Storage 
+ok   [360] Falscher TOTP-Code → Fehler am Feld 
+ok   [360] MFA aktiviert, Recovery-Codes angezeigt 
+ok   [360] 8 Recovery-Codes im erwarteten Format 
+ok   [360] „Weiter“ gesperrt bis Bestätigung 
+ok   [360] Recovery-Codes: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Recovery-Codes: kein „false/null/undefined“-Text 
+ok   [360] Recovery-Codes: Touch-Ziele ≥44px 
+ok   [360] Recovery-Codes: Kontrast AA 
+ok   [360] Weiter → Übersicht 
+ok   [360] Recovery-Codes nicht im Web-Storage 
+ok   [360] Übersicht: Einrichtungsstand, offene Schritte + ehrlicher Leerzustand für Anrufe (keine erfundenen Zahlen) 
+ok   [360] Übersicht: keine Anrufzahlen ohne Anrufe, Zugang zu Einstellungen 
+ok   [360] Übersicht: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Übersicht: kein „false/null/undefined“-Text 
+ok   [360] Übersicht: Touch-Ziele ≥44px 
+ok   [360] Übersicht: Kontrast AA 
+ok   [360] Genau eine sichtbare Hauptnavigation (Tab-Leiste) 
+ok   [360] Entwurf aus Registrierung übernommen (Firma/Branche) 
+ok   [360] Assistent: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Assistent: kein „false/null/undefined“-Text 
+ok   [360] Assistent: Touch-Ziele ≥44px 
+ok   [360] Assistent: Kontrast AA 
+ok   [360] Statusleiste zeigt ungespeicherte Änderungen 
+ok   [360] Dialog beim Verlassen 
+ok   [360] Hash bleibt auf Assistent (Wechsel blockiert) 
+ok   [360] Dialog schließt 
+ok   [360] Clientseitiger Fehler am Feld Firma 
+ok   [360] Feld aria-invalid 
+ok   [360] Veröffentlichen mit Fehlern öffnet keinen Dialog 
+ok   [360] Entwurf gespeichert (Revision angezeigt) 
+ok   [360] Modellfehler pro Feld (Öffnungszeit) 
+ok   [360] Revision steigt je Speichern (If-Match ok) 3 → 5
+ok   [360] Externe Änderung des Entwurfs HTTP 200
+ok   [360] 412 → Konfliktdialog 
+ok   [360] „Neu laden“ übernimmt die neue Fassung 
+ok   [360] Veröffentlichen-Dialog 
+ok   [360] Veröffentlicht (Hinweis) 
+ok   [360] Versionsverlauf zeigt Notiz 
+ok   [360] Zwei Versionen im Verlauf 2
+ok   [360] Rollback-Bestätigung 
+ok   [360] Rollback erzeugt neue Version 3 Versionen
+ok   [360] Textvorschau (/preview) zeigt Gespräch 5 Beiträge
+ok   [360] Vorschau ehrlich als Simulation gekennzeichnet 
+ok   [360] Assistent (voll): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Assistent (voll): kein „false/null/undefined“-Text 
+ok   [360] Assistent (voll): Touch-Ziele ≥44px 
+ok   [360] Assistent (voll): Kontrast AA 
+ok   [360] Editor v4: Anker sec-<Schlüssel> für Assist-Kontext vorhanden 
+ok   [360] Editor v4: Abschnitte in der Navigation 
+ok   [360] Editor v4: Validierung am Feld „Reaktion 1“ 
+ok   [360] Editor v4: Speichern mit If-Match-Revision 0 → 2
+ok   [360] Editor v4: Felder serverseitig gespeichert (Schema 4) [4,"Vielen Dank für Ihren Anruf und einen schönen Tag!",{"ablaeufe":[{"name":"Terminanfrage","schritte":["Namen erfragen","Wunschtermin erfragen"]}],"konflikt":[{"reaktion":"Ruhig bleiben, Verständnis zeigen und einen Rückruf anbieten.","situation":"Anrufer ist verärgert","eskalieren":false}],"rueckruf":{"modus":"immer","fenster":"werktags 9 bis 12 Uhr","hinweis":""}}]
+ok   [360] Editor v4: Werte nach Neuladen vorhanden 
+ok   [360] Editor v4: Deep-Link ?abschnitt=konflikt scrollt zum Abschnitt 
+ok   [360] Editor: --action-h entspricht der Höhe der Aktionsleiste 
+ok   [360] Editor v4: Eintrag hinzufügen/entfernen 
+ok   [360] Assistent (v4): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Assistent (v4): kein „false/null/undefined“-Text 
+ok   [360] Assistent (v4): Touch-Ziele ≥44px 
+ok   [360] Assistent (v4): Kontrast AA 
+FAIL [360] Tarif: Banner „Zahlung nicht aktiviert“ (driver none) 
+ok   [360] Preise formatiert (Cent→€, „ab“ bei Setup) 
+ok   [360] Keine Kartendaten-Felder 
+ok   [360] Enterprise: Auf Anfrage 
+ok   [360] Tarif: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Tarif: kein „false/null/undefined“-Text 
+ok   [360] Tarif: Touch-Ziele ≥44px 
+ok   [360] Tarif: Kontrast AA 
+ok   [360] Tarifwahl als „vorgemerkt“, nicht als aktiv 
+ok   [360] Aktivierung nur über die Einrichtung (Tarif noch offen, kein „Anfragen“-Button) 
+ok   [360] Pause nur bei aktiv/pausiert sichtbar 
+ok   [360] Telefonie: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Telefonie: kein „false/null/undefined“-Text 
+ok   [360] Telefonie: Touch-Ziele ≥44px 
+ok   [360] Telefonie: Kontrast AA 
+ok   [360] Anrufe: ehrlicher Leerzustand statt Platzhalter-/Beispieldaten 
+ok   [360] Anrufe (leer): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Anrufe (leer): kein „false/null/undefined“-Text 
+ok   [360] Anrufe (leer): Touch-Ziele ≥44px 
+ok   [360] Anrufe (leer): Kontrast AA 
+ok   [360] Anrufe: erste Seite 20 Einträge 
+ok   [360] Anrufe: echte Kennzahlen (25 Anrufe, offene Rückrufe, Dauer) 
+ok   [360] Anrufe: nur maskierte Rufnummern (…123) bzw. „unterdrückt“ 
+ok   [360] Anrufe: Tabellensemantik auch als Karten 
+ok   [360] Anrufe (Liste): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Anrufe (Liste): kein „false/null/undefined“-Text 
+ok   [360] Anrufe (Liste): Touch-Ziele ≥44px 
+ok   [360] Anrufe (Liste): Kontrast AA 
+ok   [360] Anrufe: „Mehr laden“ lädt den Rest, Button verschwindet 
+ok   [360] Anrufe: Statusfilter 
+ok   [360] Anrufe: Detaildialog 
+ok   [360] Anrufe: Zusammenfassung als Text (kein HTML/XSS) 
+ok   [360] Anrufe: Detail mit Dauer und ehrlichem Transkript-Hinweis 
+ok   [360] Anruf-Detail: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Anruf-Detail: kein „false/null/undefined“-Text 
+ok   [360] Anruf-Detail: Touch-Ziele ≥44px 
+ok   [360] Anruf-Detail: Kontrast AA 
+ok   [360] Anrufe: Rückrufstatus ändern 
+ok   [360] Anrufe: Rückrufstatus in Liste sichtbar 
+ok   [360] Anrufe: Rückrufstatus serverseitig gespeichert 3
+ok   [360] Übersicht: echte Kennzahlen + 5 letzte Anrufe 
+ok   [360] Übersicht (mit Anrufen): kein horizontales Scrollen (Überstand 0px)
+ok   [360] Übersicht (mit Anrufen): kein „false/null/undefined“-Text 
+ok   [360] Übersicht (mit Anrufen): Touch-Ziele ≥44px 
+ok   [360] Übersicht (mit Anrufen): Kontrast AA 
+ok   [360] Tableiste: 4 Bereiche + „Mehr“ 
+ok   [360] CSS-Variablen --tab-h/--action-h vorhanden 
+ok   [360] „Mehr“ öffnet Blatt mit Telefonie, Anrufe, Konto, Abmelden 
+ok   [360] „Mehr“-Blatt: Touch-Ziele ≥44px 
+ok   [360] „Mehr“-Blatt schließt mit Escape 
+ok   [360] „Mehr“ → Anrufe erreichbar, „Mehr“ als aktuell markiert 
+ok   [360] Bestätigungsdialog Kündigen/Zurückziehen 
+ok   [360] Vormerkung beendet 
+ok   [360] Sitzungen + Audit-Protokoll gelistet 
+ok   [360] Aktivitätsprotokoll (Owner) 
+ok   [360] MFA-Status: Pflicht für Owner 
+ok   [360] Konto: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Konto: kein „false/null/undefined“-Text 
+ok   [360] Konto: Touch-Ziele ≥44px 
+ok   [360] Konto: Kontrast AA 
+ok   [360] Profilname geändert 
+ok   [360] Abmelden → Login 
+ok   [360] Sitzungscookie nicht per JS lesbar (HttpOnly) 
+ok   [360] Geschützte Route ohne Sitzung → Login 
+ok   [360] Login: TOTP-Schritt 
+ok   [360] Login TOTP: kein horizontales Scrollen (Überstand 0px)
+ok   [360] Login TOTP: kein „false/null/undefined“-Text 
+ok   [360] Login TOTP: Touch-Ziele ≥44px 
+ok   [360] Login TOTP: Kontrast AA 
+ok   [360] Falscher Code → Fehler am Feld 
+ok   [360] Login mit TOTP → Rückkehr zur zuvor gewünschten Seite 
+ok   [360] Sitzung weg (401) → Login 
+ok   [360] Hinweis „Sitzung abgelaufen“ 
+ok   [360] Recovery-Code-Login → Rückkehr zu #/plan 
+EXIT 1

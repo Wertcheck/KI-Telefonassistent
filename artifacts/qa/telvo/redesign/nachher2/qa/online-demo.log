@@ -1,0 +1,31 @@
+ok   Website: Vorschau-Banner 
+ok   Website: Link zum Kundenportal/Anmelden sichtbar ["Anmelden→http://localhost:4173/KI-Telefonassistent/portal/#/login","Anmelden→http://localhost:4173/KI-Telefonassistent/portal/#/login","Starter starten→http://localhost:4173/KI-Telefonassistent/portal/#/register?plan=starter","Business starten→http://localhost:4173/KI-Telefonassistent/portal/#/register?plan=business"]
+ok   Website: Assist-Widget gemountet 
+ok   Website: Widget beantwortet Frage (Cross-Origin, credentials omit) 
+ok   Website: Simulation im Widget gekennzeichnet 
+ok   Wizard: Abschluss erreicht Schritt 6
+ok   Wizard: Übergabe an das Portal (Cross-Origin) → Portal-Registrierung http://localhost:4173/KI-Telefonassistent/portal/#/register?handover=Cm_5Cjqzq0kegQ7NxLm6C-fdDkXpvXRl
+ok   Portal: Demo-Hinweis sichtbar 
+ok   Portal: Registrierung → Anmeldung ohne Mailbestätigung (Demo) 
+ok   Portal: Login (Bearer-Gerätesitzung) → MFA-Einrichtung 
+ok   Bearer-Token in sessionStorage 
+ok   Kein Sitzungs-Cookie gesetzt (kein Drittanbieter-Cookie nötig) []
+ok   Portal: Dashboard erreicht 
+ok   API /me mit Bearer 200
+ok   Portal: Assist-Widget gemountet 
+ok   Assist: Frage → strukturierter Vorschlag (Bearer, fake) 
+ok   Assist: Vorschlag übernommen (nach Bestätigung) 
+ok   Portal: Anrufe-Seite lädt (leer) 
+ok   Portal: Tarif-Seite 
+ok   Tarifwahl (Sandbox) 200
+ok   Portal: Telefonie-Seite 
+ok   Portal: Team-Seite 
+ok   Portal: Einrichtung 
+ok   Neuladen: Sitzung bleibt (sessionStorage) 
+ok   Abgelaufenes Zugriffs-Token → automatische Erneuerung per Refresh-Token 200
+ok   Logout → Anmeldeseite 
+ok   Logout: Token entfernt 
+ok   Nach Logout: API 401 401
+ok   Keine Konsolenfehler []
+
+29 ok, 0 fail in 25 s

@@ -124,3 +124,44 @@ Firefox/Safari, echte Geräte, Screenreader, echtes Mail-/Zahlungs-/Telefoniever
 
 ### Abschlussverifikation nach Migration 0011 (a52e53c)
 Gegen frisch angelegte Dev-DB (Migrationen 0001–0011, signierter Mandantenkontext aktiv): `qa-portal-regression.mjs` 536/536 (4 Viewports × 134), `qa-portal-onboarding.mjs` live 209/0 und sandbox 204/0, `qa-portal-runde4.mjs` 78/0 – **nur mit `QA_PSQL`** (z. B. `QA_PSQL='wsl|-u|root|psql|-h|/tmp/telvo-pgtest|-p|5499|-U|postgres|-d|telvo_dev|-tAc'`); ohne die Variable wird der Zustand „fehlgeschlagen“ nicht erzwungen und die Rollen-Prüfung der Einrichtungsseite scheitert (2 Fehler, kein Produktfehler). Website: `qa-cdp.mjs` Produktion und Vorschau (`dist vorschau`) je „Keine Probleme“, `qa-wizard-cdp.mjs` 104/0, `qa-links.mjs` 305 Links ohne Fund, `test-model.mjs` 8/8. Nicht lauffähig (Playwright fehlt): `qa.mjs`, `qa-ci.mjs`, `qa-hero.mjs`, `contrast.mjs`.
+
+## Redesign (weiße SaaS-Oberfläche)
+
+Stand: lokale Prüfung gegen die Dev-API (kein Commit, Push oder Deployment). Das Portal nutzt jetzt die Tokens aus `src/styles/tokens.css` und die `tv-*`-Komponenten aus `src/styles/ui.css`; `portal/app.css` enthält nur noch Layout und Portalmuster (0 Hex-Werte).
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `qa-portal-regression.mjs` (360/390/768/1280) | 711 von 711 bestanden |
+| `qa-portal-onboarding.mjs` (live) | 209 bestanden, 0 fehlgeschlagen; Audits 35: Überlauf 0, Touch 0, Kontrast 0 |
+| `qa-portal-runde4.mjs` | 78 bestanden, 0 Fehler |
+| `qa-assist-widget.mjs` | 137 bestanden, 0 fehlgeschlagen, 2 übersprungen |
+| `qa-portal-redesign.mjs` (Screenshot-Serie, 3 Viewports) | je Ansicht Überlauf 0, Touch-Ziele < 44 px 0, Kontrast 0 |
+| `node --test server/test/*.test.mjs` ohne DB | 151 bestanden, 221 übersprungen, 0 fehlgeschlagen |
+| `test-assist-widget.mjs` / `test-model.mjs` / `qa-design-tokens.mjs` | 23 / 13 / 50 von 50 |
+
+Screenshots: `artifacts/qa/telvo/redesign/nachher/portal/` (390x844 Touch, 768x1024, 1440x900), Vorher-Serie unter `.../vorher/portal/`.
+
+Angepasste Prüfskripte (Umfang nicht verringert):
+- Die Editor-Abschnitte sind jetzt aufklappbar (`details.sect`). Die Hilfen `L`/`B` in `qa-cdp-lib.mjs` und den Portalskripten öffnen geschlossene Abschnitte, wie es ein Nutzer tut; ebenso `txt` in den Regressionsskripten.
+- `qa-portal-onboarding.mjs`: Selektor `dialog .btn--primary` zu `dialog .tv-btn--primary`, da die Schaltflächenklasse vereinheitlicht wurde.
+
+Behobene Funde während der Prüfung: Ladezustand von Schaltflächen (Text blieb transparent, Kontrast 1,4), Touch-Ziel im Dialog durch Einblend-Skalierung 43 px, Abstände von Kennzahlen/Statuszeile mobil.
+
+
+### Nachbesserung nach unabhängiger QA (Redesign, Runde 2)
+Lokal gegen Dev-API (kein Commit/Push/Deployment). Neue dauerhafte Prüfungen: `scripts/qa-focus-visible.mjs` (Tab durch alle fokussierbaren Elemente von 8 Portalansichten bei 320/390/768/1440 px; prüft Sichtfenster und Überdeckung durch fixed/sticky an 5 Messpunkten), `scripts/qa-link-targets.mjs` (Zielgrößen aller Textlinks, Website + Portal), `scripts/qa-dialog-keys.mjs` (Konto-löschen-Dialog und „Mehr“-Sheet per Tastatur: Enter, Fokus, Fokusfalle, Escape, Fokusrückgabe).
+
+| Befund | Behebung | Messwert vorher → nachher |
+| --- | --- | --- |
+| Fokus verdeckt (2.4.11) | `scroll-padding-bottom` = Tab-/Aktionsleiste + 5 rem (FAB), `scroll-padding-top` bei sticky Abschnittsleiste, Chips der Abschnittsleiste scrollen bei Fokus in den Sichtbereich | 13+ verdeckte Stops (Editor, Plan, Konto, Anrufe) → 0 von 861 Stops |
+| Editor mobil: feste Leisten | Kopfzeile mobil nicht mehr sticky; Aktionsleiste kompakt (Status einzeilig + zwei Schaltflächen), Status vollständig als `title` | 320×640: 272 px (42 %) → 145 px (22,7 %); 390×844: 17,2 % |
+| Assist-Knopf überlagert Inhalt | mobil 44 px, 8 px über den Leisten; Fokus-Scrollabstand berücksichtigt ihn | keine verdeckten Fokus-Stops durch den Knopf |
+| Aktionsleiste Desktop zu breit | Breite = Inhaltsspalte (max. 68 rem, Innenabstand wie `.tv-main`) | 1400 → 1088 px (Spaltenbreite) |
+| Touch-Ziele Textlinks | `.textlink` (inline-flex, 44 px) für alleinstehende Links; Website-Fußzeile ≥ 32 px (mobil 44 px), Logo/Rücklink 44 px | Standalone-Links < 44 px (Touch) 14+ → 0; < 24 px: 95 → 0 (306 Links) |
+| Dashboard „Zum Schritt“ | Textspalte als Grid | Abstand vorhanden |
+| Inhalte | „Tarif & Abo“ und die zwei gekürzten Beschreibungen auf den früheren Wortlaut zurück; „Plan, Nutzung und Rechnungen“ ist neu (früher dynamischer Status) | – |
+| Performance Portal-Login | Telvo Assist (Skripte + CSS, ~85 KB) erst nach Anmeldung nachgeladen, `modulepreload` der Module, Schrift-Preload, CSS verkleinert | LCP Slow-4G/CPU×4: 4,7 s → 2,4 s; JS 285 → 217 KB |
+
+Prüfläufe (nach allen Änderungen): `qa-portal-regression` 711/0, `qa-portal-onboarding` live 209/0, `qa-portal-runde4` 78/0, `qa-assist-widget` 138/0 (1 übersprungen: Kill-Switch braucht `QA_OPERATOR_CMD`), `qa-focus-visible` 861 Stops/0 verdeckt, `qa-link-targets` 0/0, `qa-dialog-keys` 12/0, `qa-online-demo` (lokales Demo-Profil mit temporärer TCP-Postgres-Instanz in WSL) 29/0 inkl. Token-Erneuerung per Refresh-Token, Logout, 401 danach.
+
+Hinweis Dev-API-Log „permission denied for function platform_housekeeping“: bestand schon im Ausgangsstand (Server unverändert). Ursache: Migration 0015 (N4) entzieht `telvo_app` die Funktion absichtlich; der Einzelprozess-Entwicklungsbetrieb (`dev-api.sh`) lässt den Worker mit der App-Rolle laufen. Kein Sicherheits-Fix vorgenommen; im Demo-Profil (eigene Rolle `telvo_provisioner`) tritt es nicht auf.

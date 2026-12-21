@@ -2,44 +2,112 @@
 @font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url(/fonts/manrope-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url(/fonts/manrope-latin-ext-wght-normal.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
+/* ==========================================================================================
+   TELVO DESIGN TOKENS – einzige Quelle für Website, Portal, Assist-Widget und Wizard.
+   Aufbau: 1 Rohwerte (Skalen)  2 Rollen (semantisch – bevorzugt verwenden)  3 Typografie/Spacing/Radien/…
+           4 Legacy-Aliase (alte Namen, zeigen auf die neuen; Beige/Cream sind nur noch Weiß/Neutral)
+   Doku: docs/design-system.md · Vorschau aller Komponenten: /styleguide.html (nur Vorschau-Build)
+   Breakpoints (in @media nicht als var() nutzbar): 360 · 390 · 768 · 1024 · 1280 · 1440 px
+   ========================================================================================== */
 :root{
-  --dark:#0B3025;          /* Primary Dark */
-  --dark-2:#101A17;        /* Secondary Dark */
-  --green:#1F8F5F;         /* Primary Green (Akzent) */
-  --green-bright:#12A35F;  /* frisches Grün nur für Flächen/Grafik (Play, Wellenform), nie für Text */
-  --sage:#DDEBE2;          /* Salbei-Fläche */
-  --cream:#F7F4EE;         /* Background Cream */
-  --beige:#E9E2D7;         /* Secondary Beige */
-  --white:#FFFFFF;
-  --mint:#EAF5EF;
-  --mint-2:#D6ECDF;
-  --error:#A3201A;
-  --error-tint:#FBEEED;
-  --hair:#E4DED3;           /* feine Linie auf Weiß */
-  --text:#151C19;
-  --muted:#686D69;
-  /* abgeleitet (Begründung: WCAG-AA für Text/Buttons auf Basis des Primary Green) */
-  --green-strong:color-mix(in srgb,var(--green) 70%,var(--dark));
-  --on-dark-muted:rgba(255,255,255,.78);
-  --line:color-mix(in srgb,var(--beige) 70%,var(--text) 12%);
-  --line-dark:rgba(255,255,255,.14);
+  /* ---------- 1  Rohwerte ---------- */
+  /* Marke: dunkles Waldgrün (900 = Telvo-Primärfarbe) */
+  --brand-50:#F1F8F4;--brand-100:#E0F0E7;--brand-200:#C0E1CF;--brand-300:#8FC8AA;--brand-400:#52A67D;--brand-500:#1F8F5F;
+  --brand-600:#17724D;--brand-700:#125A3E;--brand-800:#0E4431;--brand-900:#0B3025;--brand-950:#071F18;
+  /* Neutral: leicht grün getönte Grautöne */
+  --neutral-0:#FFFFFF;--neutral-25:#FAFBFA;--neutral-50:#F5F7F6;--neutral-100:#ECF0EE;--neutral-200:#E1E6E3;--neutral-300:#CBD2CE;
+  --neutral-400:#78827E;--neutral-500:#616B67;--neutral-600:#505955;--neutral-700:#3C4440;--neutral-800:#262D2A;--neutral-900:#151C19;--neutral-950:#101A17;
+  /* Semantik: je bg (Fläche) · border · fg (Text/Icon auf bg) · solid (Vollfläche mit weißem Text) */
+  --success-bg:#EAF6EF;--success-border:#B5DDC6;--success-fg:#125A3E;--success-solid:#17724D;
+  --warning-bg:#FFF5E1;--warning-border:#F0CF92;--warning-fg:#7C4A00;--warning-solid:#9A5B00;
+  --error-bg:#FDEEEC;--error-border:#F0C0BC;--error-fg:#A3201A;--error-solid:#B3261E;--error-solid-hover:#8F1D17;
+  --info-bg:#EBF3FC;--info-border:#BDD5EF;--info-fg:#1A5A9E;--info-solid:#1F63AE;
 
-  /* Eine Schriftfamilie (Manrope, OFL, selbst gehostet): Display = Gewicht 800, Text = 400–700 */
+  /* ---------- 2  Rollen (diese Namen in neuem CSS verwenden) ---------- */
+  --bg:var(--neutral-0);            /* Seitenhintergrund – überall Weiß */
+  --bg-subtle:var(--neutral-50);    /* ruhige Absetzung ganzer Abschnitte / Seitenleiste */
+  --bg-muted:var(--neutral-100);    /* Hover, Segmented, Skeleton, Chips */
+  --bg-tint:var(--brand-50);        /* grüne Tönung für Hinweise/Auswahl (statt Rahmen) */
+  --bg-inverse:var(--brand-900);    /* dunkle Marken-Fläche (Demo, Abschluss, Primärbutton) */
+  --bg-inverse-2:var(--neutral-950);
+  --fg:var(--neutral-900);          /* Fließtext, Überschriften */
+  --fg-muted:var(--neutral-600);    /* sekundär (AA auf Weiß und neutral-50/100) */
+  --fg-subtle:var(--neutral-500);   /* tertiär: Metazeilen, Platzhalter (AA auf Weiß/neutral-50) */
+  --fg-brand:var(--brand-700);      /* Links, Marken-Text */
+  --fg-on-inverse:#FFFFFF;
+  --fg-on-inverse-muted:rgba(255,255,255,.78);
+  --success-on-inverse:#7FD3A9;--error-on-inverse:#FFA9A3;   /* Statussymbole auf dunklem Grund (Toast) */
+  --border:var(--neutral-200);      /* Haarlinie (dekorativ, Trenner) */
+  --border-strong:var(--neutral-300);
+  --border-input:var(--neutral-400);/* Eingabefelder, Checkbox: ≥ 3:1 (WCAG 1.4.11) */
+  --border-inverse:rgba(255,255,255,.16);
+  --focus:var(--brand-600);         /* Fokusring (≥ 3:1 auf Weiß, Neutral, Tint); auf Dunkel: --focus-inverse */
+  --focus-inverse:#FFFFFF;
+  --overlay:rgba(11,48,37,.5);
+
+  /* ---------- 3  Typografie ---------- */
   --font-sans:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-display:var(--font-sans);
-  --track-display:-.035em;
-  /* Typografieskala (fluid) */
-  --fs-h1:clamp(2.35rem,4.6vw,4rem);--fs-h2:clamp(1.9rem,3.6vw,2.9rem);--fs-h3:clamp(1.4rem,2.3vw,1.8rem);
-  --fs-lead:clamp(1.05rem,1.5vw,1.2rem);--fs-body:1rem;--fs-small:.875rem;--fs-label:.75rem;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;--fw-display:700;--fw-black:800;
+  /* Größen (fluid wo Überschrift) */
+  --fs-display:clamp(2.75rem,6.4vw,4.75rem);
+  --fs-h1:clamp(2.25rem,4.4vw,3.5rem);
+  --fs-h2:clamp(1.75rem,3.2vw,2.5rem);
+  --fs-h3:clamp(1.25rem,2vw,1.625rem);
+  --fs-h4:1.125rem;
+  --fs-lead:clamp(1.0625rem,1.5vw,1.25rem);
+  --fs-body:1rem;--fs-small:.875rem;--fs-label:.75rem;--fs-xs:.75rem;
+  --fs-num:clamp(1.75rem,3vw,2.25rem);               /* Kennzahlen (mit tabular-nums) */
+  /* Zeilenhöhen und Laufweite */
+  --lh-display:1.04;--lh-heading:1.15;--lh-snug:1.3;--lh-body:1.6;--lh-ui:1.4;
+  --track-display:-.032em;--track-heading:-.02em;--track-ui:-.005em;--track-label:.08em;
 
-  --r-sm:12px;--r-md:20px;--r-lg:28px;--r-pill:999px;
-  --shadow-sm:0 1px 2px rgba(16,26,23,.06),0 4px 12px rgba(16,26,23,.05);
-  --shadow-md:0 2px 4px rgba(16,26,23,.05),0 14px 36px rgba(16,26,23,.10);
-  --shadow-lg:0 4px 8px rgba(16,26,23,.06),0 28px 64px rgba(16,26,23,.16);
+  /* ---------- Spacing (4/8-Raster) ---------- */
+  --sp-0:0;--sp-1:.25rem;--sp-2:.5rem;--sp-3:.75rem;--sp-4:1rem;--sp-5:1.25rem;--sp-6:1.5rem;--sp-8:2rem;--sp-10:2.5rem;--sp-12:3rem;--sp-16:4rem;--sp-20:5rem;--sp-24:6rem;--sp-32:8rem;
+  --section-y:clamp(4.5rem,9vw,8rem);
 
-  --container:1200px;--gutter:clamp(1.25rem,4vw,2.5rem);
-  --section-y:clamp(4rem,8vw,7rem);
-  --ease:cubic-bezier(.2,.7,.2,1);
+  /* ---------- Radien ---------- */
+  --r-xs:6px;--r-sm:10px;--r-md:14px;--r-lg:20px;--r-xl:28px;--r-pill:999px;
+
+  /* ---------- Schatten (nur drei, sehr dezent; Trennung bevorzugt per Weißraum/Haarlinie) ---------- */
+  --shadow-sm:0 1px 2px rgba(16,26,23,.05);
+  --shadow-md:0 1px 2px rgba(16,26,23,.04),0 8px 24px -8px rgba(16,26,23,.10);
+  --shadow-lg:0 2px 4px rgba(16,26,23,.04),0 24px 56px -16px rgba(16,26,23,.20);
+
+  /* ---------- Rahmen ---------- */
+  --bw:1px;--hairline:1px solid var(--border);--hairline-strong:1px solid var(--border-strong);
+
+  /* ---------- Layout ---------- */
+  --container:1200px;--container-narrow:720px;--container-wide:1320px;
+  --gutter:clamp(1.25rem,4vw,2.5rem);
   --header-h:76px;
+  --sidebar-w:264px;
+  --tab-h:calc(60px + env(safe-area-inset-bottom));   /* Portal: Höhe der mobilen Tableiste (bleibt kompatibel) */
+  --action-h:0px;                                      /* Portal: Aktionsleiste des Assistent-Editors (per Skript gesetzt) */
+  --ctl-h:3rem;--ctl-h-sm:2.75rem;--ctl-h-lg:3.5rem;   /* Steuerelement-Höhen, alle ≥ 44 px Touch-Ziel */
+
+  /* ---------- Z-Index ---------- */
+  --z-base:0;--z-sticky:20;--z-header:30;--z-fab:45;--z-dropdown:50;--z-overlay:60;--z-dialog:70;--z-toast:90;--z-skip:100;
+
+  /* ---------- Bewegung ---------- */
+  --ease:cubic-bezier(.2,.7,.2,1);--ease-out:cubic-bezier(.16,1,.3,1);--ease-in-out:cubic-bezier(.65,0,.35,1);
+  --dur-fast:120ms;--dur:200ms;--dur-slow:360ms;
+
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h15M13 5.5l6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
+  --chevron-down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23505955' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+
+  /* ---------- 4  Legacy-Aliase (nicht in neuem CSS verwenden; Ablöse siehe docs/design-system.md) ---------- */
+  --dark:var(--brand-900);--dark-2:var(--neutral-950);
+  --green:var(--brand-500);--green-strong:var(--brand-600);
+  --green-bright:#12A35F;           /* nur Flächen/Grafik (Play, Wellenform), nie Text */
+  --sage:var(--brand-100);--mint:var(--brand-50);--mint-2:var(--brand-100);
+  --cream:var(--bg);                /* ehemals Beige-Creme → Weiß */
+  --beige:var(--neutral-100);       /* ehemals Beige → neutrales Hellgrau */
+  --white:#FFFFFF;
+  --hair:var(--border);--line:var(--border);--line-dark:var(--border-inverse);
+  --text:var(--fg);--muted:var(--fg-muted);
+  --error:var(--error-fg);--error-tint:var(--error-bg);
+  --on-dark-muted:var(--fg-on-inverse-muted);
 }
