@@ -212,11 +212,13 @@
     if (focus) { const h = $(`#s${s}`); h.focus({ preventScroll: true }); form.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); }
   };
 
+  /* Fehlermeldung unter dem Feld mit in den sichtbaren Bereich holen (nicht unter der festen Leiste) */
+  const showErr = (id) => { const e = document.getElementById(id + '-e'); if (e && !e.hidden) e.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); };
   const validateStep = (s) => {
     const m = read(); const e = M.validate(m, s); const ids = Object.keys(e);
     ['firma', 'branche', 'kontakt_name', 'kontakt_email', 'website', 'leistungen', 'begruessung', 'aufgaben', 'eskal_ziel', 'nummer_wert', ...M.DAYS.map((_, i) => `h${i}_to`)].forEach((id) => { if (document.getElementById(id + '-e')) err(id, e[id] || ''); });
-    if (s === 6) { const ok = form.elements.consent.checked; err('consent', ok ? '' : 'Bitte stimmen Sie der Verarbeitung zu.'); if (!ok) { form.elements.consent.focus(); return false; } }
-    if (ids.length) { focusField(ids[0]); return false; }
+    if (s === 6) { const ok = form.elements.consent.checked; err('consent', ok ? '' : 'Bitte stimmen Sie der Verarbeitung zu.'); if (!ok) { form.elements.consent.focus(); showErr('consent'); return false; } }
+    if (ids.length) { focusField(ids[0]); showErr(ids[0]); return false; }
     return true;
   };
   $('[data-next]').addEventListener('click', () => { if (validateStep(step())) { changed(); pos++; show(); } });
@@ -282,6 +284,19 @@
     } catch (e) { say((e && e.msg) || 'Die Übergabe hat nicht geklappt. Ihre Angaben bleiben in diesem Browser gespeichert.', 'error'); btn.disabled = false; }
   };
   $('[data-handover]').addEventListener('click', handover);
+
+  /* ---------- Bildschirmtastatur: Leiste nicht fixiert, solange sie den Sichtbereich verkleinert ---------- */
+  const vv = window.visualViewport; let baseH = Math.max(innerHeight, vv ? vv.height : 0), baseW = innerWidth;
+  const textFocus = () => { const a = document.activeElement; return !!a && form.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(a.type)) || a.tagName === 'SELECT'); };
+  const syncKb = () => {
+    const h = vv ? vv.height : innerHeight;
+    if (innerWidth !== baseW) { baseW = innerWidth; baseH = Math.max(innerHeight, h); }   // Drehung: Basis neu
+    else if (!textFocus()) baseH = Math.max(h, innerHeight);   // ohne Texteingabe kann keine Tastatur offen sein
+    else if (h >= baseH * 0.9) baseH = Math.max(baseH, h);
+    root.classList.toggle('wiz--kb', textFocus() && h < baseH * 0.75);
+  };
+  if (vv) vv.addEventListener('resize', syncKb); addEventListener('resize', syncKb);
+  form.addEventListener('focusin', syncKb); form.addEventListener('focusout', () => setTimeout(syncKb, 50));
 
   /* ---------- Start ---------- */
   restore(); syncPreset(); syncConditional(); renderSugg();

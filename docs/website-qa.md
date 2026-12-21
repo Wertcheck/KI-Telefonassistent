@@ -117,3 +117,12 @@ Stand: lokale Prüfung (Chrome 152 per DevTools-Protokoll, Dev-API für den Wiza
 - Wizard: Schrittüberschriften (nur programmatisch fokussiert) ohne Fokusring; interaktive Elemente behalten ihn.
 - Fußzeile: alle 15 Links gleiche Farbe (rgb 21,28,25, Kontrast > 16:1), Zielhöhe ≥ 32 px (mobil 44 px). Rechtsseiten: Rücklink 44 px.
 - Prüfungen: `qa-wizard-cdp` 152/0 (mit API), 104/0 (ohne), `qa-cdp dist` keine Probleme, `qa-links` 308 Links 0 tot, `qa-design-tokens` 50/50, `qa-link-targets` 0 Verstöße.
+
+## Wizard mobil (Einrichtung, einrichtung.html)
+Ursache: Kopfzeile (68 px) und Vorschau-Banner (43 px) waren beide `position:sticky` (zusammen 111 px fest), darunter H1 (zweizeilig), Einleitungstext und Bild (169-226 px bis zum Fortschritt, Schrittüberschrift erst 227-285 px unter dem Header), unten die fixierte Leiste (72 px) und der Assistent-Button 8 rem über dem Rand (verdeckte Felder, „Ändern“-Links, Fehlermeldungen). Bei offener Tastatur blieb die Leiste fixiert und verdeckte das Feld.
+Änderungen (nur `src/styles/onboarding.css`, `src/js/onboarding.js`):
+- ≤ 640 px: H1 visuell versteckt (bleibt im DOM), Einleitungstext und Bild ausgeblendet, Fortschritt „Einrichtung · Schritt x von 6 · Name“. Messwert Einleitung (Header-Unterkante bis Fortschritt): 169-226 px → 8 px.
+- ≤ 900 px: Kopfzeile und Vorschau-Banner scrollen mit (`position:relative`); Menü/Anmeldung am Seitenanfang erreichbar.
+- Tastatur: `onboarding.js` setzt `.wiz--kb` (Texteingabe fokussiert und Sichtbereich < 75 % der Ausgangshöhe, per `visualViewport`, Fallback `resize`); CSS: Leiste nicht fixiert, Assistent-Button weg, kürzere Auswahllisten.
+- `scroll-padding-bottom` 10 rem (+ Safe-Area) auf der Wizard-Seite, Assistent-Button direkt über der Leiste (5,25 rem, nur Wizard-CSS; `src/assist/*` unverändert). Fehlermeldungen werden nach dem Fokus ins Sichtfeld geholt (`showErr`).
+Prüfung: `node scripts/qa-wizard-mobile.mjs [dist] [vorher|nachher]` (Chrome/CDP, Preview-Build mit Banner empfohlen: `TELVO_PREVIEW=1 node scripts/build.mjs`). 6 Schritte × 360×800, 390×844, 412×915, 768×1024, 1440×900, 320×568, 360×640: Überlauf, Einleitungshöhe ≤ 56 px, Erreichbarkeit jedes Bedienelements (elementFromPoint nach Fokus), Touch-Ziele ≥ 44 px, Fehlermeldung nach leerem Weiter, Fokus/Position nach Schrittwechsel, Tastatur-Simulation (Viewport auf 52 %). Screenshots: `artifacts/qa/telvo/wizard-mobil/{vorher,nachher}/`. Ergebnis: vorher 426/548 (122 Befunde), nachher 548/548.

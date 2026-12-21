@@ -175,11 +175,13 @@
 /* Mobil: kompakter Fortschritt, Vollbreiten-Navigation */
 @media (max-width:640px){
   .wiz{padding-top:var(--sp-2)}
-  .wiz__intro{margin-bottom:var(--sp-5)}
-  .wiz__title{font-size:2rem}
-  .wiz__sub{font-size:.9375rem}
-  .wiz__portrait{width:3rem;height:3rem}
-  .stepper{margin-bottom:var(--sp-6)}
+  /* Einleitung mobil auf null: h1 bleibt für Screenreader/SEO (visuell versteckt), Text und Bild entfallen; Orientierung geben „Einrichtung · Schritt x von 6“ und die Schrittüberschrift */
+  .wiz__intro{display:block;margin:0}
+  .wiz__title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .wiz__sub,.wiz__portrait{display:none}
+  .progress__t{display:block}
+  .progress__t::before{content:"Einrichtung · " / ""}
+  .stepper{margin-bottom:var(--sp-5)}
   .stepper ol{display:none}
   .progress{display:block}
   .step .h3{font-size:1.75rem}
@@ -196,9 +198,23 @@
   .pickgrp:not(.pickgrp--seg) .pickgrid{display:grid;grid-template-columns:1fr 1fr}
   .pickgrp:not(.pickgrp--seg) .pick__body{border-radius:var(--r-md);padding-inline:var(--sp-3)}
 }
-@media (max-width:360px){.pickgrp:not(.pickgrp--seg) .pickgrid{grid-template-columns:1fr}.wiz__portrait{display:none}.sect__t .opt{display:none}}
+@media (max-width:360px){.pickgrp:not(.pickgrp--seg) .pickgrid{grid-template-columns:1fr}.sect__t .opt{display:none}}
 @media (prefers-reduced-motion:reduce){.step{animation:none}.progress__bar span,.more>summary .icon,.faq-row>summary .icon,.sect>summary .icon,.pick__body,.chipbtn,.stepper li::before{transition:none}.pick:active .pick__body,.chipbtn:active{transform:none}}
 
-/* Fokus nicht von der festen Navigation verdecken (WCAG 2.4.11) */
-html:has(.wiz){scroll-padding-bottom:6.5rem}
+/* Fokus nicht von der festen Navigation und dem (angehobenen) Assistent-Button verdecken (WCAG 2.4.11): Leiste ≈ 4,5 rem + Button darüber bis ≈ 9,5 rem */
+html:has(.wiz){scroll-padding-bottom:calc(10rem + env(safe-area-inset-bottom))}
+body:has(.wiz) .tva--lift .tva-fab{bottom:calc(5.25rem + env(safe-area-inset-bottom))}   /* Assistent-Button direkt über der Leiste (Leiste ≈ 4,5 rem) statt 8 rem darüber */
+
+/* Schmal/Tablet: Kopfzeile und Vorschau-Banner scrollen mit (nicht fixiert) – mehr Platz für das Formular; Menü und Anmeldung bleiben am Seitenanfang erreichbar */
+@media (max-width:900px){
+  body:has(.wiz) .site-header,body:has(.wiz) .preview-banner{position:relative;top:auto}
+  html:has(.wiz){scroll-padding-top:var(--sp-3)}
+  .wiz__card{scroll-margin-top:var(--sp-2)}
+}
+
+/* Bildschirmtastatur offen (Klasse .wiz--kb setzt onboarding.js): Leiste nicht fixiert, Assistent-Button weg, kürzere Auswahllisten */
+.wiz--kb .wiz__nav{position:relative;bottom:auto}   /* relative statt static: der Hintergrund (::before) bleibt auf die Leiste begrenzt */
+body:has(.wiz--kb) .tva-fab{display:none}
+html:has(.wiz--kb){scroll-padding-bottom:var(--sp-4)}
+.wiz--kb .combo__list{max-height:8rem}
 mark.ph{display:inline;width:auto;height:auto;min-height:0;place-items:initial}
